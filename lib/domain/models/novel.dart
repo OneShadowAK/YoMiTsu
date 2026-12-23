@@ -1,8 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 
 import 'media_type.dart';
 
-/// Represents a tracked series across Qidian, MangaDex, AniList, RSS, or Custom sites.
+/// Represents a tracked series across Qidian, MangaDex, AniList, RSS, AsuraScans, or Custom sites.
 @immutable
 class Novel {
   const Novel({
@@ -16,8 +18,13 @@ class Novel {
     this.notificationsMuted = false,
     this.sourceSiteName,
     this.titleCn,
+    this.translatedTitle,
     this.author,
     this.coverUrl,
+    this.description,
+    this.translatedDescription,
+    this.genres = const [],
+    this.statusText,
     this.latestChapterId,
     this.latestChapterTitle,
     this.latestChapterUrl,
@@ -44,8 +51,13 @@ class Novel {
   final bool notificationsMuted;
   final String? sourceSiteName;
   final String? titleCn;
+  final String? translatedTitle;
   final String? author;
   final String? coverUrl;
+  final String? description;
+  final String? translatedDescription;
+  final List<String> genres;
+  final String? statusText;
   final String? latestChapterId;
   final String? latestChapterTitle;
   final String? latestChapterUrl;
@@ -65,6 +77,9 @@ class Novel {
 
   String get displayName {
     if (aliasEn.trim().isNotEmpty) return aliasEn.trim();
+    if (translatedTitle != null && translatedTitle!.trim().isNotEmpty) {
+      return translatedTitle!.trim();
+    }
     if (titleCn != null && titleCn!.trim().isNotEmpty) return titleCn!.trim();
     return bookId;
   }
@@ -92,6 +107,23 @@ class Novel {
       lastError != null &&
       lastError!.isNotEmpty;
 
+  static List<String> _decodeGenres(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is List<Object?>) {
+        return decoded
+            .whereType<String>()
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+      }
+    } on FormatException {
+      // ignore malformed JSON
+    }
+    return const [];
+  }
+
   factory Novel.fromMap(Map<String, Object?> map) {
     final provider = ProviderType.fromDb(map['provider_type'] as String?);
     final media = MediaType.fromDb(map['media_type'] as String?);
@@ -106,8 +138,13 @@ class Novel {
       notificationsMuted: ((map['notifications_muted'] as num?)?.toInt() ?? 0) == 1,
       sourceSiteName: map['source_site_name'] as String?,
       titleCn: map['title_cn'] as String?,
+      translatedTitle: map['translated_title'] as String?,
       author: map['author'] as String?,
       coverUrl: map['cover_url'] as String?,
+      description: map['description'] as String?,
+      translatedDescription: map['translated_description'] as String?,
+      genres: _decodeGenres(map['genres_json'] as String?),
+      statusText: map['status_text'] as String?,
       latestChapterId: map['latest_chapter_id'] as String?,
       latestChapterTitle: map['latest_chapter_title'] as String?,
       latestChapterUrl: map['latest_chapter_url'] as String?,

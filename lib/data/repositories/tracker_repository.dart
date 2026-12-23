@@ -10,24 +10,28 @@ import '../services/app_update_service.dart';
 import '../services/local_database_service.dart';
 import '../services/notification_service.dart';
 import '../services/providers/universal_scraper_service.dart';
+import '../services/translation_service.dart';
 
-/// Single source of truth coordinating multi-provider scraping, SQLite v2,
-/// quiet hours, per-series mute, backup/restore, app updates, and native alerts.
+/// Single source of truth coordinating scraping, SQLite v3, cached CJK->EN
+/// auto-translation, catalog discovery, backups, quiet hours, and app updates.
 class TrackerRepository {
   TrackerRepository({
     required LocalDatabaseService databaseService,
     required UniversalScraperService scraperService,
     required NotificationService notificationService,
     AppUpdateService? updateService,
+    TranslationService? translationService,
   })  : _db = databaseService,
         _scraper = scraperService,
         _notifications = notificationService,
-        _updates = updateService ?? AppUpdateService();
+        _updates = updateService ?? AppUpdateService(),
+        _translator = translationService ?? TranslationService();
 
   final LocalDatabaseService _db;
   final UniversalScraperService _scraper;
   final NotificationService _notifications;
   final AppUpdateService _updates;
+  final TranslationService _translator;
   final Random _random = Random();
 
   bool _isChecking = false;
@@ -43,6 +47,10 @@ class TrackerRepository {
 
   Future<void> setMetaValue(String key, String value) => _db.setMetaValue(key, value);
 
+  Future<Set<String>> getPinnedSourceIds() => _db.getPinnedSourceIds();
+
+  Future<void> savePinnedSourceIds(Set<String> ids) => _db.savePinnedSourceIds(ids);
+
   Future<String> getCurrentAppVersion() => _updates.getCurrentVersion();
 
   Future<List<Novel>> listNovels({
@@ -50,6 +58,8 @@ class TrackerRepository {
     MediaType? mediaTypeFilter,
   }) =>
       _db.listNovels(activeOnly: activeOnly, mediaTypeFilter: mediaTypeFilter);
+
+  Future<Novel?> getNovel(int novelId) => _db.getNovel(novelId);
 
   Future<Novel> addNovel({
     required String urlOrId,
@@ -90,12 +100,14 @@ class TrackerRepository {
     MediaType? mediaTypeFilter,
     int? novelId,
     String? search,
+    bool newestFirst = true,
   }) =>
       _db.listReleases(
         statusFilter: statusFilter,
         mediaTypeFilter: mediaTypeFilter,
         novelId: novelId,
         search: search,
+        newestFirst: newestFirst,
       );
 
   Future<ChapterRelease?> updateReleaseStatus(
@@ -109,10 +121,82 @@ class TrackerRepository {
   Future<ImportBackupSummary> importBackupJson(String rawJson) =>
       _db.importTrackedJson(rawJson);
 
+  Future<List<CatalogEntry>> searchMangaDex({String query = ''}) =>
+      _scraper.searchMangaDex(query: query);
+
+  Future<List<CatalogEntry>> searchAniList({
+    String query = '',
+    bool donghuaOnly = false,
+    String mediaType = 'ANIME',
+  }) =>
+      _scraper.searchAniList(
+        query: query,
+        donghuaOnly: donghuaOnly,
+        mediaType: mediaType,
+      );
+
+  /// Translates CJK title, synopsis, and chapter titles for [novelId] and caches them in SQLite.
+  Future<int> translateSeriesNow(int novelId, {bool force = false}) async {
+    final novel = await _db.getNovel(novelId);
+    if (novel == null) return 0;
+
+    var translatedCount = 0;
+    String? nextTitle;
+    String? nextDesc;
+
+    if (novel.titleCn != null &&
+        containsCjk(novel.titleCn) &&
+        (force || novel.translatedTitle == null || novel.translatedTitle!.isEmpty)) {
+      nextTitle = await _translator.translateToEnglish(novel.titleCn!);
+      if (nextTitle != null) translatedCount++;
+    }
+    if (novel.description != null &&
+        containsCjk(novel.description) &&
+        (force ||
+            novel.translatedDescription == null ||
+            novel.translatedDescription!.isEmpty)) {
+      nextDesc = await _translator.translateToEnglish(novel.description!);
+      if (nextDesc != null) translatedCount++;
+    }
+    if (nextTitle != null || nextDesc != null) {
+      await _db.saveNovelTranslations(
+        novelId: novelId,
+        translatedTitle: nextTitle,
+        translatedDescription: nextDesc,
+      );
+    }
+
+    final releases = await _db.listReleases(novelId: novelId, newestFirst: true);
+    final targets = releases
+        .where(
+          (r) =>
+              containsCjk(r.chapterTitle) &&
+              (force || r.translatedTitle == null || r.translatedTitle!.isEmpty),
+        )
+        .toList();
+    if (targets.isNotEmpty) {
+      final batchOut = await _translator.translateBatch(
+        targets.map((r) => r.chapterTitle).toList(),
+      );
+      for (var i = 0; i < targets.length; i++) {
+        final tr = batchOut[i];
+        if (tr != null && tr.isNotEmpty) {
+          await _db.saveChapterTranslation(
+            releaseId: targets[i].id,
+            translatedTitle: tr,
+          );
+          translatedCount++;
+        }
+      }
+    }
+    return translatedCount;
+  }
+
   Future<NovelCheckOutcome> checkSingleNovel(
     Novel novel, {
     bool notifyOnBaseline = false,
     AppSettings? cachedSettings,
+    bool autoTranslate = true,
   }) async {
     final settings = cachedSettings ?? await _db.loadSettings();
     final result = await _scraper.fetchSeries(novel);
@@ -138,6 +222,17 @@ class TrackerRepository {
       data: result.data!,
     );
 
+    if (autoTranslate &&
+        (containsCjk(result.data!.titleCn) ||
+            containsCjk(result.data!.description) ||
+            containsCjk(result.data!.latestChapterTitle))) {
+      try {
+        await translateSeriesNow(novel.id, force: false);
+      } catch (_) {
+        // Offline translation failure should never block tracking.
+      }
+    }
+
     var notified = false;
     final release = persisted.release;
     final freshNovel = (await _db.getNovel(novel.id)) ?? novel;
@@ -149,14 +244,15 @@ class TrackerRepository {
 
     if (canNotify) {
       try {
+        final refreshedReleases = await _db.listReleases(novelId: novel.id);
+        final matched = refreshedReleases.where((r) => r.id == release.id);
+        final notifyRelease = matched.isNotEmpty ? matched.first : release;
         await _notifications.showNewChapterNotification(
           novel: freshNovel,
-          release: release,
+          release: notifyRelease,
         );
         notified = true;
-      } catch (_) {
-        // Notification failure should never abort tracking persistence.
-      }
+      } catch (_) {}
     }
 
     return NovelCheckOutcome(
@@ -164,14 +260,14 @@ class TrackerRepository {
       bookId: novel.bookId,
       ok: true,
       newRelease: release,
+      newReleaseCount: persisted.insertedCount,
       isBaseline: persisted.isBaseline,
       notified: notified,
     );
   }
 
-  /// Polls all unpaused series sequentially with brief randomized jitter.
   Future<BatchCheckSummary> checkAllActiveNovels({
-    void Function(String bookId)? onProgress,
+    void Function(String label)? onProgress,
     bool withJitter = true,
   }) async {
     if (_isChecking) {
@@ -215,8 +311,6 @@ class TrackerRepository {
     );
   }
 
-  /// Checks GitHub Releases (throttled to every 6h unless [force] is true).
-  /// Fires a one-time native OS notification if a newer version is found.
   Future<({AppUpdateInfo? info, String? error, bool skipped})> checkForAppUpdate({
     bool force = false,
   }) async {
@@ -254,6 +348,7 @@ class TrackerRepository {
   Future<void> dispose() async {
     _scraper.close();
     _updates.close();
+    _translator.close();
     await _db.close();
   }
 }

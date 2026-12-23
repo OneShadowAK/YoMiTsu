@@ -86,7 +86,7 @@ void main() {
       expect(parsed.author, equals('Jane Author'));
       expect(
         parsed.coverUrl,
-        equals('https://uploads.mangadex.org/covers/$uuid/cover123.jpg.256.jpg'),
+        equals('https://uploads.mangadex.org/covers/$uuid/cover123.jpg.512.jpg'),
       );
       expect(parsed.latestChapterId, equals('chap-uuid-999'));
       expect(parsed.latestChapterTitle, equals('Ch. 42 — Into the Abyss'));
@@ -372,6 +372,9 @@ void main() {
         parsed.latestChapterUrl,
         equals('https://asuracomic.net/series/star-sword/chapter/142.5'),
       );
+      expect(parsed.recentChapters.length, equals(4));
+      expect(parsed.recentChapters.first.chapterNumber, equals(142.5));
+      expect(parsed.recentChapters.last.chapterNumber, equals(1));
     });
   });
 }

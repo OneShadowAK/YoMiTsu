@@ -14,6 +14,24 @@ enum ScrapeErrorType {
   final String code;
 }
 
+/// A single chapter/episode entry extracted from a series page or API feed.
+@immutable
+class RecentChapterItem {
+  const RecentChapterItem({
+    this.chapterId,
+    required this.title,
+    this.url,
+    this.sourceUpdatedAt,
+    this.chapterNumber,
+  });
+
+  final String? chapterId;
+  final String title;
+  final String? url;
+  final String? sourceUpdatedAt;
+  final double? chapterNumber;
+}
+
 @immutable
 class ParsedNovelData {
   const ParsedNovelData({
@@ -21,6 +39,9 @@ class ParsedNovelData {
     this.titleCn,
     this.author,
     this.coverUrl,
+    this.description,
+    this.genres = const [],
+    this.statusText,
     this.latestChapterId,
     this.latestChapterTitle,
     this.latestChapterUrl,
@@ -29,12 +50,16 @@ class ParsedNovelData {
     this.mediaType,
     this.providerType,
     this.sourceSiteName,
+    this.recentChapters = const [],
   });
 
   final String bookId;
   final String? titleCn;
   final String? author;
   final String? coverUrl;
+  final String? description;
+  final List<String> genres;
+  final String? statusText;
   final String? latestChapterId;
   final String? latestChapterTitle;
   final String? latestChapterUrl;
@@ -43,6 +68,7 @@ class ParsedNovelData {
   final MediaType? mediaType;
   final ProviderType? providerType;
   final String? sourceSiteName;
+  final List<RecentChapterItem> recentChapters;
 }
 
 @immutable
@@ -86,6 +112,7 @@ class NovelCheckOutcome {
     this.errorType,
     this.errorMessage,
     this.newRelease,
+    this.newReleaseCount = 0,
     this.isBaseline = false,
     this.notified = false,
   });
@@ -96,6 +123,7 @@ class NovelCheckOutcome {
   final ScrapeErrorType? errorType;
   final String? errorMessage;
   final ChapterRelease? newRelease;
+  final int newReleaseCount;
   final bool isBaseline;
   final bool notified;
 }
@@ -113,4 +141,28 @@ class BatchCheckSummary {
   final int newReleaseCount;
   final int errorCount;
   final List<NovelCheckOutcome> outcomes;
+}
+
+/// Lightweight discovery entry returned by the Sources Catalog search/trending endpoints.
+@immutable
+class CatalogEntry {
+  const CatalogEntry({
+    required this.urlOrId,
+    required this.canonicalId,
+    required this.title,
+    this.subtitle,
+    this.coverUrl,
+    required this.mediaType,
+    required this.providerType,
+    required this.siteName,
+  });
+
+  final String urlOrId;
+  final String canonicalId;
+  final String title;
+  final String? subtitle;
+  final String? coverUrl;
+  final MediaType mediaType;
+  final ProviderType providerType;
+  final String siteName;
 }

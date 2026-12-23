@@ -266,12 +266,22 @@ class _ReleasesTabState extends State<ReleasesTab> {
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          release.chapterTitle,
+                                          release.bestChapterTitle,
                                           style: theme.textTheme.titleSmall
                                               ?.copyWith(
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
+                                        if (release.translatedTitle != null &&
+                                            release.translatedTitle!.trim().isNotEmpty &&
+                                            release.translatedTitle!.trim() !=
+                                                release.chapterTitle.trim())
+                                          Text(
+                                            release.chapterTitle,
+                                            style: theme.textTheme.bodySmall?.copyWith(
+                                              color: scheme.onSurfaceVariant,
+                                            ),
+                                          ),
                                       ],
                                     ),
                                   ),

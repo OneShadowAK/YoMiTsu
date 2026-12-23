@@ -14,10 +14,14 @@ import 'data/services/background_worker.dart';
 import 'data/services/local_database_service.dart';
 import 'data/services/notification_service.dart';
 import 'data/services/providers/universal_scraper_service.dart';
+import 'data/services/translation_service.dart';
 import 'domain/models/app_settings.dart';
 import 'ui/core/app_theme.dart';
 import 'ui/features/tracker/view_models/tracker_view_model.dart';
 import 'ui/features/tracker/views/tracker_home_page.dart';
+
+bool get _isDesktop =>
+    Platform.isLinux || Platform.isWindows || Platform.isMacOS;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +31,7 @@ Future<void> main() async {
   final scraperService = UniversalScraperService();
   final notificationService = NotificationService();
   final updateService = AppUpdateService();
+  final translationService = TranslationService();
   await notificationService.initialize(requestPermissions: true);
 
   if (Platform.isAndroid) {
@@ -38,6 +43,7 @@ Future<void> main() async {
     scraperService: scraperService,
     notificationService: notificationService,
     updateService: updateService,
+    translationService: translationService,
   );
   final viewModel = TrackerViewModel(repository: repository);
   await viewModel.initialize();
@@ -67,21 +73,21 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
   @override
   void initState() {
     super.initState();
-    if (Platform.isLinux) {
+    if (_isDesktop) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        unawaited(_initLinuxWindowAndTray());
+        unawaited(_initDesktopWindowAndTray());
       });
     }
   }
 
-  Future<void> _initLinuxWindowAndTray() async {
+  Future<void> _initDesktopWindowAndTray() async {
     try {
       final window = WindowManager.instance.getCurrent();
       if (window != null) {
         _window = window;
         window.title = 'Universal Release Tracker';
-        window.setSize(const Size(1160, 760).toNative(), false);
-        window.minimumSize = const Size(420, 520).toNative();
+        window.setSize(const Size(1200, 780).toNative(), false);
+        window.minimumSize = const Size(440, 540).toNative();
         window.center();
         window.show();
         _windowListenerId = window.addListener((event) {
@@ -96,8 +102,11 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
     try {
       final supportDir = await getApplicationSupportDirectory();
       await Directory(supportDir.path).create(recursive: true);
-      final iconFile = File(p.join(supportDir.path, 'tray_icon.png'));
-      final data = await rootBundle.load('assets/tray_icon.png');
+      final assetName =
+          Platform.isWindows ? 'assets/tray_icon.ico' : 'assets/tray_icon.png';
+      final fileName = Platform.isWindows ? 'tray_icon.ico' : 'tray_icon.png';
+      final iconFile = File(p.join(supportDir.path, fileName));
+      final data = await rootBundle.load(assetName);
       await iconFile.writeAsBytes(data.buffer.asUint8List(), flush: true);
 
       final trayIcon = tray.TrayIcon.create();
@@ -213,7 +222,7 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
 
   @override
   void dispose() {
-    if (Platform.isLinux) {
+    if (_isDesktop) {
       _cleanupDesktopHandles();
     }
     if (!_isQuitting) {

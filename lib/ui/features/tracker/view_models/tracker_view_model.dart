@@ -14,8 +14,15 @@ import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/novel.dart';
 import '../../../../domain/models/scrape_result.dart';
 
-/// MVVM ViewModel coordinating multi-platform tracking, category filters,
-/// quiet hours, JSON backup/restore, onboarding, and GitHub update checks.
+enum LibrarySort {
+  recentlyUpdated('Recently Updated'),
+  mostPending('Most Pending'),
+  alphabetical('A–Z');
+
+  const LibrarySort(this.label);
+  final String label;
+}
+
 class TrackerViewModel extends ChangeNotifier {
   TrackerViewModel({required this._repository});
 
@@ -30,6 +37,15 @@ class TrackerViewModel extends ChangeNotifier {
   bool _isCheckingUpdate = false;
   bool get isCheckingUpdate => _isCheckingUpdate;
 
+  bool _isGridView = true;
+  bool get isGridView => _isGridView;
+
+  LibrarySort _librarySort = LibrarySort.recentlyUpdated;
+  LibrarySort get librarySort => _librarySort;
+
+  String _librarySearchQuery = '';
+  String get librarySearchQuery => _librarySearchQuery;
+
   final Set<int> _checkingNovelIds = <int>{};
   bool isNovelChecking(int id) => _checkingNovelIds.contains(id);
 
@@ -39,12 +55,44 @@ class TrackerViewModel extends ChangeNotifier {
   List<Novel> _allNovels = const [];
   List<Novel> get allNovels => _allNovels;
 
+  Set<String> _pinnedSourceIds = {'qidian', 'asurascans'};
+  Set<String> get pinnedSourceIds => _pinnedSourceIds;
+
   MediaType? _libraryMediaFilter;
   MediaType? get libraryMediaFilter => _libraryMediaFilter;
 
   List<Novel> get novels {
-    if (_libraryMediaFilter == null) return _allNovels;
-    return _allNovels.where((n) => n.mediaType == _libraryMediaFilter).toList();
+    var filtered = _allNovels;
+    if (_libraryMediaFilter != null) {
+      filtered =
+          filtered.where((n) => n.mediaType == _libraryMediaFilter).toList();
+    } else {
+      filtered = List<Novel>.of(filtered);
+    }
+
+    final q = _librarySearchQuery.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      filtered = filtered.where((n) {
+        return n.displayName.toLowerCase().contains(q) ||
+            (n.titleCn?.toLowerCase().contains(q) ?? false) ||
+            (n.translatedTitle?.toLowerCase().contains(q) ?? false) ||
+            (n.author?.toLowerCase().contains(q) ?? false) ||
+            n.platformBadge.toLowerCase().contains(q) ||
+            n.bookId.toLowerCase().contains(q);
+      }).toList();
+    }
+
+    filtered.sort((a, b) {
+      return switch (_librarySort) {
+        LibrarySort.recentlyUpdated => b.updatedAt.compareTo(a.updatedAt),
+        LibrarySort.mostPending => b.pendingCount != a.pendingCount
+            ? b.pendingCount.compareTo(a.pendingCount)
+            : a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()),
+        LibrarySort.alphabetical =>
+          a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()),
+      };
+    });
+    return filtered;
   }
 
   List<ChapterRelease> _releases = const [];
@@ -65,7 +113,7 @@ class TrackerViewModel extends ChangeNotifier {
   String _releaseSearchQuery = '';
   String get releaseSearchQuery => _releaseSearchQuery;
 
-  String _appVersion = '1.0.0';
+  String _appVersion = '1.2.0';
   String get appVersion => _appVersion;
 
   AppUpdateInfo? _availableUpdate;
@@ -85,15 +133,18 @@ class TrackerViewModel extends ChangeNotifier {
   Timer? _desktopPollTimer;
   Timer? _searchDebounce;
 
+  bool isCanonicalIdTracked(String canonicalId) =>
+      _allNovels.any((n) => n.bookId == canonicalId);
+
   Future<void> initialize() async {
     _isLoading = true;
     notifyListeners();
     try {
       await _repository.init();
       _appVersion = await _repository.getCurrentAppVersion();
+      _pinnedSourceIds = await _repository.getPinnedSourceIds();
       await reloadData();
       _restartDesktopTimerIfNeeded();
-      // Throttled 6-hour background check for newer GitHub releases.
       unawaited(checkForAppUpdate(force: false));
     } finally {
       _isLoading = false;
@@ -125,8 +176,33 @@ class TrackerViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void toggleGridView() {
+    _isGridView = !_isGridView;
+    notifyListeners();
+  }
+
+  void setLibrarySort(LibrarySort sort) {
+    _librarySort = sort;
+    notifyListeners();
+  }
+
+  void setLibrarySearchQuery(String query) {
+    _librarySearchQuery = query;
+    notifyListeners();
+  }
+
   void setLibraryMediaFilter(MediaType? mediaType) {
     _libraryMediaFilter = mediaType;
+    notifyListeners();
+  }
+
+  Future<void> togglePinnedSource(String sourceId) async {
+    final next = Set<String>.of(_pinnedSourceIds);
+    if (!next.remove(sourceId)) {
+      next.add(sourceId);
+    }
+    _pinnedSourceIds = next;
+    await _repository.savePinnedSourceIds(next);
     notifyListeners();
   }
 
@@ -192,6 +268,39 @@ class TrackerViewModel extends ChangeNotifier {
     await _repository.deleteNovel(novelId);
     await reloadData();
   }
+
+  Future<Novel?> getFreshNovel(int novelId) => _repository.getNovel(novelId);
+
+  Future<List<ChapterRelease>> loadReleasesForSeries(
+    int novelId, {
+    bool newestFirst = true,
+    String? search,
+  }) =>
+      _repository.listReleases(
+        novelId: novelId,
+        newestFirst: newestFirst,
+        search: search,
+      );
+
+  Future<int> translateSeriesNow(int novelId, {bool force = false}) async {
+    final count = await _repository.translateSeriesNow(novelId, force: force);
+    await reloadData();
+    return count;
+  }
+
+  Future<List<CatalogEntry>> searchMangaDex({String query = ''}) =>
+      _repository.searchMangaDex(query: query);
+
+  Future<List<CatalogEntry>> searchAniList({
+    String query = '',
+    bool donghuaOnly = false,
+    String mediaType = 'ANIME',
+  }) =>
+      _repository.searchAniList(
+        query: query,
+        donghuaOnly: donghuaOnly,
+        mediaType: mediaType,
+      );
 
   Future<NovelCheckOutcome?> checkSingleNovel(int novelId) async {
     if (_isCheckingAll || _checkingNovelIds.contains(novelId)) return null;
@@ -324,7 +433,6 @@ class TrackerViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Backup export & import
   Future<({String json, String filePath})> exportBackupToFile() async {
     final json = await _repository.exportBackupJson();
     Directory dir;
@@ -352,7 +460,6 @@ class TrackerViewModel extends ChangeNotifier {
     return summary;
   }
 
-  // App updates
   Future<({AppUpdateInfo? info, String? error, bool skipped})> checkForAppUpdate({
     bool force = false,
   }) async {

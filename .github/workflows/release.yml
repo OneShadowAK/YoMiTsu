@@ -120,23 +120,116 @@ jobs:
           path: universal-release-tracker-linux-x64.tar.gz
           if-no-files-found: error
 
+  build-windows:
+    name: Build Windows Desktop Bundle
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows release bundle
+        run: flutter build windows --release
+
+      - name: Archive Windows desktop bundle
+        shell: pwsh
+        run: Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "universal-release-tracker-windows-x64.zip" -Force
+
+      - name: Upload Windows bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64-bundle
+          path: universal-release-tracker-windows-x64.zip
+          if-no-files-found: error
+
+  build-macos:
+    name: Build macOS Desktop Bundle
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build macOS release bundle
+        run: flutter build macos --release
+
+      - name: Archive macOS app bundle
+        run: |
+          APP_PATH="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -n1)"
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: No .app bundle found."
+            exit 1
+          fi
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" universal-release-tracker-macos-universal.zip
+
+      - name: Upload macOS bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal-bundle
+          path: universal-release-tracker-macos-universal.zip
+          if-no-files-found: error
+
+  build-ios:
+    name: Build iOS Unsigned IPA
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS release (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          rm -rf Payload universal-release-tracker-ios-unsigned.ipa
+          mkdir -p Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
+          zip -qry universal-release-tracker-ios-unsigned.ipa Payload
+          rm -rf Payload
+
+      - name: Upload iOS IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-unsigned-ipa
+          path: universal-release-tracker-ios-unsigned.ipa
+          if-no-files-found: error
+
   publish-release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-    needs: [build-android, build-linux]
+    needs: [build-android, build-linux, build-windows, build-macos, build-ios]
     if: startsWith(github.ref, 'refs/tags/v')
     steps:
-      - name: Download Android APK artifact
+      - name: Download all platform artifacts
         uses: actions/download-artifact@v4
         with:
-          name: android-apk
           path: release-assets
-
-      - name: Download Linux bundle artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: linux-x64-bundle
-          path: release-assets
+          merge-multiple: true
 
       - name: List release assets
         run: ls -lh release-assets
@@ -148,3 +241,6 @@ jobs:
           files: |
             release-assets/universal-release-tracker-android.apk
             release-assets/universal-release-tracker-linux-x64.tar.gz
+            release-assets/universal-release-tracker-windows-x64.zip
+            release-assets/universal-release-tracker-macos-universal.zip
+            release-assets/universal-release-tracker-ios-unsigned.ipa

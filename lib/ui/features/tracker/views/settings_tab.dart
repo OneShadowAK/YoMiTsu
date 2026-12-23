@@ -489,7 +489,7 @@ class SettingsTab extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 SelectableText(
-                  'SQLite DB (v2): ${vm.databasePath ?? 'initializing…'}',
+                  'SQLite DB (v3): ${vm.databasePath ?? 'initializing…'}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontFamily: 'monospace',

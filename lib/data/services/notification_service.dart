@@ -7,7 +7,7 @@ import '../../domain/models/chapter_release.dart';
 import '../../domain/models/novel.dart';
 import 'app_update_service.dart';
 
-/// Native OS notifications wrapper for Android and Linux D-Bus desktop notifications.
+/// Native OS notifications wrapper for Android, Linux D-Bus, macOS, and iOS.
 class NotificationService {
   NotificationService({FlutterLocalNotificationsPlugin? plugin})
       : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
@@ -22,7 +22,10 @@ class NotificationService {
 
   Future<bool> initialize({bool requestPermissions = true}) async {
     if (_initialized) return true;
-    if (!Platform.isAndroid && !Platform.isLinux) {
+    if (!Platform.isAndroid &&
+        !Platform.isLinux &&
+        !Platform.isMacOS &&
+        !Platform.isIOS) {
       return false;
     }
 
@@ -30,9 +33,16 @@ class NotificationService {
     const linuxSettings = LinuxInitializationSettings(
       defaultActionName: 'Open Release',
     );
-    const settings = InitializationSettings(
+    final darwinSettings = DarwinInitializationSettings(
+      requestAlertPermission: requestPermissions,
+      requestSoundPermission: requestPermissions,
+      requestBadgePermission: requestPermissions,
+    );
+    final settings = InitializationSettings(
       android: androidSettings,
       linux: linuxSettings,
+      macOS: darwinSettings,
+      iOS: darwinSettings,
     );
 
     final ok = await _plugin.initialize(
@@ -76,6 +86,8 @@ class NotificationService {
       linux: LinuxNotificationDetails(
         urgency: LinuxNotificationUrgency.normal,
       ),
+      macOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
+      iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true),
     );
   }
 
@@ -88,13 +100,8 @@ class NotificationService {
       if (!ready) return;
     }
 
-    final displayName = novel.titleCn != null &&
-            novel.titleCn!.isNotEmpty &&
-            novel.aliasEn.isNotEmpty
-        ? '${novel.aliasEn} (${novel.titleCn})'
-        : novel.displayName;
-    final title = '[${novel.platformBadge}] $displayName';
-    final body = release.chapterTitle;
+    final title = '[${novel.platformBadge}] ${novel.displayName}';
+    final body = release.bestChapterTitle;
     final notificationId = release.id & 0x7fffffff;
 
     await _plugin.show(
@@ -124,7 +131,7 @@ class NotificationService {
     if (!_initialized) {
       await initialize(requestPermissions: true);
     }
-    final platformName = Platform.isAndroid ? 'Android' : 'Linux Desktop';
+    final platformName = Platform.operatingSystem;
     await _plugin.show(
       id: 900001,
       title: 'Universal Release Tracker — Test Alert',

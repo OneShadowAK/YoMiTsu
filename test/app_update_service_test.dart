@@ -4,58 +4,94 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qidian_tracker_app/data/services/app_update_service.dart';
 
 void main() {
-  group('AppUpdateService', () {
+  group('AppUpdateService (5-platform asset matching)', () {
     final sampleRelease = jsonEncode({
-      'tag_name': 'v1.2.0',
-      'body': '- Added Donghua tracking\n- Fixed tray icon',
-      'html_url': 'https://github.com/OneShadowAK/universal-release-tracker/releases/tag/v1.2.0',
+      'tag_name': 'v1.3.0',
+      'body': '- Kotatsu UI overhaul\n- Windows, macOS & iOS builds',
+      'html_url': 'https://github.com/OneShadowAK/universal-release-tracker/releases/tag/v1.3.0',
       'assets': [
         {
           'name': 'universal-release-tracker-android.apk',
           'browser_download_url':
-              'https://github.com/OneShadowAK/universal-release-tracker/releases/download/v1.2.0/universal-release-tracker-android.apk',
+              'https://github.com/OneShadowAK/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-android.apk',
         },
         {
           'name': 'universal-release-tracker-linux-x64.tar.gz',
           'browser_download_url':
-              'https://github.com/OneShadowAK/universal-release-tracker/releases/download/v1.2.0/universal-release-tracker-linux-x64.tar.gz',
+              'https://github.com/OneShadowAK/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-linux-x64.tar.gz',
+        },
+        {
+          'name': 'universal-release-tracker-windows-x64.zip',
+          'browser_download_url':
+              'https://github.com/OneShadowAK/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-windows-x64.zip',
+        },
+        {
+          'name': 'universal-release-tracker-macos-universal.zip',
+          'browser_download_url':
+              'https://github.com/OneShadowAK/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-macos-universal.zip',
+        },
+        {
+          'name': 'universal-release-tracker-ios-unsigned.ipa',
+          'browser_download_url':
+              'https://github.com/OneShadowAK/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-ios-unsigned.ipa',
         },
       ],
     });
 
-    test('detects newer semver release and picks Android .apk asset', () {
-      final info = parseGitHubReleaseJson(
-        jsonBody: sampleRelease,
-        currentVersion: '1.0.0',
-        isAndroid: true,
-        isLinux: false,
+    test('picks the right asset for all 5 platforms', () {
+      expect(
+        parseGitHubReleaseJson(
+          jsonBody: sampleRelease,
+          currentVersion: '1.2.0',
+          platform: UpdatePlatform.android,
+        ).downloadUrl,
+        endsWith('.apk'),
       );
-      expect(info.updateAvailable, isTrue);
-      expect(info.latestVersion, equals('1.2.0'));
-      expect(info.downloadUrl, endsWith('.apk'));
+      expect(
+        parseGitHubReleaseJson(
+          jsonBody: sampleRelease,
+          currentVersion: '1.2.0',
+          platform: UpdatePlatform.linux,
+        ).downloadUrl,
+        endsWith('.tar.gz'),
+      );
+      expect(
+        parseGitHubReleaseJson(
+          jsonBody: sampleRelease,
+          currentVersion: '1.2.0',
+          platform: UpdatePlatform.windows,
+        ).downloadUrl,
+        endsWith('windows-x64.zip'),
+      );
+      expect(
+        parseGitHubReleaseJson(
+          jsonBody: sampleRelease,
+          currentVersion: '1.2.0',
+          platform: UpdatePlatform.macos,
+        ).downloadUrl,
+        endsWith('macos-universal.zip'),
+      );
+      expect(
+        parseGitHubReleaseJson(
+          jsonBody: sampleRelease,
+          currentVersion: '1.2.0',
+          platform: UpdatePlatform.ios,
+        ).downloadUrl,
+        endsWith('.ipa'),
+      );
     });
 
-    test('picks Linux .tar.gz asset and falls back to html_url when missing', () {
-      final linuxInfo = parseGitHubReleaseJson(
-        jsonBody: sampleRelease,
-        currentVersion: '1.1.0',
-        isAndroid: false,
-        isLinux: true,
-      );
-      expect(linuxInfo.updateAvailable, isTrue);
-      expect(linuxInfo.downloadUrl, endsWith('.tar.gz'));
-
+    test('falls back to html_url when no matching asset exists', () {
       final noAssets = jsonEncode({
-        'tag_name': 'v1.0.0',
-        'body': 'Initial release',
-        'html_url': 'https://github.com/OneShadowAK/universal-release-tracker/releases/tag/v1.0.0',
+        'tag_name': 'v1.2.0',
+        'body': 'Release',
+        'html_url': 'https://github.com/OneShadowAK/universal-release-tracker/releases/tag/v1.2.0',
         'assets': <Object>[],
       });
       final upToDate = parseGitHubReleaseJson(
         jsonBody: noAssets,
-        currentVersion: '1.0.0',
-        isAndroid: true,
-        isLinux: false,
+        currentVersion: '1.2.0',
+        platform: UpdatePlatform.android,
       );
       expect(upToDate.updateAvailable, isFalse);
       expect(upToDate.downloadUrl, equals(upToDate.releasePageUrl));

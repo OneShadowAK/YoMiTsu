@@ -14,12 +14,15 @@ query ($id: Int, $type: MediaType) {
     format
     countryOfOrigin
     status
+    description(asHtml: false)
+    genres
     title {
       english
       romaji
       native
     }
     coverImage {
+      extraLarge
       large
       medium
     }
@@ -33,8 +36,56 @@ query ($id: Int, $type: MediaType) {
 }
 ''';
 
-/// Parses an AniList GraphQL `Media` JSON response.
-/// Automatically classifies Chinese entries (`countryOfOrigin == "CN"`) of anime type as `donghua`.
+const String _aniListSearchQuery = r'''
+query ($search: String, $type: MediaType, $country: CountryCode) {
+  Page(page: 1, perPage: 20) {
+    media(
+      search: $search
+      type: $type
+      countryOfOrigin: $country
+      sort: [TRENDING_DESC, POPULARITY_DESC]
+    ) {
+      id
+      type
+      format
+      countryOfOrigin
+      status
+      title {
+        english
+        romaji
+        native
+      }
+      coverImage {
+        large
+        medium
+      }
+      episodes
+      chapters
+    }
+  }
+}
+''';
+
+String? _formatAniListStatus(String? raw) {
+  return switch (raw?.toUpperCase()) {
+    'RELEASING' => 'Ongoing',
+    'FINISHED' => 'Completed',
+    'NOT_YET_RELEASED' => 'Upcoming',
+    'HIATUS' => 'Hiatus',
+    'CANCELLED' => 'Cancelled',
+    _ => raw,
+  };
+}
+
+String? _firstNonEmpty(List<String?> values) {
+  for (final v in values) {
+    if (v != null && v.trim().isNotEmpty) return v.trim();
+  }
+  return null;
+}
+
+/// Parses an AniList GraphQL `Media` JSON response with synopsis, genres, status,
+/// and up to 30 recent aired episodes/chapters.
 ParsedNovelData parseAniListResponse({
   required String bookId,
   required String sourceUrl,
@@ -68,26 +119,34 @@ ParsedNovelData parseAniListResponse({
   ]);
   final coverObj = (media['coverImage'] as Map<String, Object?>?) ?? const {};
   final coverUrl = _firstNonEmpty([
+    coverObj['extraLarge'] as String?,
     coverObj['large'] as String?,
     coverObj['medium'] as String?,
   ]);
 
-  String? latestId;
-  String? latestTitle;
+  final rawDesc = (media['description'] as String?)?.trim();
+  final description = rawDesc?.replaceAll(RegExp(r'<[^>]+>'), '').trim();
+
+  final genres = <String>[];
+  final rawGenres = media['genres'];
+  if (rawGenres is List<Object?>) {
+    for (final g in rawGenres) {
+      if (g is String && g.trim().isNotEmpty) genres.add(g.trim());
+    }
+  }
+
+  final statusText = _formatAniListStatus(media['status'] as String?);
+  final recentChapters = <RecentChapterItem>[];
   int? count;
   String? updatedAt;
 
   final nextEpRaw = media['nextAiringEpisode'] as Map<String, Object?>?;
   if (type == 'ANIME') {
+    int? latestNum;
     if (nextEpRaw != null) {
       final nextEp = (nextEpRaw['episode'] as num?)?.toInt() ?? 0;
       final airingAt = (nextEpRaw['airingAt'] as num?)?.toInt();
-      if (nextEp > 1) {
-        final aired = nextEp - 1;
-        latestId = 'ep:$aired';
-        latestTitle = 'Episode $aired';
-        count = aired;
-      }
+      if (nextEp > 1) latestNum = nextEp - 1;
       if (airingAt != null && airingAt > 0) {
         updatedAt = DateTime.fromMillisecondsSinceEpoch(
           airingAt * 1000,
@@ -96,41 +155,117 @@ ParsedNovelData parseAniListResponse({
       }
     } else {
       final totalEps = (media['episodes'] as num?)?.toInt();
-      if (totalEps != null && totalEps > 0) {
-        latestId = 'ep:$totalEps';
-        latestTitle = 'Episode $totalEps';
-        count = totalEps;
+      if (totalEps != null && totalEps > 0) latestNum = totalEps;
+    }
+
+    if (latestNum != null && latestNum > 0) {
+      count = latestNum;
+      final start = (latestNum - 29).clamp(1, latestNum);
+      for (var ep = latestNum; ep >= start; ep--) {
+        recentChapters.add(
+          RecentChapterItem(
+            chapterId: 'ep:$ep',
+            title: 'Episode $ep',
+            url: sourceUrl,
+            sourceUpdatedAt: ep == latestNum ? updatedAt : null,
+            chapterNumber: ep.toDouble(),
+          ),
+        );
       }
     }
   } else {
     final totalChapters = (media['chapters'] as num?)?.toInt();
     if (totalChapters != null && totalChapters > 0) {
-      latestId = 'ch:$totalChapters';
-      latestTitle = 'Chapter $totalChapters';
       count = totalChapters;
+      final start = (totalChapters - 29).clamp(1, totalChapters);
+      for (var ch = totalChapters; ch >= start; ch--) {
+        recentChapters.add(
+          RecentChapterItem(
+            chapterId: 'ch:$ch',
+            title: 'Chapter $ch',
+            url: sourceUrl,
+            chapterNumber: ch.toDouble(),
+          ),
+        );
+      }
     }
   }
+
+  final latest = recentChapters.isNotEmpty ? recentChapters.first : null;
 
   return ParsedNovelData(
     bookId: bookId,
     titleCn: title,
     coverUrl: coverUrl,
-    latestChapterId: latestId,
-    latestChapterTitle: latestTitle,
+    description: description,
+    genres: genres,
+    statusText: statusText,
+    latestChapterId: latest?.chapterId,
+    latestChapterTitle: latest?.title,
     latestChapterUrl: sourceUrl,
     chapterCount: count,
     sourceUpdatedAt: updatedAt,
     mediaType: classifiedType,
     providerType: ProviderType.anilist,
     sourceSiteName: 'AniList',
+    recentChapters: recentChapters,
   );
 }
 
-String? _firstNonEmpty(List<String?> values) {
-  for (final v in values) {
-    if (v != null && v.trim().isNotEmpty) return v.trim();
+List<CatalogEntry> parseAniListCatalog(String jsonBody) {
+  final root = jsonDecode(jsonBody) as Map<String, Object?>;
+  final data = root['data'] as Map<String, Object?>?;
+  final page = data?['Page'] as Map<String, Object?>?;
+  final list = page?['media'];
+  if (list is! List<Object?>) return const [];
+
+  final results = <CatalogEntry>[];
+  for (final raw in list) {
+    if (raw is! Map<String, Object?>) continue;
+    final id = (raw['id'] as num?)?.toInt();
+    if (id == null) continue;
+    final type = (raw['type'] as String? ?? 'ANIME').toUpperCase();
+    final kind = type.toLowerCase();
+    final country = (raw['countryOfOrigin'] as String? ?? '').toUpperCase();
+    final mediaType = type == 'ANIME'
+        ? (country == 'CN' ? MediaType.donghua : MediaType.anime)
+        : MediaType.comic;
+
+    final titleObj = (raw['title'] as Map<String, Object?>?) ?? const {};
+    final title = _firstNonEmpty([
+          titleObj['english'] as String?,
+          titleObj['romaji'] as String?,
+          titleObj['native'] as String?,
+        ]) ??
+        'AniList $id';
+    final coverObj = (raw['coverImage'] as Map<String, Object?>?) ?? const {};
+    final coverUrl = _firstNonEmpty([
+      coverObj['large'] as String?,
+      coverObj['medium'] as String?,
+    ]);
+    final status = _formatAniListStatus(raw['status'] as String?);
+    final eps = (raw['episodes'] as num?)?.toInt();
+    final chs = (raw['chapters'] as num?)?.toInt();
+    final parts = <String>[
+      ?status,
+      if (type == 'ANIME' && eps != null) '$eps eps',
+      if (type != 'ANIME' && chs != null) '$chs chs',
+    ];
+
+    results.add(
+      CatalogEntry(
+        urlOrId: 'https://anilist.co/$kind/$id',
+        canonicalId: 'anilist:$kind:$id',
+        title: title,
+        subtitle: parts.isEmpty ? null : parts.join(' • '),
+        coverUrl: coverUrl,
+        mediaType: mediaType,
+        providerType: ProviderType.anilist,
+        siteName: 'AniList',
+      ),
+    );
   }
-  return null;
+  return results;
 }
 
 class AniListProvider {
@@ -141,6 +276,12 @@ class AniListProvider {
 
   final http.Client _client;
   final Duration timeout;
+
+  Map<String, String> get _headers => {
+        HttpHeaders.contentTypeHeader: 'application/json',
+        HttpHeaders.acceptHeader: 'application/json',
+        HttpHeaders.userAgentHeader: 'UniversalReleaseTracker/1.2',
+      };
 
   Future<ScrapeResult> fetch(String bookId, String sourceUrl) async {
     final match = RegExp(
@@ -161,11 +302,7 @@ class AniListProvider {
       final resp = await _client
           .post(
             Uri.parse('https://graphql.anilist.co'),
-            headers: {
-              HttpHeaders.contentTypeHeader: 'application/json',
-              HttpHeaders.acceptHeader: 'application/json',
-              HttpHeaders.userAgentHeader: 'UniversalReleaseTracker/1.0',
-            },
+            headers: _headers,
             body: jsonEncode({
               'query': _aniListQuery,
               'variables': {'id': id, 'type': mediaType},
@@ -205,5 +342,31 @@ class AniListProvider {
         errorMessage: 'AniList request failed: $exc',
       );
     }
+  }
+
+  Future<List<CatalogEntry>> searchCatalog({
+    String query = '',
+    bool donghuaOnly = false,
+    String mediaType = 'ANIME',
+  }) async {
+    final variables = <String, Object?>{
+      'type': mediaType,
+      if (query.trim().isNotEmpty) 'search': query.trim(),
+      if (donghuaOnly) 'country': 'CN',
+    };
+    final resp = await _client
+        .post(
+          Uri.parse('https://graphql.anilist.co'),
+          headers: _headers,
+          body: jsonEncode({
+            'query': _aniListSearchQuery,
+            'variables': variables,
+          }),
+        )
+        .timeout(timeout);
+    if (resp.statusCode != 200) {
+      throw HttpException('AniList catalog returned HTTP ${resp.statusCode}');
+    }
+    return parseAniListCatalog(resp.body);
   }
 }

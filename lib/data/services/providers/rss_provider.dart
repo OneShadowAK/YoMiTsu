@@ -9,8 +9,6 @@ import '../../../domain/models/media_type.dart';
 import '../../../domain/models/scrape_result.dart';
 import '../qidian_parser.dart';
 
-/// Discovers `<link rel="alternate" type="application/rss+xml|application/atom+xml">`
-/// inside an HTML document.
 String? discoverFeedUrlFromHtml(String html, String baseUrl) {
   final doc = html_parser.parse(html);
   for (final link in doc.querySelectorAll('link[rel~="alternate"]')) {
@@ -23,7 +21,7 @@ String? discoverFeedUrlFromHtml(String html, String baseUrl) {
   return null;
 }
 
-/// Parses RSS 2.0 or Atom XML feed and returns the newest entry.
+/// Parses RSS 2.0 or Atom XML feed extracting synopsis, genres, and up to 30 entries.
 ParsedNovelData? parseRssOrAtomXml({
   required String bookId,
   required String xmlBody,
@@ -43,75 +41,116 @@ ParsedNovelData? parseRssOrAtomXml({
     final channel = doc.findAllElements('channel').firstOrNull;
     final items = doc.findAllElements('item');
     if (items.isEmpty) return null;
-    final latest = items.first;
 
     final siteTitle = cleanText(channel?.getElement('title')?.innerText) ?? hostName;
-    final entryTitle = cleanText(latest.getElement('title')?.innerText);
-    final entryLink = normalizeHttpUrl(
-      cleanText(latest.getElement('link')?.innerText),
-      feedUrl,
-    );
-    final guid = cleanText(latest.getElement('guid')?.innerText);
-    final pubDate = cleanText(
-      latest.getElement('pubDate')?.innerText ??
-          latest.getElement('dc:date')?.innerText,
-    );
+    final description = cleanText(channel?.getElement('description')?.innerText);
+    final genres = <String>[];
+    if (channel != null) {
+      for (final cat in channel.findElements('category').take(8)) {
+        final c = cleanText(cat.innerText);
+        if (c != null && !genres.contains(c)) genres.add(c);
+      }
+    }
 
-    if (entryTitle == null && entryLink == null) return null;
+    final chapters = <RecentChapterItem>[];
+    for (final item in items.take(30)) {
+      final entryTitle = cleanText(item.getElement('title')?.innerText);
+      final entryLink = normalizeHttpUrl(
+        cleanText(item.getElement('link')?.innerText),
+        feedUrl,
+      );
+      final guid = cleanText(item.getElement('guid')?.innerText);
+      final pubDate = cleanText(
+        item.getElement('pubDate')?.innerText ??
+            item.getElement('dc:date')?.innerText,
+      );
+      if (entryTitle == null && entryLink == null) continue;
+      chapters.add(
+        RecentChapterItem(
+          chapterId: guid ?? entryLink,
+          title: entryTitle ?? entryLink!,
+          url: entryLink ?? feedUrl,
+          sourceUpdatedAt: pubDate,
+        ),
+      );
+    }
+    if (chapters.isEmpty) return null;
+    final latest = chapters.first;
+
     return ParsedNovelData(
       bookId: bookId,
       titleCn: siteTitle,
-      latestChapterId: guid ?? entryLink,
-      latestChapterTitle: entryTitle ?? entryLink,
-      latestChapterUrl: entryLink ?? feedUrl,
-      sourceUpdatedAt: pubDate,
+      description: description,
+      genres: genres,
+      latestChapterId: latest.chapterId,
+      latestChapterTitle: latest.title,
+      latestChapterUrl: latest.url,
+      sourceUpdatedAt: latest.sourceUpdatedAt,
       providerType: ProviderType.rss,
       sourceSiteName: siteTitle ?? hostName,
+      recentChapters: chapters,
     );
   }
 
   if (rootName == 'feed') {
     final entries = doc.findAllElements('entry');
     if (entries.isEmpty) return null;
-    final latest = entries.first;
 
     final siteTitle = cleanText(doc.rootElement.getElement('title')?.innerText) ?? hostName;
-    final entryTitle = cleanText(latest.getElement('title')?.innerText);
-    final entryId = cleanText(latest.getElement('id')?.innerText);
+    final description = cleanText(doc.rootElement.getElement('subtitle')?.innerText);
 
-    String? entryLink;
-    for (final linkEl in latest.findElements('link')) {
-      final rel = linkEl.getAttribute('rel') ?? 'alternate';
-      if (rel == 'alternate' || entryLink == null) {
-        final href = normalizeHttpUrl(linkEl.getAttribute('href'), feedUrl);
-        if (href != null) {
-          entryLink = href;
-          if (rel == 'alternate') break;
+    final chapters = <RecentChapterItem>[];
+    for (final entry in entries.take(30)) {
+      final entryTitle = cleanText(entry.getElement('title')?.innerText);
+      final entryId = cleanText(entry.getElement('id')?.innerText);
+
+      String? entryLink;
+      for (final linkEl in entry.findElements('link')) {
+        final rel = linkEl.getAttribute('rel') ?? 'alternate';
+        if (rel == 'alternate' || entryLink == null) {
+          final href = normalizeHttpUrl(linkEl.getAttribute('href'), feedUrl);
+          if (href != null) {
+            entryLink = href;
+            if (rel == 'alternate') break;
+          }
         }
       }
-    }
 
-    final updated = cleanText(
-      latest.getElement('published')?.innerText ??
-          latest.getElement('updated')?.innerText,
-    );
-    if (entryTitle == null && entryLink == null) return null;
+      final updated = cleanText(
+        entry.getElement('published')?.innerText ??
+            entry.getElement('updated')?.innerText,
+      );
+      if (entryTitle == null && entryLink == null) continue;
+      chapters.add(
+        RecentChapterItem(
+          chapterId: entryId ?? entryLink,
+          title: entryTitle ?? entryLink!,
+          url: entryLink ?? feedUrl,
+          sourceUpdatedAt: updated,
+        ),
+      );
+    }
+    if (chapters.isEmpty) return null;
+    final latest = chapters.first;
+
     return ParsedNovelData(
       bookId: bookId,
       titleCn: siteTitle,
-      latestChapterId: entryId ?? entryLink,
-      latestChapterTitle: entryTitle ?? entryLink,
-      latestChapterUrl: entryLink ?? feedUrl,
-      sourceUpdatedAt: updated,
+      description: description,
+      latestChapterId: latest.chapterId,
+      latestChapterTitle: latest.title,
+      latestChapterUrl: latest.url,
+      sourceUpdatedAt: latest.sourceUpdatedAt,
       providerType: ProviderType.rss,
       sourceSiteName: siteTitle ?? hostName,
+      recentChapters: chapters,
     );
   }
 
   return null;
 }
 
-/// Parses WordPress REST API `/wp-json/wp/v2/posts` JSON response.
+/// Parses WordPress REST API `/wp-json/wp/v2/posts` JSON (up to 30 posts).
 ParsedNovelData? parseWordPressPostsJson({
   required String bookId,
   required String jsonBody,
@@ -124,29 +163,44 @@ ParsedNovelData? parseWordPressPostsJson({
     return null;
   }
   if (decoded is! List<Object?> || decoded.isEmpty) return null;
-  final first = decoded.first;
-  if (first is! Map<String, Object?>) return null;
 
-  final titleObj = first['title'] as Map<String, Object?>?;
-  final renderedRaw = titleObj?['rendered'] as String?;
-  final renderedTitle = renderedRaw != null
-      ? cleanText(html_parser.parseFragment(renderedRaw).text)
-      : null;
-  final link = normalizeHttpUrl(first['link'] as String?, sourceUrl);
-  final id = first['id']?.toString();
-  final date = cleanText(first['date_gmt'] ?? first['date']);
   final hostName = Uri.tryParse(sourceUrl)?.host.replaceFirst(RegExp(r'^www\.'), '');
+  final chapters = <RecentChapterItem>[];
 
-  if (renderedTitle == null && link == null) return null;
+  for (final raw in decoded.take(30)) {
+    if (raw is! Map<String, Object?>) continue;
+    final titleObj = raw['title'] as Map<String, Object?>?;
+    final renderedRaw = titleObj?['rendered'] as String?;
+    final renderedTitle = renderedRaw != null
+        ? cleanText(html_parser.parseFragment(renderedRaw).text)
+        : null;
+    final link = normalizeHttpUrl(raw['link'] as String?, sourceUrl);
+    final id = raw['id']?.toString();
+    final date = cleanText(raw['date_gmt'] ?? raw['date']);
+    if (renderedTitle == null && link == null) continue;
+
+    chapters.add(
+      RecentChapterItem(
+        chapterId: id != null ? 'wp:$id' : link,
+        title: renderedTitle ?? link!,
+        url: link ?? sourceUrl,
+        sourceUpdatedAt: date,
+      ),
+    );
+  }
+  if (chapters.isEmpty) return null;
+  final latest = chapters.first;
+
   return ParsedNovelData(
     bookId: bookId,
     titleCn: hostName,
-    latestChapterId: id != null ? 'wp:$id' : link,
-    latestChapterTitle: renderedTitle ?? link,
-    latestChapterUrl: link ?? sourceUrl,
-    sourceUpdatedAt: date,
+    latestChapterId: latest.chapterId,
+    latestChapterTitle: latest.title,
+    latestChapterUrl: latest.url,
+    sourceUpdatedAt: latest.sourceUpdatedAt,
     providerType: ProviderType.rss,
     sourceSiteName: hostName,
+    recentChapters: chapters,
   );
 }
 
@@ -166,8 +220,6 @@ class RssProvider {
             'application/rss+xml, application/atom+xml, application/xml, text/xml, application/json, text/html;q=0.9',
       };
 
-  /// Tries direct RSS/Atom/WP JSON, `<link rel="alternate">` discovery, `/feed`,
-  /// and `/wp-json/wp/v2/posts`. Returns `null` if no feed was found (allowing HTML fallback).
   Future<({ScrapeResult? result, String? initialHtml, int? statusCode})> tryFetch(
     String bookId,
     String sourceUrl,
@@ -213,7 +265,6 @@ class RssProvider {
           );
         }
 
-        // Auto-discover <link rel="alternate" type="application/rss+xml|atom+xml">
         final discovered = discoverFeedUrlFromHtml(resp.body, sourceUrl);
         if (discovered != null && discovered != sourceUrl) {
           final feedRes = await _trySingleFeedUrl(bookId, discovered);
@@ -222,11 +273,10 @@ class RssProvider {
           }
         }
 
-        // Probe common WordPress / Madara / MangaStream feed endpoints
         final baseUri = Uri.parse(sourceUrl);
         final candidates = <String>[
           '${baseUri.origin}/feed/',
-          '${baseUri.origin}/wp-json/wp/v2/posts?per_page=1',
+          '${baseUri.origin}/wp-json/wp/v2/posts?per_page=30',
         ];
         for (final candidate in candidates) {
           if (candidate == sourceUrl) continue;

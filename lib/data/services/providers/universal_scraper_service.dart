@@ -10,12 +10,8 @@ import 'mangadex_provider.dart';
 import 'rss_provider.dart';
 import 'smart_web_provider.dart';
 
-/// Routes any tracked series to the matching tier in the provider engine:
-/// 1. Qidian SSR/JSON-LD/OG
-/// 2. MangaDex API
-/// 3. AniList GraphQL API (auto-classifies CN anime as donghua)
-/// 4. RSS/Atom/WP JSON -> SmartWebProvider (Next.js __NEXT_DATA__/__next_f + Link Ranker)
-///    -> Custom CSS Selector / JSON-LD / OG fallback
+/// Routes any tracked series to the matching provider backend and exposes live
+/// catalog discovery for MangaDex & AniList.
 class UniversalScraperService {
   UniversalScraperService({http.Client? client})
       : _client = client ?? http.Client(),
@@ -46,7 +42,6 @@ class UniversalScraperService {
       case ProviderType.anilist:
         return _anilist.fetch(novel.bookId, novel.pageUrl);
       case ProviderType.custom:
-        // If user explicitly provided a CSS selector, honor it first.
         if (novel.customSelector != null && novel.customSelector!.trim().isNotEmpty) {
           return _custom.fetch(
             bookId: novel.bookId,
@@ -66,7 +61,6 @@ class UniversalScraperService {
       case ProviderType.rss:
         final attempt = await _rss.tryFetch(novel.bookId, novel.pageUrl);
         if (attempt.result != null) return attempt.result!;
-        // Non-WordPress fallback: try Next.js payloads + zero-config chapter link ranker.
         final smartRes = await _smart.fetch(
           bookId: novel.bookId,
           sourceUrl: novel.pageUrl,
@@ -81,6 +75,20 @@ class UniversalScraperService {
         );
     }
   }
+
+  Future<List<CatalogEntry>> searchMangaDex({String query = ''}) =>
+      _mangadex.searchCatalog(query: query);
+
+  Future<List<CatalogEntry>> searchAniList({
+    String query = '',
+    bool donghuaOnly = false,
+    String mediaType = 'ANIME',
+  }) =>
+      _anilist.searchCatalog(
+        query: query,
+        donghuaOnly: donghuaOnly,
+        mediaType: mediaType,
+      );
 
   void close() {
     if (_ownsClient) {

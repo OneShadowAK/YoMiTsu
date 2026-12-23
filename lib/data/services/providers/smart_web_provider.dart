@@ -9,7 +9,6 @@ import '../../../domain/models/media_type.dart';
 import '../../../domain/models/scrape_result.dart';
 import '../qidian_parser.dart';
 
-// URL patterns indicating chapter or episode links (supports decimals like 142.5).
 final List<RegExp> _chapterUrlPatterns = [
   RegExp(r'/chapter[-_/]?(\d+(?:\.\d+)?)', caseSensitive: false),
   RegExp(r'/ch[-_/]?(\d+(?:\.\d+)?)', caseSensitive: false),
@@ -17,7 +16,6 @@ final List<RegExp> _chapterUrlPatterns = [
   RegExp(r'/v\d+/c(\d+(?:\.\d+)?)', caseSensitive: false),
 ];
 
-// Visible link text patterns indicating chapters or episodes.
 final List<RegExp> _chapterTextPatterns = [
   RegExp(r'\bchapter\s*(\d+(?:\.\d+)?)\b', caseSensitive: false),
   RegExp(r'\bch\.?\s*(\d+(?:\.\d+)?)\b', caseSensitive: false),
@@ -69,13 +67,12 @@ String? _extractCover(Document doc, String sourceUrl) {
   String? metaName(String name) =>
       cleanText(doc.querySelector('meta[name="$name"]')?.attributes['content']);
 
-  final candidates = <String?>[
+  for (final c in [
     metaProp('og:image'),
     metaName('twitter:image'),
     metaProp('twitter:image'),
     metaName('image'),
-  ];
-  for (final c in candidates) {
+  ]) {
     final resolved = normalizeHttpUrl(c, sourceUrl);
     if (resolved != null) return resolved;
   }
@@ -98,6 +95,13 @@ String? _extractCover(Document doc, String sourceUrl) {
     }
   }
   return null;
+}
+
+String? _extractDescription(Document doc) {
+  return cleanText(
+    doc.querySelector('meta[property="og:description"]')?.attributes['content'] ??
+        doc.querySelector('meta[name="description"]')?.attributes['content'],
+  );
 }
 
 String _resolveChapterUrlFromSlug({
@@ -126,18 +130,16 @@ String _resolveChapterUrlFromSlug({
   return '$base/chapter/$numStr';
 }
 
-/// Scans decoded JSON objects recursively for structured series metadata and chapters.
 void _collectNextChapters(
   Object? node,
   String sourceUrl,
   List<_RankedEntry> out, {
-  String? Function(String key, String value)? onSeriesMeta,
+  void Function(String key, Object value)? onSeriesMeta,
   int depth = 0,
 }) {
   if (depth > 14 || node == null) return;
 
   if (node is Map<String, Object?>) {
-    // Opportunistically capture title/cover from series-like objects
     if (onSeriesMeta != null) {
       final hasSeriesHints = node.containsKey('slug') ||
           node.containsKey('chapters') ||
@@ -166,11 +168,28 @@ void _collectNextChapters(
             break;
           }
         }
+        for (final key in ['description', 'synopsis', 'summary']) {
+          final v = node[key];
+          if (v is String && v.trim().isNotEmpty && v.length > 20) {
+            onSeriesMeta('description', v.trim());
+            break;
+          }
+        }
+        final statusVal = node['status'];
+        if (statusVal is String && statusVal.trim().isNotEmpty && statusVal.length < 40) {
+          onSeriesMeta('status', statusVal.trim());
+        }
+        final genresVal = node['genres'];
+        if (genresVal is List<Object?>) {
+          onSeriesMeta('genres', genresVal);
+        }
       }
     }
 
-    // Check if this map itself looks like a chapter / episode entry
-    final rawNum = node['number'] ?? node['chapter_number'] ?? node['chapterNumber'] ?? node['episode'];
+    final rawNum = node['number'] ??
+        node['chapter_number'] ??
+        node['chapterNumber'] ??
+        node['episode'];
     final rawChapterField = node['chapter'];
     final double? parsedNum = switch (rawNum) {
       num n => n.toDouble(),
@@ -253,8 +272,34 @@ void _collectNextChapters(
   }
 }
 
-/// Extracts structured series/chapter data from Next.js `__NEXT_DATA__` or
-/// App Router `self.__next_f.push(...)` flight chunks (e.g., AsuraScans).
+List<RecentChapterItem> _dedupTop30(List<_RankedEntry> entries) {
+  entries.sort((a, b) {
+    final cmpNum = b.number.compareTo(a.number);
+    if (cmpNum != 0) return cmpNum;
+    final cmpScore = b.score.compareTo(a.score);
+    if (cmpScore != 0) return cmpScore;
+    return a.title.length.compareTo(b.title.length);
+  });
+
+  final seenKeys = <String>{};
+  final chapters = <RecentChapterItem>[];
+  for (final e in entries) {
+    final key = '${e.chapterId ?? e.url}|${e.number}';
+    if (!seenKeys.add(key)) continue;
+    chapters.add(
+      RecentChapterItem(
+        chapterId: e.chapterId ?? e.url,
+        title: e.title,
+        url: e.url,
+        sourceUpdatedAt: e.updatedAt,
+        chapterNumber: e.number,
+      ),
+    );
+    if (chapters.length >= 30) break;
+  }
+  return chapters;
+}
+
 ParsedNovelData? extractNextJsData({
   required Document doc,
   required String bookId,
@@ -264,18 +309,33 @@ ParsedNovelData? extractNextJsData({
   String? seriesTitle;
   String? coverUrl;
   String? author;
+  String? description;
+  String? statusText;
+  final genres = <String>[];
   final entries = <_RankedEntry>[];
 
-  String? recordMeta(String key, String value) {
-    if (key == 'title' && seriesTitle == null) seriesTitle = value;
-    if (key == 'cover' && coverUrl == null) {
+  void recordMeta(String key, Object value) {
+    if (key == 'title' && seriesTitle == null && value is String) {
+      seriesTitle = value;
+    } else if (key == 'cover' && coverUrl == null && value is String) {
       coverUrl = normalizeHttpUrl(value, sourceUrl);
+    } else if (key == 'author' && author == null && value is String) {
+      author = value;
+    } else if (key == 'description' && description == null && value is String) {
+      description = value;
+    } else if (key == 'status' && statusText == null && value is String) {
+      statusText = value;
+    } else if (key == 'genres' && genres.isEmpty && value is List<Object?>) {
+      for (final g in value.take(10)) {
+        if (g is String && g.trim().isNotEmpty) {
+          genres.add(g.trim());
+        } else if (g is Map<String, Object?> && g['name'] is String) {
+          genres.add((g['name']! as String).trim());
+        }
+      }
     }
-    if (key == 'author' && author == null) author = value;
-    return null;
   }
 
-  // 1. Pages Router: <script id="__NEXT_DATA__">
   final nextDataEl = doc.getElementById('__NEXT_DATA__');
   if (nextDataEl != null && nextDataEl.text.trim().isNotEmpty) {
     try {
@@ -286,7 +346,6 @@ ParsedNovelData? extractNextJsData({
     }
   }
 
-  // 2. App Router: self.__next_f.push([1, "..."])
   final flightBuffer = StringBuffer();
   for (final m in _nextFlightChunkRe.allMatches(rawHtml)) {
     final jsonStringLiteral = m.group(1);
@@ -304,7 +363,6 @@ ParsedNovelData? extractNextJsData({
 
   final flight = flightBuffer.toString();
   if (flight.isNotEmpty) {
-    // Parse embedded JSON objects representing chapters in Next.js flight stream.
     final chapterObjRe = RegExp(
       r'\{[^{}]{0,420}"(?:number|chapter_number|chapterNumber|episode)"\s*:\s*"?(\d+(?:\.\d+)?)"?[^{}]{0,420}\}',
     );
@@ -315,7 +373,6 @@ ParsedNovelData? extractNextJsData({
         final obj = jsonDecode(snippet);
         _collectNextChapters(obj, sourceUrl, entries);
       } on FormatException {
-        // Fallback regex extraction when chunk includes non-JSON tokens
         final numVal = double.tryParse(m.group(1) ?? '');
         if (numVal == null || numVal <= 0) continue;
         final titleM = RegExp(r'"(?:title|name)"\s*:\s*"([^"]+)"').firstMatch(snippet);
@@ -345,7 +402,6 @@ ParsedNovelData? extractNextJsData({
       }
     }
 
-    // Grab cover/title hints from flight stream if still missing
     if (coverUrl == null) {
       final coverM = RegExp(r'"(?:cover|cover_url|coverImage|poster|thumb)"\s*:\s*"(https?:[^"]+)"')
           .firstMatch(flight);
@@ -359,14 +415,11 @@ ParsedNovelData? extractNextJsData({
 
   if (entries.isEmpty) return null;
 
-  entries.sort((a, b) {
-    final cmpNum = b.number.compareTo(a.number);
-    if (cmpNum != 0) return cmpNum;
-    return b.score.compareTo(a.score);
-  });
-  final best = entries.first;
+  final chapters = _dedupTop30(entries);
+  final best = chapters.first;
 
   coverUrl ??= _extractCover(doc, sourceUrl);
+  description ??= _extractDescription(doc);
   seriesTitle ??= cleanText(
     doc.querySelector('meta[property="og:title"]')?.attributes['content'] ??
         doc.querySelector('h1')?.text ??
@@ -382,17 +435,22 @@ ParsedNovelData? extractNextJsData({
     titleCn: seriesTitle,
     author: author,
     coverUrl: coverUrl,
-    latestChapterId: best.chapterId ?? best.url,
+    description: description,
+    genres: genres,
+    statusText: statusText,
+    latestChapterId: best.chapterId,
     latestChapterTitle: best.title,
     latestChapterUrl: best.url,
-    chapterCount: best.number >= 1 ? best.number.floor() : null,
-    sourceUpdatedAt: best.updatedAt,
+    chapterCount: best.chapterNumber != null && best.chapterNumber! >= 1
+        ? best.chapterNumber!.floor()
+        : null,
+    sourceUpdatedAt: best.sourceUpdatedAt,
     providerType: ProviderType.custom,
     sourceSiteName: siteName,
+    recentChapters: chapters,
   );
 }
 
-/// Zero-config HTML link ranker scanning all `<a href>` links for chapter/episode patterns.
 ParsedNovelData? extractByChapterLinkRanker({
   required Document doc,
   required String bookId,
@@ -447,15 +505,8 @@ ParsedNovelData? extractByChapterLinkRanker({
 
   if (ranked.isEmpty) return null;
 
-  ranked.sort((a, b) {
-    final cmpNum = b.number.compareTo(a.number);
-    if (cmpNum != 0) return cmpNum;
-    final cmpScore = b.score.compareTo(a.score);
-    if (cmpScore != 0) return cmpScore;
-    return a.title.length.compareTo(b.title.length);
-  });
-
-  final best = ranked.first;
+  final chapters = _dedupTop30(ranked);
+  final best = chapters.first;
   final titleCn = cleanText(
     doc.querySelector('meta[property="og:title"]')?.attributes['content'] ??
         doc.querySelector('h1')?.text ??
@@ -470,18 +521,19 @@ ParsedNovelData? extractByChapterLinkRanker({
     bookId: bookId,
     titleCn: titleCn,
     coverUrl: _extractCover(doc, sourceUrl),
-    latestChapterId: best.chapterId ?? best.url,
+    description: _extractDescription(doc),
+    latestChapterId: best.chapterId,
     latestChapterTitle: best.title,
     latestChapterUrl: best.url,
-    chapterCount: best.number >= 1 ? best.number.floor() : null,
+    chapterCount: best.chapterNumber != null && best.chapterNumber! >= 1
+        ? best.chapterNumber!.floor()
+        : null,
     providerType: ProviderType.custom,
     sourceSiteName: siteName,
+    recentChapters: chapters,
   );
 }
 
-/// Combined smart extractor:
-/// 1. Next.js `__NEXT_DATA__` / App Router `self.__next_f.push(...)`
-/// 2. Zero-config chapter/episode link ranker
 ParsedNovelData? parseSmartWebHtml({
   required String bookId,
   required String html,

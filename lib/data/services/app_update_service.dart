@@ -8,6 +8,8 @@ import 'package:pub_semver/pub_semver.dart';
 
 import '../../core/github_config.dart';
 
+enum UpdatePlatform { android, linux, windows, macos, ios }
+
 @immutable
 class AppUpdateInfo {
   const AppUpdateInfo({
@@ -29,7 +31,6 @@ class AppUpdateInfo {
   final bool updateAvailable;
 }
 
-/// Strips a leading `v`/`V` prefix and parses semver safely.
 Version? tryParseSemver(String raw) {
   final cleaned = raw.trim().replaceFirst(RegExp(r'^[vV]'), '');
   try {
@@ -39,19 +40,30 @@ Version? tryParseSemver(String raw) {
   }
 }
 
-/// Selects the best platform release asset URL, falling back to `html_url`.
+/// Selects the best release asset URL for any of the 5 supported platforms,
+/// falling back to `html_url` if no matching binary is attached.
 String selectReleaseAssetUrl({
   required List<Map<String, Object?>> assets,
   required String fallbackHtmlUrl,
-  required bool isAndroid,
-  required bool isLinux,
+  UpdatePlatform? platform,
+  bool isAndroid = false,
+  bool isLinux = false,
 }) {
-  String? findBySuffix(List<String> suffixes) {
+  final target = platform ??
+      (isAndroid
+          ? UpdatePlatform.android
+          : isLinux
+              ? UpdatePlatform.linux
+              : null);
+
+  String? findBySuffix(List<String> suffixes, {String? nameHint}) {
     for (final suffix in suffixes) {
       for (final asset in assets) {
         final name = (asset['name'] as String? ?? '').toLowerCase();
         final url = asset['browser_download_url'] as String?;
-        if (name.endsWith(suffix) && url != null && url.startsWith('http')) {
+        if (url == null || !url.startsWith('http')) continue;
+        if (name.endsWith(suffix) &&
+            (nameHint == null || name.contains(nameHint))) {
           return url;
         }
       }
@@ -59,27 +71,43 @@ String selectReleaseAssetUrl({
     return null;
   }
 
-  if (isAndroid) {
-    return findBySuffix(['.apk']) ?? fallbackHtmlUrl;
-  }
-  if (isLinux) {
-    return findBySuffix(['.tar.gz', '.appimage', '.pkg.tar.zst']) ?? fallbackHtmlUrl;
-  }
-  return fallbackHtmlUrl;
+  return switch (target) {
+    UpdatePlatform.android => findBySuffix(['.apk']) ?? fallbackHtmlUrl,
+    UpdatePlatform.linux =>
+      findBySuffix(['.tar.gz', '.appimage', '.pkg.tar.zst']) ?? fallbackHtmlUrl,
+    UpdatePlatform.windows =>
+      findBySuffix(['.exe', '.zip'], nameHint: 'windows') ??
+          findBySuffix(['.exe', '.zip']) ??
+          fallbackHtmlUrl,
+    UpdatePlatform.macos =>
+      findBySuffix(['.dmg', '.zip'], nameHint: 'macos') ??
+          findBySuffix(['.dmg', '.zip']) ??
+          fallbackHtmlUrl,
+    UpdatePlatform.ios => findBySuffix(['.ipa']) ?? fallbackHtmlUrl,
+    null => fallbackHtmlUrl,
+  };
 }
 
-/// Pure parser for GitHub Releases `/releases/latest` JSON responses.
+UpdatePlatform? currentUpdatePlatform() {
+  if (Platform.isAndroid) return UpdatePlatform.android;
+  if (Platform.isLinux) return UpdatePlatform.linux;
+  if (Platform.isWindows) return UpdatePlatform.windows;
+  if (Platform.isMacOS) return UpdatePlatform.macos;
+  if (Platform.isIOS) return UpdatePlatform.ios;
+  return null;
+}
+
 AppUpdateInfo parseGitHubReleaseJson({
   required String jsonBody,
   required String currentVersion,
-  required bool isAndroid,
-  required bool isLinux,
+  UpdatePlatform? platform,
+  bool isAndroid = false,
+  bool isLinux = false,
 }) {
   final root = jsonDecode(jsonBody) as Map<String, Object?>;
   final tagName = (root['tag_name'] as String? ?? '').trim();
   final body = (root['body'] as String? ?? '').trim();
-  final htmlUrl =
-      (root['html_url'] as String?) ?? GitHubConfig.releasesPageUrl;
+  final htmlUrl = (root['html_url'] as String?) ?? GitHubConfig.releasesPageUrl;
 
   final rawAssets = root['assets'];
   final assets = rawAssets is List<Object?>
@@ -89,6 +117,7 @@ AppUpdateInfo parseGitHubReleaseJson({
   final downloadUrl = selectReleaseAssetUrl(
     assets: assets,
     fallbackHtmlUrl: htmlUrl,
+    platform: platform,
     isAndroid: isAndroid,
     isLinux: isLinux,
   );
@@ -111,7 +140,6 @@ AppUpdateInfo parseGitHubReleaseJson({
   );
 }
 
-/// Queries GitHub Releases to check for newer Android/Linux app builds.
 class AppUpdateService {
   AppUpdateService({
     http.Client? client,
@@ -128,9 +156,9 @@ class AppUpdateService {
   Future<String> getCurrentVersion() async {
     try {
       final info = await PackageInfo.fromPlatform();
-      return info.version.isNotEmpty ? info.version : '1.0.0';
+      return info.version.isNotEmpty ? info.version : '1.2.0';
     } catch (_) {
-      return '1.0.0';
+      return '1.2.0';
     }
   }
 
@@ -144,8 +172,7 @@ class AppUpdateService {
 
   Future<({AppUpdateInfo? info, String? error})> checkLatestRelease({
     String? overrideCurrentVersion,
-    bool? overrideIsAndroid,
-    bool? overrideIsLinux,
+    UpdatePlatform? overridePlatform,
   }) async {
     final currentVersion = overrideCurrentVersion ?? await getCurrentVersion();
     try {
@@ -177,7 +204,8 @@ class AppUpdateService {
       if (resp.statusCode == 403 || resp.statusCode == 429) {
         return (
           info: null,
-          error: 'GitHub API rate limit reached (HTTP ${resp.statusCode}). Try again later.',
+          error:
+              'GitHub API rate limit reached (HTTP ${resp.statusCode}). Try again later.',
         );
       }
       if (resp.statusCode != 200) {
@@ -190,8 +218,7 @@ class AppUpdateService {
       final parsed = parseGitHubReleaseJson(
         jsonBody: resp.body,
         currentVersion: currentVersion,
-        isAndroid: overrideIsAndroid ?? Platform.isAndroid,
-        isLinux: overrideIsLinux ?? Platform.isLinux,
+        platform: overridePlatform ?? currentUpdatePlatform(),
       );
       return (info: parsed, error: null);
     } catch (exc) {

@@ -3,10 +3,11 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../data/services/app_update_service.dart';
 import '../view_models/tracker_view_model.dart';
-import 'novels_tab.dart';
+import 'library_tab.dart';
 import 'onboarding_dialog.dart';
 import 'releases_tab.dart';
 import 'settings_tab.dart';
+import 'sources_tab.dart';
 
 class TrackerHomePage extends StatefulWidget {
   const TrackerHomePage({super.key, required this.viewModel});
@@ -93,7 +94,8 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
       builder: (context, _) {
         final vm = widget.viewModel;
         final pages = [
-          NovelsTab(viewModel: vm),
+          LibraryTab(viewModel: vm),
+          SourcesTab(viewModel: vm),
           ReleasesTab(viewModel: vm),
           SettingsTab(viewModel: vm),
         ];
@@ -173,7 +175,7 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                                 SnackBar(
                                   content: Text(
                                     'Checked ${summary.checkedCount} series: '
-                                    '${summary.newReleaseCount} new, ${summary.errorCount} error(s).',
+                                    '${summary.newReleaseCount} updated, ${summary.errorCount} error(s).',
                                   ),
                                 ),
                               );
@@ -206,6 +208,11 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                                   selectedIcon: Icon(Icons.collections_bookmark),
                                   label: Text('Library'),
                                 ),
+                                const NavigationRailDestination(
+                                  icon: Icon(Icons.explore_outlined),
+                                  selectedIcon: Icon(Icons.explore),
+                                  label: Text('Sources'),
+                                ),
                                 NavigationRailDestination(
                                   icon: Badge(
                                     isLabelVisible: vm.pendingCount > 0,
@@ -217,7 +224,7 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                                     label: Text('${vm.pendingCount}'),
                                     child: const Icon(Icons.new_releases),
                                   ),
-                                  label: const Text('Releases'),
+                                  label: const Text('Updates'),
                                 ),
                                 const NavigationRailDestination(
                                   icon: Icon(Icons.settings_outlined),
@@ -243,6 +250,11 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                           selectedIcon: Icon(Icons.collections_bookmark),
                           label: 'Library',
                         ),
+                        const NavigationDestination(
+                          icon: Icon(Icons.explore_outlined),
+                          selectedIcon: Icon(Icons.explore),
+                          label: 'Sources',
+                        ),
                         NavigationDestination(
                           icon: Badge(
                             isLabelVisible: vm.pendingCount > 0,
@@ -254,7 +266,7 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                             label: Text('${vm.pendingCount}'),
                             child: const Icon(Icons.new_releases),
                           ),
-                          label: 'Releases',
+                          label: 'Updates',
                         ),
                         const NavigationDestination(
                           icon: Icon(Icons.settings_outlined),

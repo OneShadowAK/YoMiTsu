@@ -23,6 +23,7 @@ class ChapterRelease {
     required this.bookId,
     this.chapterId,
     required this.chapterTitle,
+    this.translatedTitle,
     required this.normalizedTitle,
     this.chapterUrl,
     this.sourceUpdatedAt,
@@ -33,6 +34,7 @@ class ChapterRelease {
     required this.detectedAt,
     this.aliasEn = '',
     this.titleCn,
+    this.novelTranslatedTitle,
     this.coverUrl,
     this.author,
     this.mediaType = MediaType.novel,
@@ -46,6 +48,7 @@ class ChapterRelease {
   final String bookId;
   final String? chapterId;
   final String chapterTitle;
+  final String? translatedTitle;
   final String normalizedTitle;
   final String? chapterUrl;
   final String? sourceUpdatedAt;
@@ -56,6 +59,7 @@ class ChapterRelease {
   final String detectedAt;
   final String aliasEn;
   final String? titleCn;
+  final String? novelTranslatedTitle;
   final String? coverUrl;
   final String? author;
   final MediaType mediaType;
@@ -63,8 +67,16 @@ class ChapterRelease {
   final String? sourceSiteName;
   final String? sourceUrl;
 
+  String get bestChapterTitle =>
+      (translatedTitle != null && translatedTitle!.trim().isNotEmpty)
+          ? translatedTitle!.trim()
+          : chapterTitle;
+
   String get novelDisplayName {
     if (aliasEn.trim().isNotEmpty) return aliasEn.trim();
+    if (novelTranslatedTitle != null && novelTranslatedTitle!.trim().isNotEmpty) {
+      return novelTranslatedTitle!.trim();
+    }
     if (titleCn != null && titleCn!.trim().isNotEmpty) return titleCn!.trim();
     return bookId;
   }
@@ -96,6 +108,7 @@ class ChapterRelease {
       bookId: map['book_id'] as String,
       chapterId: map['chapter_id'] as String?,
       chapterTitle: map['chapter_title'] as String,
+      translatedTitle: map['translated_title'] as String?,
       normalizedTitle: map['normalized_title'] as String,
       chapterUrl: map['chapter_url'] as String?,
       sourceUpdatedAt: map['source_updated_at'] as String?,
@@ -106,6 +119,7 @@ class ChapterRelease {
       detectedAt: map['detected_at'] as String,
       aliasEn: (map['alias_en'] as String?) ?? '',
       titleCn: map['title_cn'] as String?,
+      novelTranslatedTitle: map['novel_translated_title'] as String?,
       coverUrl: map['cover_url'] as String?,
       author: map['author'] as String?,
       mediaType: MediaType.fromDb(map['media_type'] as String?),

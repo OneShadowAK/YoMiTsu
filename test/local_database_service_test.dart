@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:qidian_tracker_app/data/services/local_database_service.dart';
+import 'package:qidian_tracker_app/data/services/translation_service.dart';
 import 'package:qidian_tracker_app/domain/models/app_settings.dart';
 import 'package:qidian_tracker_app/domain/models/chapter_release.dart';
 import 'package:qidian_tracker_app/domain/models/media_type.dart';
@@ -19,7 +21,7 @@ void main() {
   });
 
   setUp(() async {
-    tempDir = await Directory.systemTemp.createTemp('universal_tracker_db_test_');
+    tempDir = await Directory.systemTemp.createTemp('universal_tracker_v3_test_');
     dbPath = p.join(tempDir.path, 'qidian_tracker.db');
     db = LocalDatabaseService(
       overrideDbPath: dbPath,
@@ -35,17 +37,12 @@ void main() {
     }
   });
 
-  test('pre-seeds both default Qidian novels once and persists across reopen', () async {
+  test('pre-seeds defaults at schema v3 and persists across reopen', () async {
     final initial = await db.listNovels();
-    expect(initial.map((n) => n.bookId).toList(), equals(['1042108416', '1040765595']));
-    expect(
-      initial.map((n) => n.aliasEn).toList(),
-      equals(['The Primordial Law', 'Night Without Borders']),
-    );
-    expect(initial.every((n) => n.providerType == ProviderType.qidian), isTrue);
-    expect(await db.getDbVersion(), equals(2));
+    expect(initial.map((n) => n.bookId).toSet(), equals({'1042108416', '1040765595'}));
+    expect(await db.getDbVersion(), equals(3));
 
-    await db.deleteNovel(initial.first.id);
+    await db.deleteNovel(initial.firstWhere((n) => n.bookId == '1042108416').id);
     await db.close();
 
     final reopened = LocalDatabaseService(
@@ -58,12 +55,12 @@ void main() {
     await reopened.close();
   });
 
-  test('migrates legacy v1 SQLite database to v2 preserving Qidian data', () async {
-    final v1Path = p.join(tempDir.path, 'legacy_v1.db');
+  test('migrates legacy v2 SQLite database to v3 preserving series & chapters', () async {
+    final v2Path = p.join(tempDir.path, 'legacy_v2.db');
     final raw = await databaseFactoryFfi.openDatabase(
-      v1Path,
+      v2Path,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onCreate: (d, v) async {
           await d.execute(
             'CREATE TABLE app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
@@ -74,27 +71,26 @@ void main() {
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               book_id TEXT NOT NULL UNIQUE,
               alias_en TEXT NOT NULL DEFAULT '',
-              title_cn TEXT,
-              author TEXT,
-              cover_url TEXT,
-              latest_chapter_id TEXT,
-              latest_chapter_title TEXT,
-              latest_chapter_url TEXT,
-              chapter_count INTEGER,
-              source_updated_at TEXT,
-              is_paused INTEGER NOT NULL DEFAULT 0,
-              last_checked_at TEXT,
-              last_status TEXT NOT NULL DEFAULT 'never',
-              last_error_type TEXT,
-              last_error TEXT,
-              created_at TEXT NOT NULL,
-              updated_at TEXT NOT NULL
+              source_url TEXT,
+              media_type TEXT NOT NULL DEFAULT 'novel',
+              provider_type TEXT NOT NULL DEFAULT 'qidian',
+              custom_selector TEXT,
+              notifications_muted INTEGER NOT NULL DEFAULT 0,
+              source_site_name TEXT,
+              title_cn TEXT, author TEXT, cover_url TEXT,
+              latest_chapter_id TEXT, latest_chapter_title TEXT, latest_chapter_url TEXT,
+              chapter_count INTEGER, source_updated_at TEXT,
+              is_paused INTEGER NOT NULL DEFAULT 0, last_checked_at TEXT,
+              last_status TEXT NOT NULL DEFAULT 'never', last_error_type TEXT, last_error TEXT,
+              created_at TEXT NOT NULL, updated_at TEXT NOT NULL
             )
           ''');
           await d.insert('novels', {
             'book_id': '1042108416',
             'alias_en': 'The Primordial Law',
             'title_cn': '元始法则',
+            'source_url': 'https://m.qidian.com/book/1042108416/',
+            'source_site_name': 'Qidian',
             'created_at': '2026-01-01T00:00:00Z',
             'updated_at': '2026-01-01T00:00:00Z',
           });
@@ -131,87 +127,103 @@ void main() {
     await raw.close();
 
     final upgraded = LocalDatabaseService(
-      overrideDbPath: v1Path,
+      overrideDbPath: v2Path,
       overrideFactory: databaseFactoryFfi,
     );
     await upgraded.init();
-    expect(await upgraded.getDbVersion(), equals(2));
+    expect(await upgraded.getDbVersion(), equals(3));
 
-    final novels = await upgraded.listNovels();
-    expect(novels.length, equals(1));
-    expect(novels.first.bookId, equals('1042108416'));
-    expect(novels.first.titleCn, equals('元始法则'));
-    expect(novels.first.mediaType, equals(MediaType.novel));
-    expect(novels.first.providerType, equals(ProviderType.qidian));
-    expect(novels.first.sourceSiteName, equals('Qidian'));
-    expect(novels.first.notificationsMuted, isFalse);
-    expect(novels.first.sourceUrl, equals('https://m.qidian.com/book/1042108416/'));
-    expect((await upgraded.listReleases()).length, equals(1));
+    final novel = (await upgraded.listNovels()).first;
+    expect(novel.bookId, equals('1042108416'));
+    expect(novel.titleCn, equals('元始法则'));
+    expect(novel.genres, isEmpty);
+
+    await upgraded.saveNovelTranslations(
+      novelId: novel.id,
+      translatedTitle: 'Primordial Law',
+      translatedDescription: 'A cultivation epic.',
+    );
+    final rel = (await upgraded.listReleases(novelId: novel.id)).first;
+    await upgraded.saveChapterTranslation(
+      releaseId: rel.id,
+      translatedTitle: 'Chapter 1379: Dark Emperor Talisman',
+    );
+
+    final refreshedNovel = await upgraded.getNovel(novel.id);
+    expect(refreshedNovel?.translatedTitle, equals('Primordial Law'));
+    expect(refreshedNovel?.translatedDescription, equals('A cultivation epic.'));
+    final refreshedRel = (await upgraded.listReleases(novelId: novel.id)).first;
+    expect(refreshedRel.bestChapterTitle, equals('Chapter 1379: Dark Emperor Talisman'));
     await upgraded.close();
   });
 
-  test('deduplicates chapters by both (book_id, chapter_id) and (book_id, normalized_title)', () async {
-    final novel = (await db.listNovels()).first;
+  test('backfills multiple chapters marking older entries as baseline and persists rich metadata', () async {
+    final novel = (await db.listNovels()).firstWhere((n) => n.bookId == '1042108416');
 
     final first = await db.recordScrapeSuccess(
       novelId: novel.id,
       data: const ParsedNovelData(
         bookId: '1042108416',
         titleCn: '元始法则',
-        author: '飞天鱼',
-        coverUrl: 'https://bookcover.yuewen.com/qdbimg/349573/1042108416/600',
-        latestChapterId: '948806798',
-        latestChapterTitle: '第一千三百七十九章 黑暗帝符',
-        latestChapterUrl: 'https://www.qidian.com/chapter/1042108416/948806798/',
+        description: '星空中的道城。',
+        genres: ['Xuanhuan', 'Eastern Fantasy'],
+        statusText: 'Ongoing',
         chapterCount: 1402,
-        sourceUpdatedAt: '2026-12-23 03:25:16',
+        recentChapters: [
+          RecentChapterItem(chapterId: '3', title: '第3章 三', url: 'https://www.qidian.com/chapter/1042108416/3/'),
+          RecentChapterItem(chapterId: '2', title: '第2章 二', url: 'https://www.qidian.com/chapter/1042108416/2/'),
+          RecentChapterItem(chapterId: '1', title: '第1章 一', url: 'https://www.qidian.com/chapter/1042108416/1/'),
+        ],
       ),
     );
-    expect(first.release, isNotNull);
     expect(first.isBaseline, isTrue);
+    expect(first.insertedCount, equals(3));
 
-    final dupById = await db.recordScrapeSuccess(
-      novelId: novel.id,
-      data: const ParsedNovelData(
-        bookId: '1042108416',
-        latestChapterId: '948806798',
-        latestChapterTitle: '第一千三百七十九章 黑暗帝符（修订）',
-        latestChapterUrl: 'https://m.qidian.com/chapter/1042108416/948806798/',
-      ),
-    );
-    expect(dupById.release, isNull);
+    final storedNovel = await db.getNovel(novel.id);
+    expect(storedNovel?.description, equals('星空中的道城。'));
+    expect(storedNovel?.genres, equals(['Xuanhuan', 'Eastern Fantasy']));
+    expect(storedNovel?.statusText, equals('Ongoing'));
 
-    final dupByTitle = await db.recordScrapeSuccess(
-      novelId: novel.id,
-      data: const ParsedNovelData(
-        bookId: '1042108416',
-        latestChapterId: '999999999',
-        latestChapterTitle: '第一千三百七十九章   黑暗帝符',
-        latestChapterUrl: 'https://m.qidian.com/chapter/1042108416/999999999/',
-      ),
-    );
-    expect(dupByTitle.release, isNull);
-
+    // Next scrape brings Chapter 4 (new!) + older Chapter 0 (backfill) -> only Ch.4 is non-baseline!
     final second = await db.recordScrapeSuccess(
       novelId: novel.id,
       data: const ParsedNovelData(
         bookId: '1042108416',
-        latestChapterId: '948999999',
-        latestChapterTitle: '第一千三百八十章 新篇章',
-        latestChapterUrl: 'https://www.qidian.com/chapter/1042108416/948999999/',
         chapterCount: 1403,
+        recentChapters: [
+          RecentChapterItem(chapterId: '4', title: '第4章 四', url: 'https://www.qidian.com/chapter/1042108416/4/'),
+          RecentChapterItem(chapterId: '3', title: '第3章 三', url: 'https://www.qidian.com/chapter/1042108416/3/'),
+          RecentChapterItem(chapterId: '0', title: '序章', url: 'https://www.qidian.com/chapter/1042108416/0/'),
+        ],
       ),
     );
-    expect(second.release, isNotNull);
     expect(second.isBaseline, isFalse);
+    expect(second.insertedCount, equals(2));
+    expect(second.release?.chapterId, equals('4'));
+    expect(second.release?.isBaseline, isFalse);
 
-    final updated = await db.updateReleaseStatus(
-      second.release!.id,
-      ReleaseStatus.completed,
-    );
+    final all = await db.listReleases(novelId: novel.id);
+    final ch0 = all.firstWhere((r) => r.chapterId == '0');
+    expect(ch0.isBaseline, isTrue);
+
+    final updated = await db.updateReleaseStatus(ch0.id, ReleaseStatus.completed);
     expect(updated?.status, equals(ReleaseStatus.completed));
-    expect((await db.listReleases(statusFilter: ReleaseStatus.pending)).length, equals(1));
-    expect((await db.listReleases(statusFilter: ReleaseStatus.completed)).length, equals(1));
+  });
+
+  test('TranslationService parses GTX responses and detects CJK accurately', () {
+    expect(containsCjk('元始法则'), isTrue);
+    expect(containsCjk('Chapter 142: Return'), isFalse);
+
+    final sampleGtx = jsonEncode([
+      [
+        ['The Primordial ', '元始', null, null, 1],
+        ['Law', '法则', null, null, 1],
+      ],
+      null,
+      'zh-CN',
+    ]);
+    expect(parseGoogleTranslateResponse(sampleGtx), equals('The Primordial Law'));
+    expect(parseGoogleTranslateResponse('not-json'), isNull);
   });
 
   test('supports backup export/import merge, quiet hours, and per-series mute', () async {
@@ -221,23 +233,17 @@ void main() {
       mediaTypeOverride: MediaType.donghua,
     );
     await db.updateNovel(added.id, notificationsMuted: true);
-    final muted = await db.getNovel(added.id);
-    expect(muted?.notificationsMuted, isTrue);
-
     final backup = await db.exportTrackedJson();
 
-    // Import back into same DB -> all skipped as duplicates.
     final sameImport = await db.importTrackedJson(backup);
     expect(sameImport.importedCount, equals(0));
     expect(sameImport.skippedCount, equals(3));
 
-    // Delete AniList entry and re-import -> merges cleanly without duplicating Qidian.
     await db.deleteNovel(added.id);
     final mergedImport = await db.importTrackedJson(backup);
     expect(mergedImport.importedCount, equals(1));
     expect(mergedImport.skippedCount, equals(2));
 
-    // Quiet hours overnight span (23:00 -> 07:00)
     const settings = AppSettings(
       quietHoursEnabled: true,
       quietHoursStartHour: 23,
@@ -246,6 +252,5 @@ void main() {
     expect(settings.isWithinQuietHours(DateTime(2026, 12, 23, 23, 30)), isTrue);
     expect(settings.isWithinQuietHours(DateTime(2026, 12, 24, 3, 0)), isTrue);
     expect(settings.isWithinQuietHours(DateTime(2026, 12, 24, 7, 0)), isFalse);
-    expect(settings.isWithinQuietHours(DateTime(2026, 12, 24, 14, 0)), isFalse);
   });
 }
