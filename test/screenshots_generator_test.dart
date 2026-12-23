@@ -186,13 +186,20 @@ void main() {
                   title: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F111A),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: const Color(0xFF00E5FF).withValues(alpha: 0.25),
+                          ),
+                        ),
+                        padding: const EdgeInsets.all(2),
                         child: Image.asset(
-                          'assets/app_icon.png',
-                          width: 38,
-                          height: 38,
-                          fit: BoxFit.cover,
+                          'assets/yomitsu_mascot.png',
+                          fit: BoxFit.contain,
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -227,7 +234,7 @@ void main() {
         );
         await tester.runAsync(() async {
           final ctx = key.currentContext!;
-          await precacheImage(const AssetImage('assets/app_icon.png'), ctx);
+          await precacheImage(const AssetImage('assets/yomitsu_mascot.png'), ctx);
           if (preloadBanners) {
             for (final s in kBuiltInSources.take(12)) {
               await precacheImage(AssetImage(s.bannerAsset), ctx);

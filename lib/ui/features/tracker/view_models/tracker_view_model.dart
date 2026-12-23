@@ -116,7 +116,7 @@ class TrackerViewModel extends ChangeNotifier {
   String _releaseSearchQuery = '';
   String get releaseSearchQuery => _releaseSearchQuery;
 
-  String _appVersion = '1.4.0';
+  String _appVersion = '1.4.1';
   String get appVersion => _appVersion;
 
   UpdateDownloadProgress _updateDownload = const UpdateDownloadProgress();

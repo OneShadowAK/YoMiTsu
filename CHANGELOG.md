@@ -2,6 +2,23 @@
 
 All notable changes to **YoMiTsu (ヨミツ)** (*Read • Watch • Track*) are documented in this file.
 
+## v1.4.1 — 2026-12-24
+
+### 🎨 Branding & Animation
+- Replaced placeholder mascot artwork with the **exact official YoMiTsu (ヨミツ) fox mascot** extracted directly from `docs/branding/yomitsu_logo_sheet.png` via `scripts/extract_yomitsu_icons.py` (border-seeded flood-fill, color-distance alpha matting, `1.5px` edge feathering, and disconnected grid-speck removal):
+  - `assets/yomitsu_mascot.png` (`1024×1024` transparent full-color fox reading the glowing open book)
+  - `assets/app_icon_monochrome.png` (pure `#FFFFFF` line-art silhouette extracted from the logo sheet @ 68%)
+  - `assets/app_icon.png` (full-bleed `#0F111A` @ 84%), `assets/app_icon_foreground.png` (adaptive @ 68%), rounded `assets/tray_icon.png` (`128×128`), and multi-size `windows/runner/resources/app_icon.ico`.
+- Updated the in-app top bar (`TrackerHomePage`) to render `assets/yomitsu_mascot.png` at `38×38` inside a `#0F111A` rounded badge (`borderRadius: 10`).
+- Upgraded `YoMiTsuLaunchScreen` to render the real extracted `assets/yomitsu_mascot.png` matching the exact 6-step storyboard (`docs/branding/yomitsu_launch_storyboard.png`): radar pulse → unfolding book & fox ears peeking → spring bounce with cyan visor/antenna glow → `YoMiTsu` wordmark with signature orange-red dot on `i` → smooth cross-fade & slide into the 5-tab dashboard.
+
+### 🐛 Bug Fixes
+- Consolidated `build-macos` and `build-ios` into a single `build-apple` job on `macos-15` (`continue-on-error: true`) so Apple runner slot contention drops by 50% and never blocks Android, Linux, or Windows releases.
+- Decoupled `publish-release` to depend on `[build-android, build-linux, build-windows]`, with a follow-up `attach-apple-release` job uploading `.zip`/`.ipa` via `gh release upload --clobber` whenever `build-apple` succeeds.
+
+### 📚 Documentation & Repository
+- Embedded the official `docs/branding/yomitsu_logo_sheet.png` and `docs/branding/yomitsu_launch_storyboard.png` sheets directly in `README.md` alongside refreshed screenshots.
+
 ## v1.4.0 — 2026-12-23
 
 ### 🎨 Branding & Animation

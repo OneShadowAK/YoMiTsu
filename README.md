@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/app_icon.png" width="128" height="128" alt="YoMiTsu (ヨミツ) Fox Mascot Logo" />
+  <img src="assets/yomitsu_mascot.png" width="132" height="132" alt="YoMiTsu (ヨミツ) Fox Mascot" />
   <h1>YoMiTsu (ヨミツ)</h1>
   <h3><em>Read • Watch • Track</em></h3>
   <p>
@@ -16,13 +16,19 @@
 
 ---
 
-## Brand Identity &amp; Launch Entry Animation
+## Brand Identity &amp; Mascot
 
-| Mascot Identity | 5-Phase Launch Storyboard (~2.2s / Fast 0.85s) |
-| :---: | :---: |
-| <img src="docs/branding/yomitsu_logo_sheet.png" width="240" alt="YoMiTsu Fox Mascot" /> | <img src="docs/branding/yomitsu_launch_storyboard.png" width="540" alt="YoMiTsu Launch Storyboard" /> |
+<p align="center">
+  <img src="docs/branding/yomitsu_logo_sheet.png" width="820" alt="YoMiTsu (ヨミツ) Official Fox Mascot Logo Sheet" />
+</p>
 
-> **Upgrade Friendly:** Package ID (`applicationId`), permanent Android release signing keystore, and local SQLite database filenames remain untouched so installing `v1.4.0` updates smoothly over `v1.3.0` with zero data loss.
+## Entry Animation
+
+<p align="center">
+  <img src="docs/branding/yomitsu_launch_storyboard.png" width="820" alt="YoMiTsu (ヨミツ) 6-Step Launch Animation Storyboard" />
+</p>
+
+> **Upgrade Friendly:** Package ID (`applicationId`), permanent Android release signing keystore, and local SQLite database filenames remain untouched so installing `v1.4.1` updates smoothly over previous releases with zero data loss.
 
 ---
 

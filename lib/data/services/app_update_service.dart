@@ -304,9 +304,9 @@ class AppUpdateService {
   Future<String> getCurrentVersion() async {
     try {
       final info = await PackageInfo.fromPlatform();
-      return info.version.isNotEmpty ? info.version : '1.3.0';
+      return info.version.isNotEmpty ? info.version : '1.4.1';
     } catch (_) {
-      return '1.3.0';
+      return '1.4.1';
     }
   }
 
