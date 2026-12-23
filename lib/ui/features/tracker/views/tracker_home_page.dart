@@ -135,7 +135,26 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
 
             return Scaffold(
               appBar: AppBar(
-                title: Text(appBarTitle),
+                title: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset(
+                        'assets/app_icon.png',
+                        width: 28,
+                        height: 28,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        appBarTitle,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
                 actions: [
                   IconButton(
                     tooltip: 'Help & Guide',

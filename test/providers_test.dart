@@ -6,6 +6,7 @@ import 'package:qidian_tracker_app/data/services/providers/custom_html_provider.
 import 'package:qidian_tracker_app/data/services/providers/mangadex_provider.dart';
 import 'package:qidian_tracker_app/data/services/providers/rss_provider.dart';
 import 'package:qidian_tracker_app/data/services/providers/series_identifier.dart';
+import 'package:qidian_tracker_app/data/services/providers/smart_web_provider.dart';
 import 'package:qidian_tracker_app/domain/models/media_type.dart';
 
 void main() {
@@ -266,6 +267,111 @@ void main() {
       expect(withSelector.latestChapterUrl, equals('https://example.org/read/chapter-77'));
       expect(withSelector.coverUrl, equals('https://example.org/cover.jpg'));
       expect(withSelector.sourceSiteName, equals('ExampleScans'));
+    });
+  });
+
+  group('SmartWebProvider (Next.js & zero-config chapter link ranker)', () {
+    test('extracts highest chapter and cover from __NEXT_DATA__ JSON', () {
+      final nextData = jsonEncode({
+        'props': {
+          'pageProps': {
+            'series': {
+              'name': 'Reincarnation Chronicles',
+              'slug': 'reincarnation-chronicles',
+              'cover': 'https://cdn.example.net/covers/reinc.webp',
+              'chapters': [
+                {'id': 1, 'number': 1, 'title': 'Prologue', 'slug': 'chapter-1'},
+                {
+                  'id': 88,
+                  'number': 88,
+                  'title': 'Storm Breaker',
+                  'slug': 'chapter-88',
+                  'created_at': '2026-12-23T06:00:00Z',
+                },
+              ],
+            },
+          },
+        },
+      });
+      final html = '''
+      <html><head>
+        <script id="__NEXT_DATA__" type="application/json">$nextData</script>
+      </head><body></body></html>
+      ''';
+
+      final parsed = parseSmartWebHtml(
+        bookId: 'rss:next1',
+        html: html,
+        sourceUrl: 'https://asuracomic.net/series/reincarnation-chronicles',
+      );
+      expect(parsed, isNotNull);
+      expect(parsed!.titleCn, equals('Reincarnation Chronicles'));
+      expect(parsed.coverUrl, equals('https://cdn.example.net/covers/reinc.webp'));
+      expect(parsed.chapterCount, equals(88));
+      expect(parsed.latestChapterTitle, equals('Chapter 88 — Storm Breaker'));
+      expect(
+        parsed.latestChapterUrl,
+        equals('https://asuracomic.net/series/reincarnation-chronicles/chapter-88'),
+      );
+    });
+
+    test('extracts structured chapters from Next.js App Router __next_f flight chunks', () {
+      final flightPayload = jsonEncode(
+        '1a:{"seriesName":"Nano Machine","cover":"https://gg.asuracomic.net/cover.png","chapters":['
+        '{"id":10,"number":1,"name":"Chapter 1","slug":"chapter/1","created_at":"2024-01-01"},'
+        '{"id":245,"number":245,"name":"Chapter 245","slug":"chapter/245","created_at":"2026-12-22"}'
+        ']}',
+      );
+      final html = '''
+      <html><head>
+        <meta property="og:site_name" content="AsuraScans" />
+      </head><body>
+        <script>self.__next_f.push([1,$flightPayload])</script>
+      </body></html>
+      ''';
+
+      final parsed = parseSmartWebHtml(
+        bookId: 'rss:asura',
+        html: html,
+        sourceUrl: 'https://asuracomic.net/series/nano-machine-1234',
+      );
+      expect(parsed, isNotNull);
+      expect(parsed!.titleCn, equals('Nano Machine'));
+      expect(parsed.coverUrl, equals('https://gg.asuracomic.net/cover.png'));
+      expect(parsed.chapterCount, equals(245));
+      expect(parsed.latestChapterTitle, equals('Chapter 245'));
+      expect(parsed.sourceSiteName, equals('AsuraScans'));
+    });
+
+    test('ranks AsuraScans-style HTML chapter links and resolves relative URLs', () {
+      const html = '''
+      <html><head>
+        <meta property="og:title" content="Star-Embracing Swordmaster" />
+        <meta name="twitter:image" content="/assets/poster.jpg" />
+      </head><body>
+        <a href="/series/star-sword/chapter/1">Chapter 1</a>
+        <a href="/series/star-sword/chapter/99">Chapter 99</a>
+        <a href="/series/star-sword/chapter/142">Chapter 142</a>
+        <a href="/series/star-sword/chapter/142.5">Chapter 142.5 Side Story</a>
+        <a href="/comments/chapter/999">Comments</a>
+        <a href="/login">Login</a>
+      </body></html>
+      ''';
+
+      final parsed = parseSmartWebHtml(
+        bookId: 'rss:rank',
+        html: html,
+        sourceUrl: 'https://asuracomic.net/series/star-sword',
+      );
+      expect(parsed, isNotNull);
+      expect(parsed!.titleCn, equals('Star-Embracing Swordmaster'));
+      expect(parsed.coverUrl, equals('https://asuracomic.net/assets/poster.jpg'));
+      expect(parsed.chapterCount, equals(142));
+      expect(parsed.latestChapterTitle, contains('142.5'));
+      expect(
+        parsed.latestChapterUrl,
+        equals('https://asuracomic.net/series/star-sword/chapter/142.5'),
+      );
     });
   });
 }

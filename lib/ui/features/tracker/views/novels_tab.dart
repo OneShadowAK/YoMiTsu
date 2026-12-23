@@ -21,8 +21,43 @@ class _NovelsTabState extends State<NovelsTab> {
   final TextEditingController _aliasController = TextEditingController();
   final TextEditingController _selectorController = TextEditingController();
   MediaType? _mediaTypeOverride;
+  String? _selectedPreset;
+  String _urlHint = 'Qidian ID, AsuraScans, MangaDex, AniList, RSS, or any URL';
   bool _showAdvanced = false;
   bool _adding = false;
+
+  static const List<({String label, String hint, MediaType type})> _presets = [
+    (
+      label: 'Qidian',
+      hint: 'https://www.qidian.com/book/1042108416/ or 1042108416',
+      type: MediaType.novel,
+    ),
+    (
+      label: 'AsuraScans',
+      hint: 'https://asuracomic.net/series/<series-slug>',
+      type: MediaType.comic,
+    ),
+    (
+      label: 'MangaDex',
+      hint: 'https://mangadex.org/title/<uuid>',
+      type: MediaType.comic,
+    ),
+    (
+      label: 'AniList',
+      hint: 'https://anilist.co/anime/<id> or /manga/<id>',
+      type: MediaType.donghua,
+    ),
+    (
+      label: 'RSS / Blog',
+      hint: 'https://www.royalroad.com/fiction/<id> or /feed/',
+      type: MediaType.novel,
+    ),
+    (
+      label: 'Any Website',
+      hint: 'https://example.com/series/my-story',
+      type: MediaType.custom,
+    ),
+  ];
 
   @override
   void dispose() {
@@ -198,16 +233,52 @@ class _NovelsTabState extends State<NovelsTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        Text(
+                          'Quick Preset:',
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        const SizedBox(width: 8),
+                        ..._presets.map((preset) {
+                          final active = _selectedPreset == preset.label;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(preset.label),
+                              selected: active,
+                              onSelected: (selected) {
+                                setState(() {
+                                  if (selected) {
+                                    _selectedPreset = preset.label;
+                                    _urlHint = preset.hint;
+                                    _mediaTypeOverride = preset.type;
+                                  } else {
+                                    _selectedPreset = null;
+                                    _urlHint =
+                                        'Qidian ID, AsuraScans, MangaDex, AniList, RSS, or any URL';
+                                    _mediaTypeOverride = null;
+                                  }
+                                });
+                              },
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final wide = constraints.maxWidth >= 680;
                       final urlField = TextField(
                         controller: _urlController,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           labelText: 'URL or Qidian Book ID',
-                          hintText:
-                              'Qidian ID, MangaDex, AniList, RSS, or any website URL',
-                          prefixIcon: Icon(Icons.link),
+                          hintText: _urlHint,
+                          prefixIcon: const Icon(Icons.link),
                         ),
                         onSubmitted: (_) => _submitAdd(),
                       );

@@ -43,6 +43,7 @@ String stableUrlKey(String url) {
 
 String _friendlySiteName(Uri uri) {
   final host = uri.host.toLowerCase().replaceFirst(RegExp(r'^www\.'), '');
+  if (host.contains('asuracomic.net') || host.contains('asurascans')) return 'AsuraScans';
   if (host.contains('royalroad.com')) return 'Royal Road';
   if (host.contains('novelupdates.com')) return 'NovelUpdates';
   if (host.contains('youtube.com') || host.contains('youtu.be')) return 'YouTube';

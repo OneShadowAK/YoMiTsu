@@ -20,12 +20,13 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
     (
       icon: Icons.public,
       title: 'Track Novels, Donghua, Anime & Comics',
-      body: 'Paste a URL or Qidian Book ID — the 4-tier engine picks the right backend automatically.',
+      body: 'Paste a URL or Qidian Book ID — the smart multi-tier engine picks the right backend automatically.',
       bullets: [
         'Qidian: Book ID (e.g., 1042108416) or qidian.com/book/... URL',
+        'AsuraScans & Next.js / SPA sites: zero-config __NEXT_DATA__ / __next_f & smart chapter-link ranking',
         'MangaDex: mangadex.org/title/<uuid> (API + chapter feed)',
         'AniList: anilist.co/anime/<id> or /manga/<id> (CN entries auto-tag as Donghua)',
-        'RSS / Atom / WordPress / Custom: auto-discovers feeds or uses an optional CSS selector',
+        'RSS / Atom / WordPress / Any Website: auto-discovers feeds or scans chapter/episode links, with optional CSS selector override',
       ],
     ),
     (
@@ -84,6 +85,15 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
             children: [
               Row(
                 children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset(
+                      'assets/app_icon.png',
+                      width: 28,
+                      height: 28,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                   Text(
                     'Welcome (${_page + 1}/${_steps.length})',
                     style: theme.textTheme.labelLarge?.copyWith(
