@@ -166,13 +166,14 @@ jobs:
 
   build-apple:
     name: Build macOS DMG & iOS IPA
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 45
     continue-on-error: true
     steps:
       - name: Checkout repository (with tags)
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.target_tag || github.ref }}
           fetch-depth: 0
 
       - name: Set up Flutter (stable)
