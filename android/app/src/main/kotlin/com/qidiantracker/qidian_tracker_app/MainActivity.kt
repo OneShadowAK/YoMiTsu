@@ -65,6 +65,29 @@ class MainActivity : FlutterActivity() {
                             result.error("SHARE_FAILED", e.message, null)
                         }
                     }
+                    "canRequestPackageInstalls" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            result.success(packageManager.canRequestPackageInstalls())
+                        } else {
+                            result.success(true)
+                        }
+                    }
+                    "openUnknownSourcesSettings" -> {
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                val intent = Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName"),
+                                ).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(intent)
+                            }
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.error("OPEN_FAILED", e.message, null)
+                        }
+                    }
                     "installApk" -> {
                         val filePath = call.argument<String>("filePath")
                         if (filePath.isNullOrBlank()) {
@@ -72,6 +95,23 @@ class MainActivity : FlutterActivity() {
                             return@setMethodCallHandler
                         }
                         try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                                !packageManager.canRequestPackageInstalls()
+                            ) {
+                                val permIntent = Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName"),
+                                ).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(permIntent)
+                                result.error(
+                                    "INSTALL_PERMISSION_REQUIRED",
+                                    "Please enable 'Install unknown apps' for YoMiTsu, then tap Install & Restart Now.",
+                                    null,
+                                )
+                                return@setMethodCallHandler
+                            }
                             val apkFile = File(filePath)
                             if (!apkFile.exists()) {
                                 result.error("MISSING_FILE", "APK file not found: $filePath", null)

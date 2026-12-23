@@ -10,6 +10,7 @@ import '../../domain/models/reading_history_entry.dart';
 import '../../domain/models/scrape_result.dart';
 import '../services/app_update_service.dart';
 import '../services/catalogs/catalog_service.dart';
+import '../services/parsers/verified_parsers.dart';
 import '../services/catalogs/source_registry.dart';
 import '../services/local_database_service.dart';
 import '../services/notification_service.dart';
@@ -151,13 +152,21 @@ class TrackerRepository {
     String query = '',
     CatalogSort sort = CatalogSort.popular,
     String? genre,
+    int page = 1,
   }) =>
       _catalog.fetchCatalog(
         source: source,
         query: query,
         sort: sort,
         genre: genre,
+        page: page,
       );
+
+  Future<SeriesDetailPayload> fetchSeriesDetailAndChapters({
+    required SourceDefinition source,
+    required CatalogEntry entry,
+  }) =>
+      _catalog.fetchSeriesDetailAndChapters(source: source, entry: entry);
 
   Future<NovelChapterContent> fetchNovelChapter(String url) =>
       _catalog.fetchNovelChapter(url);
@@ -210,6 +219,8 @@ class TrackerRepository {
   Future<void> clearHistory() => _db.clearHistory();
 
   Future<int> getDatabaseSizeBytes() => _db.getDatabaseSizeBytes();
+
+  void cancelUpdateDownload() => _updates.cancelActiveDownload();
 
   Future<UpdateDownloadProgress> downloadUpdateAsset(
     AppUpdateInfo info, {

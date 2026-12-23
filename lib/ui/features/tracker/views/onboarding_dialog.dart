@@ -22,11 +22,11 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
       title: 'Track Novels, Donghua, Anime & Comics',
       body: 'Paste a URL or Qidian Book ID — the smart multi-tier engine picks the right backend automatically.',
       bullets: [
-        'Qidian: Book ID (e.g., 1042108416) or qidian.com/book/... URL',
-        'AsuraScans & Next.js / SPA sites: zero-config __NEXT_DATA__ / __next_f & smart chapter-link ranking',
-        'MangaDex: mangadex.org/title/<uuid> (API + chapter feed)',
-        'AniList: anilist.co/anime/<id> or /manga/<id> (CN entries auto-tag as Donghua)',
-        'RSS / Atom / WordPress / Any Website: auto-discovers feeds or scans chapter/episode links, with optional CSS selector override',
+        'Qidian: Book ID (e.g., 1042108416) or qidian.com/book/... URL (+ Auto-EN)',
+        'QuickNovel engines: AllNovel, NovelFull, ReadNovelFull, FreeWebNovel, FanMTL, WuxiaBox, MTLNovel & Madara',
+        'Kotatsu-Redo comics: AsuraScans (JSON API), Weeb Central (HTMX), FlameComics, MangaKatana, MangaHere, MangaRead, Manhwatop, Toonily, ArenaScan, ThunderScans & Kiryuu',
+        'Donghua & Drama: AnimeXin, DonghuaStream (base64 mirror decoder), AniList GraphQL & KissKH API',
+        'RSS / Atom / WordPress / Any Website: auto-discovers feeds or scans chapter links, with optional CSS selector override',
       ],
     ),
     (
@@ -46,8 +46,9 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
       bullets: [
         'Filter Library and Releases by Novels, Donghua, Anime, Comics, or Custom.',
         'Toggle Pending ↔ Completed, open links directly, or Share / Copy links.',
+        'Switch History layouts anytime across Cards, Grid, and Compact modes.',
         'Mute noisy series per card, schedule Quiet Hours, and Export/Import .json backups anytime.',
-        'Automatic GitHub Release update checks run every 6 hours.',
+        'Cancelable in-app GitHub Releases self-updater checks every 6 hours.',
       ],
     ),
   ];

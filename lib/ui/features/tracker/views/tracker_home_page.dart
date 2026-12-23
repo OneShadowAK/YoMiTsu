@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/services/app_update_service.dart';
+import '../../../core/formatted_markdown_view.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
 import 'library_tab.dart';
@@ -115,8 +116,8 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                   const SizedBox(height: 12),
-                  SimpleMarkdownBody(markdown: info.releaseNotes),
-                  if (isDownloading || isReady || isInstalling || dl.state == UpdateDownloadState.error) ...[
+                  FormattedMarkdownView(markdown: info.releaseNotes),
+                  if (isDownloading || isReady || isInstalling || dl.state == UpdateDownloadState.error || dl.state == UpdateDownloadState.cancelled) ...[
                     const SizedBox(height: 16),
                     LinearProgressIndicator(
                       value: isDownloading && dl.totalBytes > 0
@@ -127,9 +128,11 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                     Text(
                       switch (dl.state) {
                         UpdateDownloadState.downloading =>
-                          'Downloading… ${dl.percentLabel} (${dl.sizeLabel})',
+                          'Downloading update… ${dl.percentLabel} (${dl.sizeLabel})',
+                        UpdateDownloadState.cancelled =>
+                          'Download cancelled.',
                         UpdateDownloadState.readyToInstall =>
-                          'Download complete (100% • ${dl.sizeLabel}). Ready to upgrade & restart.',
+                          'Download complete (100% • ${dl.sizeLabel}). Ready to install & restart.',
                         UpdateDownloadState.installing =>
                           'Installing update & restarting app…',
                         UpdateDownloadState.error =>
@@ -143,7 +146,13 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
               ),
             ),
             actions: [
-              if (!isDownloading && !isInstalling)
+              if (isDownloading)
+                TextButton.icon(
+                  onPressed: widget.viewModel.cancelUpdateDownload,
+                  icon: const Icon(Icons.close, size: 16),
+                  label: const Text('Cancel'),
+                )
+              else if (!isInstalling)
                 TextButton(
                   onPressed: () {
                     if (!isReady) {
@@ -165,7 +174,7 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                     }
                   },
                   icon: const Icon(Icons.restart_alt),
-                  label: const Text('Upgrade & Restart Now'),
+                  label: const Text('Install & Restart Now'),
                 )
               else
                 FilledButton.icon(
@@ -176,7 +185,7 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                   label: Text(
                     isDownloading
                         ? 'Downloading ${dl.percentLabel}'
-                        : 'Download & Upgrade',
+                        : 'Update Now',
                   ),
                 ),
             ],
@@ -191,6 +200,10 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
     final dl = vm.updateDownload;
     final isDownloading = dl.state == UpdateDownloadState.downloading;
     final isReady = dl.state == UpdateDownloadState.readyToInstall;
+    final cleanSummary = stripMarkdown(info.releaseNotes);
+    final shortSummary = cleanSummary.length > 90
+        ? '${cleanSummary.substring(0, 87)}…'
+        : cleanSummary;
 
     return MaterialBanner(
       backgroundColor: Theme.of(context).colorScheme.primaryContainer,
@@ -203,9 +216,17 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
             isReady
                 ? 'Update ${info.tagName} ready (100% • ${dl.sizeLabel})'
                 : isDownloading
-                    ? 'Downloading ${info.tagName}: ${dl.percentLabel} (${dl.sizeLabel})'
-                    : 'New version ${info.tagName} available (installed: v${info.currentVersion}).',
+                    ? 'Downloading update... ${dl.percentLabel} (${dl.sizeLabel})'
+                    : 'Update ${info.tagName} available (installed: v${info.currentVersion}).',
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
+          if (!isDownloading && !isReady && shortSummary.isNotEmpty)
+            Text(
+              shortSummary,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           if (isDownloading) ...[
             const SizedBox(height: 6),
             LinearProgressIndicator(value: dl.totalBytes > 0 ? dl.fraction : null),
@@ -213,7 +234,12 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
         ],
       ),
       actions: [
-        if (!isDownloading)
+        if (isDownloading)
+          TextButton(
+            onPressed: vm.cancelUpdateDownload,
+            child: const Text('Cancel'),
+          )
+        else
           TextButton(
             onPressed: () => vm.dismissAvailableUpdate(),
             child: const Text('Dismiss'),
@@ -225,12 +251,12 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
         if (isReady)
           FilledButton(
             onPressed: () => vm.installDownloadedUpdate(),
-            child: const Text('Upgrade & Restart Now'),
+            child: const Text('Install & Restart Now'),
           )
         else
           FilledButton(
             onPressed: isDownloading ? null : () => vm.startUpdateDownload(),
-            child: Text(isDownloading ? dl.percentLabel : 'Download & Upgrade'),
+            child: Text(isDownloading ? dl.percentLabel : 'Update Now'),
           ),
       ],
     );
@@ -267,15 +293,18 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
         return LayoutBuilder(
           builder: (context, constraints) {
             final useRail = constraints.maxWidth >= 780;
+            final isNarrowMobile = constraints.maxWidth < 420;
+            final logoSize = isNarrowMobile ? 34.0 : 38.0;
 
             return Scaffold(
               appBar: AppBar(
+                titleSpacing: isNarrowMobile ? 10 : 16,
                 title: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
-                      width: 38,
-                      height: 38,
+                      width: logoSize,
+                      height: logoSize,
                       decoration: BoxDecoration(
                         color: const Color(0xFF0F111A),
                         borderRadius: BorderRadius.circular(10),
@@ -289,23 +318,32 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                         fit: BoxFit.contain,
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    SizedBox(width: isNarrowMobile ? 7 : 10),
                     Flexible(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Flexible(
-                            child: Text(
-                              appBarTitle,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w800),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                appBarTitle,
+                                softWrap: false,
+                                maxLines: 1,
+                                overflow: TextOverflow.visible,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: isNarrowMobile ? 19 : 21,
+                                ),
+                              ),
                             ),
                           ),
                           if (!vm.isCheckingAll) ...[
-                            const SizedBox(width: 8),
+                            SizedBox(width: isNarrowMobile ? 5 : 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isNarrowMobile ? 7 : 8,
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
@@ -315,11 +353,11 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                                   color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
                                 ),
                               ),
-                              child: const Text(
+                              child: Text(
                                 'ヨミツ',
                                 style: TextStyle(
-                                  color: Color(0xFF00E5FF),
-                                  fontSize: 10.5,
+                                  color: const Color(0xFF00E5FF),
+                                  fontSize: isNarrowMobile ? 10 : 10.5,
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
@@ -334,11 +372,28 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                   IconButton(
                     tooltip: 'Help & Guide',
                     onPressed: _openOnboarding,
-                    icon: const Icon(Icons.help_outline),
+                    constraints: isNarrowMobile
+                        ? const BoxConstraints.tightFor(width: 32, height: 32)
+                        : null,
+                    padding: isNarrowMobile ? EdgeInsets.zero : null,
+                    icon: Icon(
+                      Icons.help_outline,
+                      size: isNarrowMobile ? 20 : 22,
+                    ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.only(right: 12),
+                    padding: EdgeInsets.only(right: isNarrowMobile ? 8 : 12),
                     child: FilledButton.tonalIcon(
+                      style: isNarrowMobile
+                          ? FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              minimumSize: const Size(0, 32),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            )
+                          : null,
                       onPressed: vm.isCheckingAll
                           ? null
                           : () async {
@@ -355,12 +410,15 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                             },
                       icon: vm.isCheckingAll
                           ? const SizedBox(
-                              width: 15,
-                              height: 15,
+                              width: 14,
+                              height: 14,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.sync, size: 18),
-                      label: const Text('Check All'),
+                          : Icon(Icons.sync, size: isNarrowMobile ? 15 : 18),
+                      label: Text(
+                        'Check All',
+                        style: TextStyle(fontSize: isNarrowMobile ? 12 : 14),
+                      ),
                     ),
                   ),
                 ],

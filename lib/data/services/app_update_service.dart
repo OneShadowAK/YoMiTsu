@@ -18,6 +18,7 @@ enum UpdatePlatform { android, linux, windows, macos, ios }
 enum UpdateDownloadState {
   idle,
   downloading,
+  cancelled,
   readyToInstall,
   installing,
   error,
@@ -222,10 +223,10 @@ String selectReleaseAssetUrl({
   return switch (target) {
     UpdatePlatform.android => findBySuffix(['.apk']) ?? fallbackHtmlUrl,
     UpdatePlatform.linux =>
-      findBySuffix(['.tar.gz', '.appimage', '.pkg.tar.zst']) ?? fallbackHtmlUrl,
+      findBySuffix(['.tar.gz', '.tgz', '.appimage', '.pkg.tar.zst']) ?? fallbackHtmlUrl,
     UpdatePlatform.windows =>
-      findBySuffix(['.exe', '.zip'], nameHint: 'windows') ??
-          findBySuffix(['.exe', '.zip']) ??
+      findBySuffix(['.exe', '.msi', '.zip'], nameHint: 'windows') ??
+          findBySuffix(['.exe', '.msi', '.zip']) ??
           fallbackHtmlUrl,
     UpdatePlatform.macos =>
       findBySuffix(['.dmg', '.zip'], nameHint: 'macos') ??
@@ -304,9 +305,9 @@ class AppUpdateService {
   Future<String> getCurrentVersion() async {
     try {
       final info = await PackageInfo.fromPlatform();
-      return info.version.isNotEmpty ? info.version : '1.4.1';
+      return info.version.isNotEmpty ? info.version : '1.5.0';
     } catch (_) {
-      return '1.4.1';
+      return '1.5.0';
     }
   }
 
@@ -416,13 +417,23 @@ class AppUpdateService {
     }
   }
 
+  /// True when an active download should stop gracefully at the next chunk.
+  bool _cancelRequested = false;
+
+  void cancelActiveDownload() {
+    _cancelRequested = true;
+  }
+
   /// Streams the platform release binary into a temporary directory while reporting
   /// live download fraction, percentage, and downloaded/total bytes.
+  /// Supports live cancellation via [cancelActiveDownload].
   Future<UpdateDownloadProgress> downloadUpdateAsset(
     AppUpdateInfo info, {
     void Function(UpdateDownloadProgress progress)? onProgress,
     Directory? targetDirectory,
+    bool Function()? isCancelled,
   }) async {
+    _cancelRequested = false;
     final uri = Uri.tryParse(info.downloadUrl);
     if (uri == null || !uri.hasScheme) {
       const err = UpdateDownloadProgress(
@@ -434,14 +445,15 @@ class AppUpdateService {
     }
 
     IOSink? sink;
+    Directory? updatesDir;
     try {
       final baseDir = targetDirectory ?? await getTemporaryDirectory();
-      final updatesDir = Directory(p.join(baseDir.path, 'universal_release_tracker_update'));
+      updatesDir = Directory(p.join(baseDir.path, 'yomitsu_update'));
       await updatesDir.create(recursive: true);
 
       final rawName = uri.pathSegments.isNotEmpty
           ? uri.pathSegments.last
-          : 'universal-release-tracker-${info.latestVersion}';
+          : 'yomitsu-${info.latestVersion}';
       final safeName = rawName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
       final destFile = File(p.join(updatesDir.path, safeName));
       if (destFile.existsSync()) {
@@ -450,7 +462,7 @@ class AppUpdateService {
 
       final req = http.Request('GET', uri)
         ..headers[HttpHeaders.userAgentHeader] =
-            'UniversalReleaseTracker/${info.currentVersion} (${GitHubConfig.repositoryUrl})';
+            'YoMiTsu/${info.currentVersion} (${GitHubConfig.repositoryUrl})';
       final response = await _client.send(req).timeout(const Duration(minutes: 2));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final fail = UpdateDownloadProgress(
@@ -464,7 +476,8 @@ class AppUpdateService {
       final total = response.contentLength ?? 0;
       var received = 0;
       var lastEmitMs = 0;
-      sink = destFile.openWrite();
+      final out = destFile.openWrite();
+      sink = out;
 
       onProgress?.call(
         UpdateDownloadProgress(
@@ -476,7 +489,20 @@ class AppUpdateService {
       );
 
       await for (final chunk in response.stream) {
-        sink.add(chunk);
+        if (_cancelRequested || (isCancelled?.call() ?? false)) {
+          await out.close();
+          sink = null;
+          if (updatesDir.existsSync()) {
+            await updatesDir.delete(recursive: true);
+          }
+          const cancelled = UpdateDownloadProgress(
+            state: UpdateDownloadState.cancelled,
+            errorMessage: 'Update download cancelled.',
+          );
+          onProgress?.call(cancelled);
+          return cancelled;
+        }
+        out.add(chunk);
         received += chunk.length;
         final nowMs = DateTime.now().millisecondsSinceEpoch;
         if (nowMs - lastEmitMs >= 80 || (total > 0 && received >= total)) {
@@ -493,8 +519,8 @@ class AppUpdateService {
         }
       }
 
-      await sink.flush();
-      await sink.close();
+      await out.flush();
+      await out.close();
       sink = null;
 
       if (received < 1024) {
@@ -520,10 +546,15 @@ class AppUpdateService {
       await sink?.close();
       // Remove any partial/corrupt download file so retries always start clean.
       try {
-        final baseDir = targetDirectory ?? await getTemporaryDirectory();
-        final updatesDir = Directory(p.join(baseDir.path, 'universal_release_tracker_update'));
-        if (updatesDir.existsSync()) {
-          await updatesDir.delete(recursive: true);
+        final dir = updatesDir ??
+            Directory(
+              p.join(
+                (targetDirectory ?? await getTemporaryDirectory()).path,
+                'yomitsu_update',
+              ),
+            );
+        if (dir.existsSync()) {
+          await dir.delete(recursive: true);
         }
       } catch (_) {}
       final err = UpdateDownloadProgress(
@@ -602,7 +633,8 @@ class AppUpdateService {
 
     final target = platform ?? currentUpdatePlatform();
     if (target == UpdatePlatform.android) {
-      return SystemBridge.installApk(downloadedFile.path);
+      final res = await SystemBridge.installApk(downloadedFile.path);
+      return (ok: res.ok, error: res.error);
     }
     if (target == UpdatePlatform.ios) {
       return (

@@ -45,21 +45,56 @@ abstract final class SystemBridge {
     return false;
   }
 
+  /// Returns whether Android currently permits this app to launch APK installs.
+  static Future<bool> canRequestPackageInstalls() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      final ok = await _channel.invokeMethod<bool>('canRequestPackageInstalls');
+      return ok ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<bool> openUnknownSourcesSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>('openUnknownSourcesSettings');
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Launches Android's system package installer for a downloaded APK via FileProvider.
-  static Future<({bool ok, String? error})> installApk(String filePath) async {
+  static Future<({bool ok, String? error, bool needsPermission})> installApk(
+    String filePath,
+  ) async {
     if (!Platform.isAndroid) {
-      return (ok: false, error: 'APK installation is only available on Android.');
+      return (
+        ok: false,
+        error: 'APK installation is only available on Android.',
+        needsPermission: false,
+      );
     }
     try {
       final ok = await _channel.invokeMethod<bool>(
         'installApk',
         {'filePath': filePath},
       );
-      return (ok: ok == true, error: ok == true ? null : 'Installer did not start.');
+      return (
+        ok: ok == true,
+        error: ok == true ? null : 'Installer did not start.',
+        needsPermission: false,
+      );
     } on PlatformException catch (exc) {
-      return (ok: false, error: exc.message ?? exc.code);
+      return (
+        ok: false,
+        error: exc.message ?? exc.code,
+        needsPermission: exc.code == 'INSTALL_PERMISSION_REQUIRED',
+      );
     } catch (exc) {
-      return (ok: false, error: '$exc');
+      return (ok: false, error: '$exc', needsPermission: false);
     }
   }
 }

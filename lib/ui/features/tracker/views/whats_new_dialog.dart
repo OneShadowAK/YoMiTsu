@@ -3,168 +3,17 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/github_config.dart';
 import '../../../../data/services/app_update_service.dart';
+import '../../../core/formatted_markdown_view.dart';
 
-/// Clean, dependency-free Markdown renderer for release notes and `CHANGELOG.md`.
-/// Supports `#`/`##`/`###` headings, bullet lists, horizontal rules, inline
-/// `**bold**`, `_italic_`, and `` `code` `` spans.
+/// Backward-compatible wrapper around [FormattedMarkdownView].
 class SimpleMarkdownBody extends StatelessWidget {
   const SimpleMarkdownBody({super.key, required this.markdown});
 
   final String markdown;
 
-  List<InlineSpan> _parseInline(String text, TextStyle base, ColorScheme scheme) {
-    final spans = <InlineSpan>[];
-    final tokenRegex = RegExp(r'\*\*(.+?)\*\*|`([^`]+)`|_([^_]+)_');
-    var cursor = 0;
-
-    for (final match in tokenRegex.allMatches(text)) {
-      if (match.start > cursor) {
-        spans.add(TextSpan(text: text.substring(cursor, match.start), style: base));
-      }
-      final bold = match.group(1);
-      final code = match.group(2);
-      final italic = match.group(3);
-      if (bold != null) {
-        spans.add(
-          TextSpan(
-            text: bold,
-            style: base.copyWith(fontWeight: FontWeight.w700),
-          ),
-        );
-      } else if (code != null) {
-        spans.add(
-          TextSpan(
-            text: ' $code ',
-            style: base.copyWith(
-              fontFamily: 'monospace',
-              fontSize: (base.fontSize ?? 14) - 1,
-              backgroundColor: scheme.surfaceContainerHighest,
-              color: scheme.primary,
-            ),
-          ),
-        );
-      } else if (italic != null) {
-        spans.add(
-          TextSpan(
-            text: italic,
-            style: base.copyWith(fontStyle: FontStyle.italic),
-          ),
-        );
-      }
-      cursor = match.end;
-    }
-    if (cursor < text.length) {
-      spans.add(TextSpan(text: text.substring(cursor), style: base));
-    }
-    return spans;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final bodyStyle = theme.textTheme.bodyMedium ?? const TextStyle(fontSize: 14);
-    final lines = markdown.replaceAll('\r\n', '\n').split('\n');
-    final widgets = <Widget>[];
-
-    for (final raw in lines) {
-      final line = raw.trimRight();
-      final trimmed = line.trim();
-      if (trimmed.isEmpty) {
-        widgets.add(const SizedBox(height: 6));
-      } else if (trimmed == '---' || trimmed == '***') {
-        widgets.add(const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Divider(height: 1),
-        ));
-      } else if (trimmed.startsWith('### ')) {
-        widgets.add(
-          Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 4),
-            child: Text(
-              trimmed.substring(4).trim(),
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: scheme.primary,
-              ),
-            ),
-          ),
-        );
-      } else if (trimmed.startsWith('## ')) {
-        widgets.add(
-          Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 6),
-            child: Text(
-              trimmed.substring(3).trim(),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        );
-      } else if (trimmed.startsWith('# ')) {
-        widgets.add(
-          Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 6),
-            child: Text(
-              trimmed.substring(2).trim(),
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        );
-      } else if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
-        widgets.add(
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 7, right: 8, left: 2),
-                  child: Container(
-                    width: 5,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: scheme.secondary,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: _parseInline(
-                        trimmed.substring(2).trim(),
-                        bodyStyle,
-                        scheme,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      } else {
-        widgets.add(
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text.rich(
-              TextSpan(
-                children: _parseInline(trimmed, bodyStyle, scheme),
-              ),
-            ),
-          ),
-        );
-      }
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: widgets,
-    );
+    return FormattedMarkdownView(markdown: markdown);
   }
 }
 

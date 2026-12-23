@@ -2,8 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:qidian_tracker_app/data/services/catalogs/catalog_service.dart';
 import 'package:qidian_tracker_app/data/services/catalogs/source_registry.dart';
+import 'package:qidian_tracker_app/data/services/html_image_extractor.dart';
+import 'package:qidian_tracker_app/data/services/parsers/verified_parsers.dart';
 import 'package:qidian_tracker_app/ui/core/cover_image.dart';
 
 void main() {
@@ -129,7 +132,7 @@ void main() {
       );
       expect(
         buildCoverHeaders('https://gg.asuracomic.net/storage/media/1/cover.webp')['Referer'],
-        equals('https://asuracomic.net/'),
+        equals('https://asurascans.com/'),
       );
       expect(
         buildCoverHeaders('https://animexin.dev/wp-content/uploads/poster.jpg')['Referer'],
@@ -140,5 +143,96 @@ void main() {
         equals('https://donghuastream.org/'),
       );
     });
+    test('HtmlImageExtractor prefers lazy attributes, highest-res srcset, and filters 1x1 pixels', () {
+      const html = '''
+        <div>
+          <img class="p1" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" data-lazy-src="//cdn.example.org/cover-hd.webp" />
+          <img class="p2" srcset="/img/sm.jpg 300w, /img/lg.jpg 1200w" src="/img/1x1.gif" />
+          <img class="p3" data-original="https://cdn.example.org/orig.png" src="/img/placeholder.png" />
+        </div>
+      ''';
+      final p1 = _extractImgAttr(html, '.p1', 'https://site.example/manga/');
+      final p2 = _extractImgAttr(html, '.p2', 'https://site.example/manga/');
+      final p3 = _extractImgAttr(html, '.p3', 'https://site.example/manga/');
+      expect(p1, equals('https://cdn.example.org/cover-hd.webp'));
+      expect(p2, equals('https://site.example/img/lg.jpg'));
+      expect(p3, equals('https://cdn.example.org/orig.png'));
+    });
+
+    test('verified parsers decode AsuraScans API, FlameComics API, WeebCentral HTMX, KissKH, AJAX TOC, and ts_reader.run', () {
+      final asuraJson = jsonEncode({
+        'data': [
+          {
+            'slug': 'solo-leveling',
+            'title': 'Solo Leveling',
+            'cover': 'https://cdn.asura.test/sl.webp',
+            'latest_chapter': 200,
+            'status': 'Ongoing',
+          },
+        ],
+      });
+      final asura = parseAsuraScansApiList(asuraJson);
+      expect(asura.length, equals(1));
+      expect(asura.first.canonicalId, equals('asura:solo-leveling'));
+
+      final asuraChaps = parseAsuraScansApiChapters(
+        jsonEncode({
+          'data': [
+            {'number': 200, 'title': 'Finale'},
+          ],
+        }),
+        'solo-leveling',
+      );
+      expect(asuraChaps.first.url, equals('https://asurascans.com/comics/solo-leveling/chapter/200'));
+
+      final flame = parseFlameComicsApiList(
+        jsonEncode([
+          {'series_id': 77, 'title': 'Omniscient Reader', 'cover': 'thumb.png', 'status': 'Ongoing'},
+        ]),
+      );
+      expect(flame.first.urlOrId, equals('https://flamecomics.xyz/series/77'));
+
+      final kiss = parseKissKhListJson(
+        jsonEncode({
+          'data': [
+            {'id': 42, 'title': 'Joy of Life', 'episodesCount': 46, 'thumbnail': 'https://img.kiss.test/j.jpg'},
+          ],
+        }),
+      );
+      expect(kiss.first.canonicalId, equals('kisskh:42'));
+
+      const ajaxHtml = '<select><option value="/book/ch-1">Chapter 1</option><option value="/book/ch-2">Chapter 2</option></select>';
+      final toc = parseAjaxChapterListHtml(ajaxHtml, 'https://allnovel.org/my-book.html');
+      expect(toc.length, equals(2));
+      expect(toc.last.url, equals('https://allnovel.org/book/ch-2'));
+
+      const tsHtml = '<script>ts_reader.run({"sources":[{"images":["https://img.ts/1.webp","https://img.ts/2.webp"]}]});</script>';
+      final tsImgs = parseMangaStreamReaderImages(tsHtml, 'https://arenascan.com/ch-1/');
+      expect(tsImgs, equals(['https://img.ts/1.webp', 'https://img.ts/2.webp']));
+    });
+
+    test('decodeAnimeStreamMirrors decodes WordPress select.mirror base64 iframes', () {
+      final dmIframe = base64Encode(utf8.encode('<iframe src="https://www.dailymotion.com/embed/video/x9demo"></iframe>'));
+      final okIframe = base64Encode(utf8.encode('<iframe src="https://ok.ru/videoembed/123456"></iframe>'));
+      final html = '''
+        <select class="mirror">
+          <option value="">Select Video Server</option>
+          <option value="$dmIframe">Dailymotion HD</option>
+          <option value="$okIframe">Ok.ru</option>
+        </select>
+        <div class="server-item" data-video="https://streamwish.to/e/abc">StreamWish</div>
+      ''';
+      final servers = decodeAnimeStreamMirrors(html, 'https://animexin.dev/ep-1/');
+      expect(servers.length, equals(3));
+      expect(servers[0].label, equals('Dailymotion HD'));
+      expect(servers[0].url, equals('https://www.dailymotion.com/embed/video/x9demo'));
+      expect(servers[1].label, equals('Ok.ru'));
+      expect(servers[2].url, equals('https://streamwish.to/e/abc'));
+    });
   });
+}
+
+String? _extractImgAttr(String html, String sel, String baseUrl) {
+  final doc = html_parser.parse(html);
+  return HtmlImageExtractor.extractFromElement(doc.querySelector(sel), baseUrl);
 }

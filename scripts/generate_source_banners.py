@@ -20,34 +20,41 @@ BG_RGB = (15, 17, 26)  # #0F111A
 
 # (id, motif, accent_rgb, secondary_rgb, seed)
 BANNERS = [
-    # Novel Sources
+    # 1. Novel Sources (14 live-verified)
     ("qidian", "dragon", (0, 229, 255), (34, 211, 238), 101),
-    ("wtrlab", "scroll", (56, 189, 248), (129, 140, 248), 102),
-    ("royalroad", "mountain_compass", (16, 185, 129), (110, 231, 183), 103),
-    ("novelbuddy", "mountain_compass", (52, 211, 153), (16, 185, 129), 104),
-    ("novelhall", "scroll", (20, 184, 166), (45, 212, 191), 105),
-    ("freewebnovel", "grimoire", (59, 130, 246), (147, 197, 253), 106),
-    ("scribblehub", "grimoire", (99, 102, 241), (165, 180, 252), 107),
-    # Comic Sources
+    ("allnovel", "grimoire", (56, 189, 248), (125, 211, 252), 102),
+    ("novelfull", "scroll", (59, 130, 246), (147, 197, 253), 103),
+    ("readnovelfull", "grimoire", (99, 102, 241), (165, 180, 252), 104),
+    ("novlove", "blossom", (244, 114, 182), (251, 207, 232), 105),
+    ("freewebnovel", "mountain_compass", (16, 185, 129), (110, 231, 183), 106),
+    ("fanmtl", "dragon", (20, 184, 166), (45, 212, 191), 107),
+    ("wuxiabox", "pagoda", (245, 158, 11), (251, 191, 36), 108),
+    ("mtlnovelme", "scroll", (6, 182, 212), (103, 232, 249), 109),
+    ("hiraeth", "phoenix", (236, 72, 153), (249, 168, 212), 110),
+    ("sonicmtl", "portal", (139, 92, 246), (196, 181, 253), 111),
+    ("lightnovelstranslations", "grimoire", (34, 197, 94), (134, 239, 172), 112),
+    ("nobadnovel", "mountain_compass", (251, 146, 60), (253, 186, 116), 113),
+    ("wuxiaclick", "katana", (225, 29, 72), (251, 113, 133), 114),
+    # 2. Comic Sources (11 live-verified)
     ("asurascans", "portal", (168, 85, 247), (216, 180, 254), 201),
-    ("mangadex", "punch", (249, 115, 22), (253, 186, 116), 202),
-    ("mangafire", "katana", (239, 68, 68), (251, 146, 60), 203),
-    ("weebcentral", "portal", (56, 189, 248), (99, 102, 241), 204),
-    ("mangakatana", "katana", (225, 29, 72), (251, 113, 133), 205),
-    ("manhwatop", "tower", (217, 70, 239), (244, 114, 182), 206),
-    # Donghua & Anime Sources
+    ("weebcentral", "portal", (56, 189, 248), (99, 102, 241), 202),
+    ("flamecomics", "phoenix", (249, 115, 22), (253, 186, 116), 203),
+    ("mangakatana", "katana", (225, 29, 72), (251, 113, 133), 204),
+    ("mangahere", "punch", (239, 68, 68), (252, 165, 165), 205),
+    ("mangaread", "eye", (14, 165, 233), (125, 211, 252), 206),
+    ("manhwatop", "tower", (217, 70, 239), (244, 114, 182), 207),
+    ("toonily", "blossom", (244, 63, 94), (253, 164, 175), 208),
+    ("arenascan", "punch", (250, 204, 21), (253, 224, 71), 209),
+    ("thunderscans", "tower", (59, 130, 246), (56, 189, 248), 210),
+    ("kiryuu", "dragon", (16, 185, 129), (52, 211, 153), 211),
+    # 3. Donghua & Anime Sources (4 live-verified)
     ("animexin", "pagoda", (239, 68, 68), (252, 165, 165), 301),
     ("donghuastream", "dragon", (34, 211, 238), (96, 165, 250), 302),
-    ("donghuaworld", "pagoda", (20, 184, 166), (103, 232, 249), 303),
-    ("animekhor", "phoenix", (251, 146, 60), (244, 63, 94), 304),
-    ("anilist_donghua", "dragon", (6, 182, 212), (251, 191, 36), 305),
-    ("anilist_anime", "eye", (96, 165, 250), (191, 219, 254), 306),
-    # Drama Sources
+    ("anilist_donghua", "dragon", (6, 182, 212), (251, 191, 36), 303),
+    ("anilist_anime", "eye", (96, 165, 250), (191, 219, 254), 304),
+    # 4. Drama Sources (1 live-verified)
     ("kisskh", "cinema", (125, 211, 252), (56, 189, 248), 401),
-    ("myasiantv", "blossom", (244, 114, 182), (251, 207, 232), 402),
-    ("iqiyi", "cinema", (34, 197, 94), (134, 239, 172), 403),
-    ("wetv", "eye", (56, 189, 248), (250, 204, 21), 404),
-    # Video & Membership Sources
+    # 5. Video & Membership Sources (6 confirmed portals)
     ("youtube", "studio_mic", (245, 158, 11), (253, 224, 71), 501),
     ("dailymotion", "studio_mic", (251, 191, 36), (249, 115, 22), 502),
     ("bilibili", "tv", (34, 211, 238), (244, 114, 182), 503),

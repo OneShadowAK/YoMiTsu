@@ -10,6 +10,7 @@ import '../../../../data/services/app_update_service.dart';
 import '../../../../data/services/catalogs/catalog_service.dart';
 import '../../../../data/services/catalogs/source_registry.dart';
 import '../../../../data/services/local_database_service.dart';
+import '../../../../data/services/parsers/verified_parsers.dart';
 import '../../../../domain/models/app_settings.dart';
 import '../../../../domain/models/chapter_release.dart';
 import '../../../../domain/models/media_type.dart';
@@ -358,13 +359,21 @@ class TrackerViewModel extends ChangeNotifier {
     String query = '',
     CatalogSort sort = CatalogSort.popular,
     String? genre,
+    int page = 1,
   }) =>
       _repository.fetchCatalog(
         source: source,
         query: query,
         sort: sort,
         genre: genre,
+        page: page,
       );
+
+  Future<SeriesDetailPayload> fetchSeriesDetailAndChapters({
+    required SourceDefinition source,
+    required CatalogEntry entry,
+  }) =>
+      _repository.fetchSeriesDetailAndChapters(source: source, entry: entry);
 
   Future<NovelChapterContent> fetchNovelChapter(String url) =>
       _repository.fetchNovelChapter(url);
@@ -453,7 +462,10 @@ class TrackerViewModel extends ChangeNotifier {
       final tmp = await getTemporaryDirectory();
       if (tmp.existsSync()) {
         await for (final entity in tmp.list(followLinks: false)) {
-          if (entity.path.contains('universal_release_tracker_update')) continue;
+          if (entity.path.contains('yomitsu_update') ||
+              entity.path.contains('universal_release_tracker_update')) {
+            continue;
+          }
           try {
             await entity.delete(recursive: true);
           } catch (_) {}
@@ -487,6 +499,10 @@ class TrackerViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  void cancelUpdateDownload() {
+    _repository.cancelUpdateDownload();
+  }
+
   Future<UpdateDownloadProgress> startUpdateDownload() async {
     final info = _availableUpdate;
     if (info == null) {
@@ -507,6 +523,12 @@ class TrackerViewModel extends ChangeNotifier {
     );
     _updateDownload = res;
     notifyListeners();
+    // Auto-launch OS installer immediately on completion so user never hits Chrome!
+    if (res.state == UpdateDownloadState.readyToInstall &&
+        res.filePath != null &&
+        Platform.isAndroid) {
+      unawaited(installDownloadedUpdate());
+    }
     return res;
   }
 

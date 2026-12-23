@@ -13,12 +13,14 @@ import '../../../core/app_theme.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
 
-/// Built-in Donghua / Drama / Video & Audiobook Player supporting direct
-/// MP4/HLS `.m3u8` streams (`video_player`), embedded mobile WebView players
-/// (`webview_flutter`), server switcher, episode drawer, Auto-Play Next, and
-/// automatic `reading_history` persistence.
-class MediaPlayerPage extends StatefulWidget {
-  const MediaPlayerPage({
+/// Multi-server episode player for Donghua, Anime, Drama, and Video/Audiobook streams.
+///
+/// Supports direct MP4 / HLS `.m3u8` streams (`video_player`), WordPress AnimeStream
+/// decoded `select.mirror` base64 `<iframe>` embeds displayed as selectable server chips,
+/// strict popup/redirect blocking inside the embedded player, Prev/Next navigation,
+/// episode drawer, Auto-Play Next, and automatic `reading_history` persistence.
+class EpisodePlayerPage extends StatefulWidget {
+  const EpisodePlayerPage({
     super.key,
     required this.viewModel,
     required this.seriesKey,
@@ -46,10 +48,10 @@ class MediaPlayerPage extends StatefulWidget {
   final List<ViewerChapterItem> episodes;
 
   @override
-  State<MediaPlayerPage> createState() => _MediaPlayerPageState();
+  State<EpisodePlayerPage> createState() => _EpisodePlayerPageState();
 }
 
-class _MediaPlayerPageState extends State<MediaPlayerPage> {
+class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
   late String _currentUrl;
   late String _currentTitle;
   late bool _autoPlayNext;
@@ -160,26 +162,53 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
         setState(() => _videoCtrl = ctrl);
         return;
       } catch (_) {
-        // fall through to WebView/fallback card
+        // Fallback to isolated embed WebView below.
       }
     }
 
     if (_supportsWebView) {
+      final allowedHost = Uri.tryParse(stream.url)?.host.toLowerCase() ?? '';
       final web = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..loadRequest(Uri.parse(stream.url), headers: stream.headers);
-      setState(() => _webCtrl = web);
+        ..setBackgroundColor(Colors.black)
+        ..setNavigationDelegate(
+          NavigationDelegate(
+            onNavigationRequest: (req) {
+              // Popup/ad-redirect blocker: keep navigation scoped to embed host.
+              final targetHost = Uri.tryParse(req.url)?.host.toLowerCase() ?? '';
+              if (allowedHost.isNotEmpty &&
+                  targetHost.isNotEmpty &&
+                  targetHost != allowedHost &&
+                  !targetHost.endsWith('.$allowedHost')) {
+                return NavigationDecision.prevent;
+              }
+              return NavigationDecision.navigate;
+            },
+          ),
+        );
+      // Wrap isolated iframe in dark container when URL is an embed player.
+      final htmlDoc = '''<!DOCTYPE html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
+iframe{border:0;width:100%;height:100%}</style></head>
+<body><iframe src="${stream.url}" allowfullscreen allow="autoplay; fullscreen; encrypted-media"></iframe></body></html>''';
+      await web.loadHtmlString(htmlDoc, baseUrl: stream.url);
+      if (mounted) {
+        setState(() => _webCtrl = web);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final activeStream =
-        _streams.isNotEmpty ? _streams[_selectedServerIndex.clamp(0, _streams.length - 1)] : null;
+    final activeStream = _streams.isNotEmpty
+        ? _streams[_selectedServerIndex.clamp(0, _streams.length - 1)]
+        : null;
     final idx = widget.episodes.indexWhere((e) => e.url == _currentUrl);
     final prevEp = idx > 0 ? widget.episodes[idx - 1] : null;
-    final nextEp =
-        (idx >= 0 && idx + 1 < widget.episodes.length) ? widget.episodes[idx + 1] : null;
+    final nextEp = (idx >= 0 && idx + 1 < widget.episodes.length)
+        ? widget.episodes[idx + 1]
+        : null;
 
     return Scaffold(
       backgroundColor: const Color(0xFF070910),
@@ -203,12 +232,22 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
           ],
         ),
         actions: [
+          if (widget.episodes.isNotEmpty)
+            Builder(
+              builder: (ctx) => IconButton(
+                tooltip: 'Episode drawer',
+                onPressed: () => Scaffold.of(ctx).openEndDrawer(),
+                icon: const Icon(Icons.playlist_play),
+              ),
+            ),
           IconButton(
             tooltip: 'Open stream externally',
             onPressed: () {
               final target = activeStream?.url ?? _currentUrl;
               final uri = Uri.tryParse(target);
-              if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+              if (uri != null) {
+                launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
             },
             icon: const Icon(Icons.open_in_new),
           ),
@@ -237,7 +276,6 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
             ),
       body: Column(
         children: [
-          // Video viewport
           AspectRatio(
             aspectRatio: 16 / 9,
             child: Container(
@@ -283,38 +321,34 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
                           : _desktopPlayerFallback(activeStream),
             ),
           ),
-          // Controls & Server Switcher
           Expanded(
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 if (_streams.isNotEmpty) ...[
-                  Row(
-                    children: [
-                      const Text(
-                        'Server:',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: DropdownButtonFormField<int>(
-                          initialValue: _selectedServerIndex.clamp(0, _streams.length - 1),
-                          items: List.generate(
-                            _streams.length,
-                            (i) => DropdownMenuItem(
-                              value: i,
-                              child: Text(
-                                _streams[i].label,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ),
-                          onChanged: (i) {
-                            if (i != null) _activateServer(i);
-                          },
+                  Text(
+                    'Playback Servers (${_streams.length})',
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: Colors.white70,
+                          fontWeight: FontWeight.w700,
                         ),
-                      ),
-                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: List.generate(_streams.length, (i) {
+                      final s = _streams[i];
+                      return ChoiceChip(
+                        avatar: Icon(
+                          s.isDirectStream ? Icons.hd_outlined : Icons.dns_outlined,
+                          size: 16,
+                        ),
+                        label: Text(s.label),
+                        selected: i == _selectedServerIndex,
+                        onSelected: (_) => _activateServer(i),
+                      );
+                    }),
                   ),
                   const SizedBox(height: 12),
                 ],
@@ -356,7 +390,7 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
                 if (widget.episodes.isNotEmpty) ...[
                   const SizedBox(height: 18),
                   Text(
-                    'Episodes / Chapters (${widget.episodes.length})',
+                    'Episodes (${widget.episodes.length})',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
@@ -394,12 +428,16 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.smart_display_outlined, size: 48, color: AppTheme.amberGlow),
+          const Icon(
+            Icons.smart_display_outlined,
+            size: 48,
+            color: AppTheme.amberGlow,
+          ),
           const SizedBox(height: 10),
           Text(
             stream?.isDirectStream == true
-                ? 'Stream extracted! Open externally to play HD video on desktop.'
-                : 'Embedded WebView playback is active on Android & iOS. Open externally on desktop.',
+                ? 'Direct HD stream decoded! Play externally on desktop.'
+                : 'Popup-blocked embed player runs natively on Android & iOS. Play externally or copy server URL on desktop.',
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white70),
           ),
@@ -410,17 +448,19 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
               FilledButton.icon(
                 onPressed: () {
                   final uri = Uri.tryParse(target);
-                  if (uri != null) launchUrl(uri, mode: LaunchMode.externalApplication);
+                  if (uri != null) {
+                    launchUrl(uri, mode: LaunchMode.externalApplication);
+                  }
                 },
                 icon: const Icon(Icons.play_arrow),
-                label: const Text('Play in Browser / Player'),
+                label: const Text('Play Selected Server'),
               ),
               OutlinedButton.icon(
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: target));
                   if (!mounted) return;
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Stream URL copied.')),
+                    const SnackBar(content: Text('Server URL copied.')),
                   );
                 },
                 icon: const Icon(Icons.copy, size: 16),

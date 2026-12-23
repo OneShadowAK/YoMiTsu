@@ -2,6 +2,30 @@
 
 All notable changes to **YoMiTsu (ヨミツ)** (*Read • Watch • Track*) are documented in this file.
 
+## v1.5.0 — 2026-12-24
+
+### 🔌 Verified Sources & Parser Engines (QuickNovel + Kotatsu-Redo)
+- Audited **71+ candidate Novel, Comic, Donghua/Anime, and Drama domains** live end-to-end (`scripts/verify_sources.py`: Catalog + Detail/TOC + Chapter/Page/Embed content) and shipped **only the 36 verified active sources** with matching `800×250` dark-slate halftone banners (`assets/source_banners/`):
+  - **14 Live-Verified Novel Sources:** Qidian (`m.qidian.com` SSR + Auto-EN), AllNovel, NovelFull, ReadNovelFull (`ajax-chapter-option` / `ajax/chapter-archive`), NovelNice, FreeWebNovel (`api/chapterlist.php`), FanMTL, WuxiaBox, MTLNovel (`ajax/chapters/?slug=`), Hiraeth Translation, SonicMTL (Madara AJAX), Light Novels Translations, NoBadNovel, WuxiaClick.
+  - **11 Live-Verified Comic Sources (Kotatsu-Redo):** AsuraScans (`api.asurascans.com/api` JSON API — bypasses HTML challenge cleanly), Weeb Central (HTMX `/full-chapter-list` + long-strip `/images`), FlameComics (`/api/series` + `__NEXT_DATA__`), MangaKatana (`thzq` array), MangaHere, MangaRead, Manhwatop, Toonily (Madara AJAX), ArenaScan, ThunderScans, Kiryuu (`v8.kiryuu.to`).
+  - **4 Live-Verified Donghua & Anime Sources:** AnimeXin, DonghuaStream (base64 `select.mirror` decoder), AniList Donghua, AniList Anime.
+  - **1 Live-Verified Drama Source:** KissKH (`kisskh.is/api/DramaList/List`).
+  - **6 Confirmed Video & Membership Portals:** YouTube (RSS), Dailymotion (API), Bilibili, Patreon, Buy Me a Coffee, Ko-fi.
+- Excluded dead, SSL-broken, or Cloudflare Turnstile-blocked domains (`mangadex`, `royalroad`, `scribblehub`, `mangakakalot`, `manganato`, `rizzfables`, `animekhor`, `novelbin`, `novelfire`, `wtrlab`, etc.) from active catalog discovery while preserving backward-compatible trackers for previously added books.
+- Added reusable Dart parser engines (`lib/data/services/parsers/verified_parsers.dart`) supporting paginated `Popular` / `Latest` browsing, server-side search, AJAX chapter archives, `ts_reader.run`, `thzq`, and WordPress AnimeStream base64 `select.mirror option` / `.server-item` / `data-video` server decoding.
+
+### 🎨 UI & Design
+- **Fixed Mobile Header `YoMiTsu` Truncation:** Wrapped the top app bar title in `Flexible` + `FittedBox(scaleDown)` with compact mobile spacing (`< 420dp`) so **`YoMiTsu`** always displays in full on `360dp–412dp` phones without clipping to `YoM...`.
+- **3-Mode `History` View Switcher (`Cards` | `Grid` | `Compact`):** Added a segmented pill bar below category filter chips persisted via `SharedPreferences` (`history_view_mode`, defaulting to `Cards`).
+- **Paginated `SourceCatalogPage` & Native `CatalogSeriesDetailPage`:** Added infinite scroll (`page=1, 2, 3...` + Load More button) and unified full-TOC detail pages opening directly into native readers/players.
+- **Global Markdown Formatting:** Added `stripMarkdown()` for the compact top update banner and `FormattedMarkdownView` for rich headings, bullets, **bold**, *italic*, `code` badges, and clickable links in the Update Dialog, "What's New" modal, and Settings Changelog viewer (zero raw `#` or `*` markers).
+
+### 🐛 Bug Fixes & Repository Rename
+- **Renamed GitHub Repository to [`OneShadowAK/YoMiTsu`](https://github.com/OneShadowAK/YoMiTsu)** and updated CI release artifacts to `yomitsu-android.apk`, `yomitsu-linux-x64.tar.gz`, `yomitsu-windows-x64.zip`, `yomitsu-macos-universal.zip`, and `yomitsu-ios-unsigned.ipa`.
+- **True In-App Self-Updater (Zero Chrome Redirect):** Removed browser redirects from update buttons, added live **Cancel** support during streaming downloads, added Android `canRequestPackageInstalls()` check (`MainActivity.kt`), and auto-launched the native APK installer at `100%`.
+- **Fixed Missing Thumbnails Globally:** Added `HtmlImageExtractor` (`data-src`, `data-lazy-src`, `data-original`, `data-cfsrc`, highest-res `srcset`, `src`; filtering 1×1/blank data URIs) and `RefererAwareNetworkImage` (sending `User-Agent` + `Referer: <origin>/`) across catalog grids, library cards, history views, detail headers, and `ComicReaderPage`.
+- Upgraded `EpisodePlayerPage` with selectable server chips (`Dailymotion`, `Ok.ru`, `StreamWish`, `Filemoon`, etc.), dark popup-blocked iframe isolation, episode drawer, and Prev/Next controls.
+
 ## v1.4.1 — 2026-12-24
 
 ### 🎨 Branding & Animation

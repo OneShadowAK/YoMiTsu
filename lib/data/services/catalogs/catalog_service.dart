@@ -9,6 +9,8 @@ import 'package:xml/xml.dart';
 
 import '../../../domain/models/media_type.dart';
 import '../../../domain/models/scrape_result.dart';
+import '../html_image_extractor.dart';
+import '../parsers/verified_parsers.dart';
 import '../providers/anilist_provider.dart';
 import '../providers/mangadex_provider.dart';
 import '../qidian_parser.dart';
@@ -69,12 +71,16 @@ class VideoStreamSource {
 class CatalogResult {
   const CatalogResult({
     required this.entries,
+    this.hasMore = false,
+    this.page = 1,
     this.challengeDetected = false,
     this.errorMessage,
     this.sourceUrl,
   });
 
   final List<CatalogEntry> entries;
+  final bool hasMore;
+  final int page;
   final bool challengeDetected;
   final String? errorMessage;
   final String? sourceUrl;
@@ -93,22 +99,13 @@ bool _looksLikeChallenge(int statusCode, String body) {
 String _resolveUrl(String baseUrl, String? raw) {
   if (raw == null || raw.trim().isEmpty) return '';
   final trimmed = raw.trim();
+  if (trimmed.startsWith('javascript:') || trimmed.startsWith('#')) return '';
   if (trimmed.startsWith('//')) return 'https:$trimmed';
   final base = Uri.tryParse(baseUrl);
   final parsed = Uri.tryParse(trimmed);
   if (parsed == null) return '';
   if (parsed.hasScheme) return parsed.toString();
-  return base != null ? base.resolveUri(parsed).toString() : trimmed;
-}
-
-String? _pickImgSrc(dom.Element? img, String baseUrl) {
-  if (img == null) return null;
-  final raw = img.attributes['data-src'] ??
-      img.attributes['data-lazy-src'] ??
-      img.attributes['data-original'] ??
-      img.attributes['src'];
-  final resolved = _resolveUrl(baseUrl, raw);
-  return resolved.startsWith('http') ? resolved : null;
+  return base != null && base.hasScheme ? base.resolveUri(parsed).toString() : trimmed;
 }
 
 // ---------------------------------------------------------------------------
@@ -125,7 +122,7 @@ List<CatalogEntry> parseRoyalRoadCatalogHtml(String htmlBody, String baseUrl) {
     final href = _resolveUrl(baseUrl, link.attributes['href']);
     final title = link.text.trim();
     if (href.isEmpty || title.isEmpty || !seen.add(href)) continue;
-    final cover = _pickImgSrc(item.querySelector('img'), baseUrl);
+    final cover = HtmlImageExtractor.extractFirstFromContainer(item, baseUrl);
     final stats = item.querySelector('.stats')?.text.replaceAll(RegExp(r'\s+'), ' ').trim();
     out.add(
       CatalogEntry(
@@ -152,19 +149,27 @@ List<CatalogEntry> parseGenericHtmlCatalog(
   final out = <CatalogEntry>[];
   final seen = <String>{};
 
-  // Prefer structured series cards common across WordPress/Madara/MangaStream/Next.js/Novel portals.
+  // Prefer structured series cards common across QuickNovel/Madara/MangaStream/Themesia/Next.js portals.
   const cardSelectors = [
     '.listupd .bsx',
     '.page-item-detail',
+    '.ul-list1 .li-row',
+    'div.list > div.row',
     '.novel-item',
     '.book-item',
+    '.manga-list li',
+    'article.read_list-story-item',
+    '.item-summary',
     '.list-item',
+    '#book_list .item',
     '.post',
     'article',
-    '.grid a[href*="/series/"]',
-    'a[href*="/book/"]',
     'a[href*="/novel/"]',
+    'a[href*="/book/"]',
     'a[href*="/manga/"]',
+    'a[href*="/series/"]',
+    'a[href*="/read/"]',
+    'a[href*="/info/"]',
     'a[href*="/anime/"]',
   ];
 
@@ -180,18 +185,24 @@ List<CatalogEntry> parseGenericHtmlCatalog(
       if (lowerHref.contains('/login') ||
           lowerHref.contains('/register') ||
           lowerHref.contains('/genre/') ||
-          lowerHref.contains('/tag/')) {
+          lowerHref.contains('/tag/') ||
+          lowerHref.contains('/chapter-') ||
+          lowerHref.contains('/author/') ||
+          lowerHref.contains('/page/')) {
         continue;
       }
 
       var title = link.attributes['title']?.trim() ??
-          node.querySelector('.tt, .title, h2, h3, h4, .name')?.text.trim() ??
+          node.querySelector('.tt, .title, h2, h3, h4, .name, .tit')?.text.trim() ??
+          node.querySelector('img')?.attributes['alt']?.trim() ??
           link.text.replaceAll(RegExp(r'\s+'), ' ').trim();
       if (title.isEmpty || title.length < 2) continue;
       if (title.length > 100) title = '${title.substring(0, 97)}…';
 
-      final cover = _pickImgSrc(node.querySelector('img'), baseUrl);
-      final ep = node.querySelector('.epxs, .chapter, .latest-chap, .status')?.text
+      final cover = HtmlImageExtractor.extractFirstFromContainer(node, baseUrl);
+      final ep = node
+          .querySelector('.epxs, .chapter, .latest-chap, .status, .chapter-text')
+          ?.text
           .replaceAll(RegExp(r'\s+'), ' ')
           .trim();
 
@@ -205,7 +216,7 @@ List<CatalogEntry> parseGenericHtmlCatalog(
           mediaType: source.mediaType,
           providerType: source.id == 'qidian'
               ? ProviderType.qidian
-              : (source.id == 'mangadex' ? ProviderType.mangadex : ProviderType.custom),
+              : ProviderType.custom,
           siteName: source.bannerTitle,
         ),
       );
@@ -279,27 +290,29 @@ List<CatalogEntry> parseDailymotionApiJson(String jsonBody) {
 /// Extracts and sanitizes distraction-free chapter text from a novel chapter HTML page.
 NovelChapterContent parseNovelChapterHtml(String htmlBody, String pageUrl) {
   final doc = html_parser.parse(htmlBody);
-  // Strip noisy tags first
   for (final noisy in doc.querySelectorAll(
-    'script, style, noscript, iframe, nav, footer, header, aside, .ads, .ad, .advertisement, .comments, #comments',
+    'script, style, noscript, iframe, nav, footer, header, aside, .ads, .ad, .advertisement, .comments, #comments, .notice-text, .slot-frame, .reader-ad-skip',
   )) {
     noisy.remove();
   }
 
   final title = doc
-          .querySelector('h1, .chapter-title, .chr-title, .txtnav h1, title')
+          .querySelector('h1, .chapter-title, .chr-title, .txtnav h1, h2.tit, title')
           ?.text
           .replaceAll(RegExp(r'\s+'), ' ')
           .trim() ??
       'Chapter';
 
   const contentSelectors = [
-    '.chapter-inner',
-    '.chapter-content',
     '#chapter-content',
     '#chr-content',
+    '.chapter-inner',
+    '.chapter-content',
+    'div.txt',
+    'div.text_story',
     '.reading-content',
     '.txtnav',
+    'div.prose',
     'main .content',
     '.read-content',
     '.content-body',
@@ -349,17 +362,43 @@ NovelChapterContent parseNovelChapterHtml(String htmlBody, String pageUrl) {
     title: title,
     paragraphs: paragraphs.isNotEmpty
         ? paragraphs
-        : const ['Unable to extract readable chapter text cleanly. Try opening the source page in WebView or browser.'],
+        : const [
+            'Unable to extract readable chapter text cleanly. Try opening the chapter externally if the host requires interactive verification.',
+          ],
     prevUrl: findNav(['prev', 'previous', '上一章']),
     nextUrl: findNav(['next', '下一章']),
     sourceUrl: pageUrl,
   );
 }
 
-/// Extracts ordered comic page image URLs from a Manga/Manhwa chapter HTML page.
+/// Extracts ordered comic page image URLs from a Manga/Manhwa chapter HTML page
+/// (supporting `ts_reader.run`, MangaKatana `thzq`, Natsu `data-image-data`,
+/// WeebCentral `#chapter-images`, Madara, and lazy-load attributes).
 ComicChapterPages parseComicChapterHtml(String htmlBody, String pageUrl) {
+  final origin = (() {
+    final u = Uri.tryParse(pageUrl);
+    return (u != null && u.hasScheme && u.host.isNotEmpty)
+        ? '${u.scheme}://${u.host}/'
+        : pageUrl;
+  })();
+
+  // 1. Check MangaStream `ts_reader.run(...)`
+  final tsImgs = parseMangaStreamReaderImages(htmlBody, pageUrl);
+  if (tsImgs.length >= 2) {
+    return ComicChapterPages(imageUrls: tsImgs, headers: {'Referer': origin});
+  }
+
+  // 2. Check MangaKatana `var thzq=[...]`
+  final mkImgs = parseMangaKatanaImages(htmlBody, pageUrl);
+  if (mkImgs.length >= 2) {
+    return ComicChapterPages(imageUrls: mkImgs, headers: {'Referer': origin});
+  }
+
   final doc = html_parser.parse(htmlBody);
   const imgSelectors = [
+    '#chapter-images img',
+    'section[data-image-data] img',
+    'section[x-data~=scroll] > img',
     '#readerarea img',
     '.reading-content img',
     '.chapter-content img',
@@ -374,13 +413,16 @@ ComicChapterPages parseComicChapterHtml(String htmlBody, String pageUrl) {
     final imgs = doc.querySelectorAll(sel);
     if (imgs.isEmpty) continue;
     for (final img in imgs) {
-      final src = _pickImgSrc(img, pageUrl);
+      final src = HtmlImageExtractor.extractFromElement(img, pageUrl);
       if (src == null) continue;
       final lower = src.toLowerCase();
       if (lower.contains('logo') ||
           lower.contains('avatar') ||
           lower.contains('icon') ||
-          lower.contains('banner')) {
+          lower.contains('banner') ||
+          lower.contains('favicon') ||
+          lower.contains('discord') ||
+          lower.contains('kofi')) {
         continue;
       }
       if (seen.add(src)) urls.add(src);
@@ -390,67 +432,46 @@ ComicChapterPages parseComicChapterHtml(String htmlBody, String pageUrl) {
 
   return ComicChapterPages(
     imageUrls: urls,
-    headers: {'Referer': pageUrl},
+    headers: {'Referer': origin},
   );
 }
 
-/// Extracts direct MP4/HLS `.m3u8` streams and iframe embed URLs from a video/episode page.
+/// Extracts selectable server embeds & direct MP4/HLS `.m3u8` streams from a video/episode page,
+/// including WordPress AnimeStream `select.mirror option` base64 `<iframe>` decoding.
 List<VideoStreamSource> parseVideoStreamsHtml(String htmlBody, String pageUrl) {
-  final streams = <VideoStreamSource>[];
-  final seen = <String>{};
+  final origin = (() {
+    final u = Uri.tryParse(pageUrl);
+    return (u != null && u.hasScheme && u.host.isNotEmpty)
+        ? '${u.scheme}://${u.host}/'
+        : pageUrl;
+  })();
 
-  void addStream(String label, String rawUrl, bool direct) {
-    final resolved = _resolveUrl(pageUrl, rawUrl.replaceAll(r'\/', '/'));
-    if (!resolved.startsWith('http') || !seen.add(resolved)) return;
-    streams.add(
-      VideoStreamSource(
-        label: label,
-        url: resolved,
-        isDirectStream: direct,
-        headers: {'Referer': pageUrl},
-      ),
-    );
+  final decoded = decodeAnimeStreamMirrors(htmlBody, pageUrl);
+  if (decoded.isNotEmpty) {
+    return decoded
+        .map(
+          (s) => VideoStreamSource(
+            label: s.label,
+            url: s.url,
+            isDirectStream: s.isDirectStream,
+            headers: {'Referer': origin},
+          ),
+        )
+        .toList();
   }
 
-  // 1. Direct MP4 / HLS (.m3u8) URLs embedded in HTML or JS state
-  final mediaRegex = RegExp(
-    r'''https?:\\?/\\?/[^"'\s<>\\]+\.(?:m3u8|mp4)(?:\?[^"'\s<>\\]*)?''',
-    caseSensitive: false,
-  );
-  var idx = 1;
-  for (final m in mediaRegex.allMatches(htmlBody)) {
-    final raw = m.group(0)!;
-    final isHls = raw.toLowerCase().contains('.m3u8');
-    addStream('Direct ${isHls ? 'HLS' : 'MP4'} #$idx', raw, true);
-    idx++;
-    if (idx > 6) break;
-  }
-
-  // 2. Embedded iframe players
-  final doc = html_parser.parse(htmlBody);
-  var srv = 1;
-  for (final iframe in doc.querySelectorAll('iframe[src], iframe[data-src]')) {
-    final src = iframe.attributes['src'] ?? iframe.attributes['data-src'];
-    if (src == null || src.trim().isEmpty) continue;
-    final lower = src.toLowerCase();
-    if (lower.contains('ads') || lower.contains('disqus') || lower.contains('facebook')) {
-      continue;
-    }
-    final host = Uri.tryParse(_resolveUrl(pageUrl, src))?.host ?? 'Embed';
-    addStream('Server $srv ($host)', src, false);
-    srv++;
-    if (srv > 6) break;
-  }
-
-  // 3. Fallback: page itself as WebView player
-  if (streams.isEmpty) {
-    addStream('Source Web Player', pageUrl, false);
-  }
-  return streams;
+  return [
+    VideoStreamSource(
+      label: 'Source Web Player',
+      url: pageUrl,
+      isDirectStream: false,
+      headers: {'Referer': origin},
+    ),
+  ];
 }
 
 // ---------------------------------------------------------------------------
-// Live Catalog, Reader & Player Service
+// Live Catalog, Detail/TOC, Reader & Player Service
 // ---------------------------------------------------------------------------
 
 class CatalogService {
@@ -468,23 +489,146 @@ class CatalogService {
 
   static const Map<String, String> _headers = {
     HttpHeaders.userAgentHeader:
-        'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
     HttpHeaders.acceptLanguageHeader: 'en-US,en;q=0.9,zh-CN;q=0.8',
   };
+
+  Map<String, String> _headersFor(String url, {Map<String, String>? extra}) {
+    final u = Uri.tryParse(url);
+    final ref = (u != null && u.hasScheme && u.host.isNotEmpty)
+        ? '${u.scheme}://${u.host}/'
+        : '';
+    return {
+      ..._headers,
+      if (ref.isNotEmpty) 'Referer': ref,
+      ...?extra,
+    };
+  }
+
+  String _formatPageUrl(String template, int page, {String? query}) {
+    final p0 = (page - 1).clamp(0, 9999);
+    final off = p0 * 24;
+    var url = template
+        .replaceAll('{p}', '$page')
+        .replaceAll('{p0}', '$p0')
+        .replaceAll('{off}', '$off');
+    if (query != null) {
+      url = url.replaceAll('{q}', Uri.encodeQueryComponent(query));
+    }
+    return url;
+  }
 
   Future<CatalogResult> fetchCatalog({
     required SourceDefinition source,
     String query = '',
     CatalogSort sort = CatalogSort.popular,
     String? genre,
+    int page = 1,
   }) async {
     final cleanQ = query.trim();
 
     try {
-      // Dedicated high-reliability API providers
+      // 1. AsuraScans JSON API (Cloudflare-free!)
+      if (source.engine == 'asurascans_api') {
+        final offset = (page - 1) * 24;
+        final params = <String, String>{
+          'offset': '$offset',
+          'limit': '24',
+          if (cleanQ.isNotEmpty) 'search': cleanQ,
+          'order': sort == CatalogSort.latest ? 'update' : 'popular',
+        };
+        final uri = Uri.https('api.asurascans.com', '/api/series', params);
+        final resp = await _client
+            .get(uri, headers: _headersFor('https://asurascans.com/'))
+            .timeout(const Duration(seconds: 15));
+        if (resp.statusCode == 200) {
+          final entries = parseAsuraScansApiList(resp.body);
+          return CatalogResult(
+            entries: entries,
+            hasMore: entries.length >= 20,
+            page: page,
+            sourceUrl: uri.toString(),
+          );
+        }
+        return CatalogResult(
+          entries: const [],
+          page: page,
+          errorMessage: 'AsuraScans API returned HTTP ${resp.statusCode}.',
+          sourceUrl: source.browseUrl,
+        );
+      }
+
+      // 2. FlameComics JSON API
+      if (source.engine == 'flamecomics_api') {
+        final uri = Uri.parse('https://flamecomics.xyz/api/series');
+        final resp = await _client
+            .get(uri, headers: _headersFor('https://flamecomics.xyz/'))
+            .timeout(const Duration(seconds: 15));
+        if (resp.statusCode == 200) {
+          final all = parseFlameComicsApiList(resp.body, query: cleanQ);
+          final start = (page - 1) * 24;
+          final paged = start < all.length
+              ? all.sublist(start, (start + 24).clamp(0, all.length))
+              : const <CatalogEntry>[];
+          return CatalogResult(
+            entries: paged,
+            hasMore: start + 24 < all.length,
+            page: page,
+            sourceUrl: uri.toString(),
+          );
+        }
+        return CatalogResult(
+          entries: const [],
+          page: page,
+          errorMessage: 'FlameComics API returned HTTP ${resp.statusCode}.',
+          sourceUrl: source.browseUrl,
+        );
+      }
+
+      // 3. KissKH JSON API (`kisskh.is`)
+      if (source.engine == 'kisskh_api') {
+        final order = sort == CatalogSort.latest ? '2' : '1';
+        final uri = cleanQ.isNotEmpty
+            ? Uri.https('kisskh.is', '/api/DramaList/Search', {
+                'q': cleanQ,
+                'type': '0',
+              })
+            : Uri.https('kisskh.is', '/api/DramaList/List', {
+                'page': '$page',
+                'type': '0',
+                'sub': '0',
+                'country': '0',
+                'status': '0',
+                'order': order,
+                'pageSize': '24',
+              });
+        final resp = await _client
+            .get(uri, headers: _headersFor('https://kisskh.is/'))
+            .timeout(const Duration(seconds: 15));
+        if (resp.statusCode == 200) {
+          final body = resp.body.trim();
+          final entries = body.startsWith('[')
+              ? parseKissKhListJson('{"data":$body}')
+              : parseKissKhListJson(body);
+          return CatalogResult(
+            entries: entries,
+            hasMore: cleanQ.isEmpty && entries.length >= 20,
+            page: page,
+            sourceUrl: uri.toString(),
+          );
+        }
+        return CatalogResult(
+          entries: const [],
+          page: page,
+          errorMessage: 'KissKH API returned HTTP ${resp.statusCode}.',
+          sourceUrl: source.browseUrl,
+        );
+      }
+
+      // 4. Dedicated MangaDex / AniList / Dailymotion / YouTube APIs
       if (source.id == 'mangadex') {
         final entries = await _mangadex.searchCatalog(query: cleanQ);
-        return CatalogResult(entries: entries, sourceUrl: source.browseUrl);
+        return CatalogResult(entries: entries, page: page, sourceUrl: source.browseUrl);
       }
       if (source.id == 'anilist_donghua' || source.id == 'anilist_anime') {
         final entries = await _anilist.searchCatalog(
@@ -492,65 +636,109 @@ class CatalogService {
           donghuaOnly: source.isDonghua,
           mediaType: 'ANIME',
         );
-        return CatalogResult(entries: entries, sourceUrl: source.browseUrl);
+        return CatalogResult(entries: entries, page: page, sourceUrl: source.browseUrl);
       }
-      if (source.id == 'dailymotion') {
+      if (source.engine == 'dailymotion_api') {
         final q = cleanQ.isEmpty ? 'donghua audiobook' : cleanQ;
         final uri = Uri.https('api.dailymotion.com', '/videos', {
           'search': q,
           'limit': '24',
+          'page': '$page',
           'sort': sort == CatalogSort.latest ? 'recent' : 'visited',
           'fields': 'id,title,url,thumbnail_480_url,owner.screenname',
         });
-        final resp = await _client.get(uri, headers: _headers).timeout(const Duration(seconds: 15));
+        final resp = await _client
+            .get(uri, headers: _headers)
+            .timeout(const Duration(seconds: 15));
         if (resp.statusCode == 200) {
-          return CatalogResult(entries: parseDailymotionApiJson(resp.body), sourceUrl: uri.toString());
+          final entries = parseDailymotionApiJson(resp.body);
+          return CatalogResult(
+            entries: entries,
+            hasMore: entries.length >= 20,
+            page: page,
+            sourceUrl: uri.toString(),
+          );
         }
         return CatalogResult(
           entries: const [],
+          page: page,
           errorMessage: 'Dailymotion API returned HTTP ${resp.statusCode}.',
           sourceUrl: source.browseUrl,
         );
       }
-      if (source.id == 'youtube' && cleanQ.contains('youtube.com/feeds/videos.xml')) {
-        final resp = await _client.get(Uri.parse(cleanQ), headers: _headers).timeout(const Duration(seconds: 15));
+      if (source.engine == 'youtube_rss' &&
+          cleanQ.contains('youtube.com/feeds/videos.xml')) {
+        final resp = await _client
+            .get(Uri.parse(cleanQ), headers: _headers)
+            .timeout(const Duration(seconds: 15));
         if (resp.statusCode == 200) {
-          return CatalogResult(entries: parseYouTubeRssEntries(resp.body), sourceUrl: cleanQ);
+          return CatalogResult(
+            entries: parseYouTubeRssEntries(resp.body),
+            page: page,
+            sourceUrl: cleanQ,
+          );
         }
       }
 
-      // Build browse/search URL for web sources
-      final targetUrl = (cleanQ.isNotEmpty && source.searchUrlTemplate != null)
-          ? source.searchUrlTemplate!.replaceAll('{q}', Uri.encodeQueryComponent(cleanQ))
-          : (source.id == 'royalroad' && sort == CatalogSort.latest
-              ? 'https://www.royalroad.com/fictions/latest-updates'
+      // 5. Paginated HTML catalog fetching for QuickNovel / Kotatsu / AnimeStream sites
+      final template = (cleanQ.isNotEmpty && source.searchUrlTemplate != null)
+          ? source.searchUrlTemplate!
+          : (sort == CatalogSort.latest && source.latestUrl != null
+              ? source.latestUrl!
               : source.browseUrl);
-
+      final targetUrl = _formatPageUrl(template, page, query: cleanQ);
       final uri = Uri.parse(targetUrl);
-      final resp = await _client.get(uri, headers: _headers).timeout(const Duration(seconds: 18));
+      final extra = source.engine == 'weebcentral'
+          ? const {'HX-Request': 'true'}
+          : null;
+      final resp = await _client
+          .get(uri, headers: _headersFor(targetUrl, extra: extra))
+          .timeout(const Duration(seconds: 18));
+
       if (_looksLikeChallenge(resp.statusCode, resp.body)) {
         return CatalogResult(
           entries: const [],
+          page: page,
           challengeDetected: true,
           errorMessage:
-              '${source.bannerTitle} returned a verification/challenge page (HTTP ${resp.statusCode}). Tap "Open in In-App WebView" below to browse or track directly.',
+              '${source.bannerTitle} returned a verification/challenge page (HTTP ${resp.statusCode}).',
           sourceUrl: targetUrl,
         );
       }
       if (resp.statusCode != 200) {
         return CatalogResult(
           entries: const [],
+          page: page,
           errorMessage: 'HTTP ${resp.statusCode} loading ${source.bannerTitle}.',
           sourceUrl: targetUrl,
         );
       }
 
-      var entries = source.id == 'royalroad'
-          ? parseRoyalRoadCatalogHtml(resp.body, targetUrl)
-          : parseGenericHtmlCatalog(resp.body, targetUrl, source);
+      List<CatalogEntry> entries;
+      switch (source.engine) {
+        case 'weebcentral':
+          entries = parseWeebCentralCatalogHtml(resp.body, targetUrl);
+        case 'novelfull_family':
+          entries = parseNovelFullFamilyCatalogHtml(
+            resp.body,
+            targetUrl,
+            source.bannerTitle,
+          );
+          if (entries.isEmpty) {
+            entries = parseGenericHtmlCatalog(resp.body, targetUrl, source);
+          }
+        case 'freewebnovel':
+          entries = parseFreeWebNovelCatalogHtml(resp.body, targetUrl);
+          if (entries.isEmpty) {
+            entries = parseGenericHtmlCatalog(resp.body, targetUrl, source);
+          }
+        default:
+          entries = source.id == 'royalroad'
+              ? parseRoyalRoadCatalogHtml(resp.body, targetUrl)
+              : parseGenericHtmlCatalog(resp.body, targetUrl, source);
+      }
 
       if (entries.isEmpty && source.id == 'qidian') {
-        // Fallback: extract book IDs directly from m.qidian.com HTML/JSON
         final regex = RegExp(r'/book/(\d{6,})');
         final seen = <String>{};
         for (final m in regex.allMatches(resp.body)) {
@@ -567,26 +755,378 @@ class CatalogService {
               siteName: 'Qidian',
             ),
           );
-          if (entries.length >= 20) break;
+          if (entries.length >= 24) break;
         }
       }
 
       if (genre != null && genre.isNotEmpty && genre != 'All') {
         final g = genre.toLowerCase();
         final matched = entries
-            .where((e) =>
-                e.title.toLowerCase().contains(g) ||
-                (e.subtitle?.toLowerCase().contains(g) ?? false))
+            .where(
+              (e) =>
+                  e.title.toLowerCase().contains(g) ||
+                  (e.subtitle?.toLowerCase().contains(g) ?? false),
+            )
             .toList();
         if (matched.isNotEmpty) entries = matched;
       }
 
-      return CatalogResult(entries: entries, sourceUrl: targetUrl);
+      final supportsPaging = template.contains('{p}') ||
+          template.contains('{p0}') ||
+          template.contains('{off}');
+      return CatalogResult(
+        entries: entries,
+        hasMore: supportsPaging && entries.length >= 8,
+        page: page,
+        sourceUrl: targetUrl,
+      );
     } catch (exc) {
       return CatalogResult(
         entries: const [],
+        page: page,
         errorMessage: 'Could not reach ${source.bannerTitle}: $exc',
         sourceUrl: source.browseUrl,
+      );
+    }
+  }
+
+  /// Fetches full metadata & complete chapter/episode table of contents for any
+  /// catalog entry so `SourceCatalogPage` opens a rich native `SeriesDetailPage`.
+  Future<SeriesDetailPayload> fetchSeriesDetailAndChapters({
+    required SourceDefinition source,
+    required CatalogEntry entry,
+  }) async {
+    try {
+      // AsuraScans JSON API detail + chapters
+      if (source.engine == 'asurascans_api') {
+        final slug = RegExp(r'/(?:comics|series)/([^/?#]+)')
+            .firstMatch(entry.urlOrId)
+            ?.group(1);
+        if (slug != null) {
+          final dResp = await _client
+              .get(
+                Uri.parse('https://api.asurascans.com/api/series/$slug'),
+                headers: _headersFor('https://asurascans.com/'),
+              )
+              .timeout(const Duration(seconds: 15));
+          final cResp = await _client
+              .get(
+                Uri.parse('https://api.asurascans.com/api/series/$slug/chapters'),
+                headers: _headersFor('https://asurascans.com/'),
+              )
+              .timeout(const Duration(seconds: 15));
+          String? desc;
+          String? status;
+          String? cover = entry.coverUrl;
+          var genres = const <String>[];
+          if (dResp.statusCode == 200) {
+            final d = (jsonDecode(dResp.body) as Map<String, Object?>)['data'];
+            if (d is Map<String, Object?>) {
+              desc = (d['description'] ?? d['summary']) as String?;
+              status = d['status'] as String?;
+              cover = (d['cover'] ?? d['cover_url'] ?? cover) as String?;
+              final gs = d['genres'];
+              if (gs is List<Object?>) {
+                genres = gs
+                    .map((g) => g is Map<String, Object?> ? g['name']?.toString() : g?.toString())
+                    .whereType<String>()
+                    .toList();
+              }
+            }
+          }
+          final chaps = cResp.statusCode == 200
+              ? parseAsuraScansApiChapters(cResp.body, slug)
+              : const <SeriesTocChapter>[];
+          return SeriesDetailPayload(
+            title: entry.title,
+            url: entry.urlOrId,
+            mediaType: MediaType.comic,
+            status: status,
+            description: desc,
+            coverUrl: cover,
+            genres: genres,
+            chapters: chaps,
+          );
+        }
+      }
+
+      // KissKH API detail + episodes
+      if (source.engine == 'kisskh_api') {
+        final id = RegExp(r'[?&]id=(\d+)').firstMatch(entry.urlOrId)?.group(1);
+        if (id != null) {
+          final resp = await _client
+              .get(
+                Uri.parse('https://kisskh.is/api/DramaList/Drama/$id?isq=false'),
+                headers: _headersFor('https://kisskh.is/'),
+              )
+              .timeout(const Duration(seconds: 15));
+          if (resp.statusCode == 200) {
+            final json = jsonDecode(resp.body) as Map<String, Object?>;
+            final eps = (json['episodes'] as List<Object?>?) ?? const [];
+            final chapters = <SeriesTocChapter>[];
+            for (final ep in eps) {
+              if (ep is! Map<String, Object?>) continue;
+              final epId = ep['id']?.toString() ?? '';
+              final num = ep['number']?.toString() ?? '';
+              if (epId.isEmpty) continue;
+              chapters.add(
+                SeriesTocChapter(
+                  title: 'Episode $num',
+                  url: 'https://kisskh.is/Drama/Episode-$num?id=$id&ep=$epId',
+                  chapterId: epId,
+                ),
+              );
+            }
+            return SeriesDetailPayload(
+              title: entry.title,
+              url: entry.urlOrId,
+              mediaType: MediaType.drama,
+              status: json['status'] as String?,
+              description: json['description'] as String?,
+              coverUrl: (json['thumbnail'] as String?) ?? entry.coverUrl,
+              chapters: chapters,
+            );
+          }
+        }
+      }
+
+      // FlameComics Next.js `__NEXT_DATA__` chapters
+      if (source.engine == 'flamecomics_api') {
+        final sid = RegExp(r'/series/(\d+)').firstMatch(entry.urlOrId)?.group(1);
+        if (sid != null) {
+          final resp = await _client
+              .get(
+                Uri.parse('https://flamecomics.xyz/series/$sid'),
+                headers: _headersFor('https://flamecomics.xyz/'),
+              )
+              .timeout(const Duration(seconds: 16));
+          if (resp.statusCode == 200) {
+            final ndMatch = RegExp(
+              r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>',
+              dotAll: true,
+            ).firstMatch(resp.body);
+            if (ndMatch != null) {
+              final json = jsonDecode(ndMatch.group(1)!) as Map<String, Object?>;
+              final pp = ((json['props'] as Map<String, Object?>?)?['pageProps']
+                      as Map<String, Object?>?) ??
+                  const {};
+              final series = pp['series'] as Map<String, Object?>?;
+              final chaps = (pp['chapters'] as List<Object?>?) ?? const [];
+              final list = <SeriesTocChapter>[];
+              for (final c in chaps) {
+                if (c is! Map<String, Object?>) continue;
+                final tok = c['token']?.toString() ?? '';
+                final num = c['chapter']?.toString() ?? '';
+                if (tok.isEmpty) continue;
+                list.add(
+                  SeriesTocChapter(
+                    title: 'Chapter $num',
+                    url: 'https://flamecomics.xyz/series/$sid/$tok',
+                    chapterId: tok,
+                  ),
+                );
+              }
+              return SeriesDetailPayload(
+                title: (series?['title'] as String?) ?? entry.title,
+                url: entry.urlOrId,
+                mediaType: MediaType.comic,
+                description: series?['description'] as String?,
+                status: series?['status'] as String?,
+                coverUrl: entry.coverUrl,
+                chapters: list,
+              );
+            }
+          }
+        }
+      }
+
+      // Generic HTML detail + AJAX chapter archive loader
+      final uri = Uri.tryParse(entry.urlOrId);
+      if (uri == null || !uri.hasScheme) {
+        return SeriesDetailPayload(
+          title: entry.title,
+          url: entry.urlOrId,
+          mediaType: entry.mediaType,
+          coverUrl: entry.coverUrl,
+        );
+      }
+
+      final resp = await _client
+          .get(uri, headers: _headersFor(entry.urlOrId))
+          .timeout(const Duration(seconds: 18));
+      if (resp.statusCode != 200) {
+        return SeriesDetailPayload(
+          title: entry.title,
+          url: entry.urlOrId,
+          mediaType: entry.mediaType,
+          coverUrl: entry.coverUrl,
+        );
+      }
+
+      final doc = html_parser.parse(resp.body);
+      final title = doc
+              .querySelector('h1, h3.title, h3.tit, .novel-title, .entry-title')
+              ?.text
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .trim() ??
+          entry.title;
+      final desc = doc
+          .querySelector(
+            '.desc-text, .summary__content, div.inner, .entry-content p, meta[name="description"]',
+          )
+          ?.let((el) => el.localName == 'meta' ? el.attributes['content'] : el.text)
+          ?.replaceAll(RegExp(r'\s+'), ' ')
+          .trim();
+      final cover = HtmlImageExtractor.extractFirstFromContainer(
+            doc.querySelector('div.book, div.pic, .summary_image, .thumb, figure.cover'),
+            entry.urlOrId,
+          ) ??
+          entry.coverUrl;
+      final author = doc
+          .querySelector('a[href*="/author/"], .author-content a')
+          ?.text
+          .trim();
+      final genres = doc
+          .querySelectorAll('.genres-content a, div.info a[href*="genre"], .seriestugenre a')
+          .map((e) => e.text.trim())
+          .where((t) => t.isNotEmpty)
+          .toSet()
+          .toList();
+
+      var chapters = <SeriesTocChapter>[];
+
+      // WeebCentral HTMX full chapter list
+      if (source.engine == 'weebcentral') {
+        final sid = RegExp(r'/series/([A-Z0-9]+)').firstMatch(entry.urlOrId)?.group(1);
+        if (sid != null) {
+          final cResp = await _client
+              .get(
+                Uri.parse('https://weebcentral.com/series/$sid/full-chapter-list'),
+                headers: _headersFor(
+                  entry.urlOrId,
+                  extra: const {'HX-Request': 'true'},
+                ),
+              )
+              .timeout(const Duration(seconds: 15));
+          if (cResp.statusCode == 200) {
+            chapters = parseAjaxChapterListHtml(cResp.body, entry.urlOrId);
+          }
+        }
+      }
+
+      // AllNovel / NovelFull / ReadNovelFull AJAX chapter archive
+      if (chapters.isEmpty && source.engine == 'novelfull_family') {
+        final nid = RegExp(r'data-novel-id="(\d+)"').firstMatch(resp.body)?.group(1);
+        if (nid != null) {
+          final ajaxPath = source.id == 'readnovelfull'
+              ? 'ajax/chapter-archive'
+              : 'ajax-chapter-option';
+          final ajaxUrl = '${uri.scheme}://${uri.host}/$ajaxPath?novelId=$nid';
+          final aResp = await _client
+              .get(
+                Uri.parse(ajaxUrl),
+                headers: _headersFor(
+                  entry.urlOrId,
+                  extra: const {'X-Requested-With': 'XMLHttpRequest'},
+                ),
+              )
+              .timeout(const Duration(seconds: 15));
+          if (aResp.statusCode == 200) {
+            chapters = parseAjaxChapterListHtml(aResp.body, entry.urlOrId);
+          }
+        }
+      }
+
+      // FreeWebNovel `api/chapterlist.php`
+      if (chapters.isEmpty && source.engine == 'freewebnovel') {
+        final aid = RegExp(r'data-articleid="(\d+)"').firstMatch(resp.body)?.group(1);
+        if (aid != null) {
+          final aResp = await _client
+              .post(
+                Uri.parse('${uri.scheme}://${uri.host}/api/chapterlist.php'),
+                headers: _headersFor(
+                  entry.urlOrId,
+                  extra: const {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                  },
+                ),
+                body: {'acode': aid},
+              )
+              .timeout(const Duration(seconds: 15));
+          if (aResp.statusCode == 200) {
+            chapters = parseAjaxChapterListHtml(aResp.body, entry.urlOrId);
+          }
+        }
+      }
+
+      // Madara `POST ajax/chapters/`
+      if (chapters.isEmpty &&
+          (source.engine == 'madara_novel' || source.engine == 'madara_comic')) {
+        final ajaxUrl = '${entry.urlOrId.replaceFirst(RegExp(r'/$'), '')}/ajax/chapters/';
+        final aResp = await _client
+            .post(
+              Uri.parse(ajaxUrl),
+              headers: _headersFor(
+                entry.urlOrId,
+                extra: const {'X-Requested-With': 'XMLHttpRequest'},
+              ),
+            )
+            .timeout(const Duration(seconds: 15));
+        if (aResp.statusCode == 200) {
+          chapters = parseAjaxChapterListHtml(aResp.body, entry.urlOrId);
+        }
+      }
+
+      // MTLNovel.me `ajax/chapters/?slug=`
+      if (chapters.isEmpty && source.engine == 'mtlnovel_me') {
+        final slug = uri.pathSegments.where((s) => s.isNotEmpty).lastOrNull;
+        if (slug != null) {
+          final aResp = await _client
+              .get(
+                Uri.parse('https://mtlnovel.me/ajax/chapters/?slug=$slug'),
+                headers: _headersFor(entry.urlOrId),
+              )
+              .timeout(const Duration(seconds: 15));
+          if (aResp.statusCode == 200) {
+            chapters = parseAjaxChapterListHtml(aResp.body, entry.urlOrId);
+          }
+        }
+      }
+
+      // Direct HTML chapter/episode fallback
+      if (chapters.isEmpty) {
+        final seen = <String>{};
+        for (final a in doc.querySelectorAll(
+          '.eplister li a[href], #chapterlist li a[href], ul.list-chapter a[href], .chapters a[href], li.wp-manga-chapter a[href], a[href*="chapter"], a[href*="episode"]',
+        )) {
+          final href = _resolveUrl(entry.urlOrId, a.attributes['href']);
+          final label = a.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+          if (href.isEmpty ||
+              label.isEmpty ||
+              href == entry.urlOrId ||
+              !seen.add(href)) {
+            continue;
+          }
+          chapters.add(SeriesTocChapter(title: label, url: href));
+        }
+      }
+
+      return SeriesDetailPayload(
+        title: title.isNotEmpty ? title : entry.title,
+        url: entry.urlOrId,
+        mediaType: entry.mediaType,
+        author: author,
+        description: desc,
+        coverUrl: cover,
+        genres: genres,
+        chapters: chapters,
+      );
+    } catch (_) {
+      return SeriesDetailPayload(
+        title: entry.title,
+        url: entry.urlOrId,
+        mediaType: entry.mediaType,
+        coverUrl: entry.coverUrl,
       );
     }
   }
@@ -601,26 +1141,26 @@ class CatalogService {
       );
     }
     try {
-      final resp = await _client.get(uri, headers: _headers).timeout(const Duration(seconds: 20));
+      final resp = await _client
+          .get(uri, headers: _headersFor(url))
+          .timeout(const Duration(seconds: 20));
       if (resp.statusCode != 200) {
         return NovelChapterContent(
           title: 'Chapter Unavailable',
           paragraphs: [
-            'Could not load chapter (HTTP ${resp.statusCode}). Open in WebView or browser if the site requires verification or login.',
+            'Could not load chapter (HTTP ${resp.statusCode}).',
           ],
           sourceUrl: url,
         );
       }
-      // Check Qidian SSR JSON fallback first when reading m.qidian.com chapters
       final parsed = parseNovelChapterHtml(resp.body, url);
       if (parsed.paragraphs.length == 1 && url.contains('qidian.com')) {
         final ssrTitle = cleanText(
           RegExp(r'"chapterName"\s*:\s*"([^"]+)"').firstMatch(resp.body)?.group(1),
         );
-        final bodyHint = RegExp(r'/book/(\d{5,})').firstMatch(url)?.group(1);
-        if (ssrTitle != null || bodyHint != null) {
+        if (ssrTitle != null) {
           return NovelChapterContent(
-            title: ssrTitle ?? parsed.title,
+            title: ssrTitle,
             paragraphs: parsed.paragraphs,
             prevUrl: parsed.prevUrl,
             nextUrl: parsed.nextUrl,
@@ -633,7 +1173,7 @@ class CatalogService {
       return NovelChapterContent(
         title: 'Offline / Network Error',
         paragraphs: [
-          'Could not reach the source right now ($exc). Check your connection or open the chapter in the browser.',
+          'Could not reach the source right now ($exc). Check your connection and retry.',
         ],
         sourceUrl: url,
       );
@@ -641,40 +1181,145 @@ class CatalogService {
   }
 
   Future<ComicChapterPages> fetchComicPages(String url, {String? chapterId}) async {
-    // Direct MangaDex at-home API support for instant, ad-free pages!
-    final mdMatch = RegExp(r'mangadex\.org/chapter/([0-9a-f-]{20,})', caseSensitive: false)
+    // 1. AsuraScans JSON API pages
+    final asuraMatch = RegExp(
+      r'asurascans\.com/(?:comics|series)/([^/]+)/chapter/([^/?#]+)',
+      caseSensitive: false,
+    ).firstMatch(url);
+    if (asuraMatch != null) {
+      try {
+        final slug = asuraMatch.group(1)!;
+        final num = asuraMatch.group(2)!;
+        final resp = await _client
+            .get(
+              Uri.parse('https://api.asurascans.com/api/series/$slug/chapters/$num'),
+              headers: _headersFor('https://asurascans.com/'),
+            )
+            .timeout(const Duration(seconds: 15));
+        if (resp.statusCode == 200) {
+          final imgs = parseAsuraScansApiPages(resp.body);
+          if (imgs.isNotEmpty) {
+            return ComicChapterPages(
+              imageUrls: imgs,
+              headers: const {'Referer': 'https://asurascans.com/'},
+            );
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 2. WeebCentral HTMX long-strip images endpoint
+    final wcMatch = RegExp(r'weebcentral\.com/chapters/([A-Z0-9]+)', caseSensitive: false)
         .firstMatch(url);
-    final mdId = chapterId ?? mdMatch?.group(1);
-    if (mdId != null && RegExp(r'^[0-9a-f-]{20,}$', caseSensitive: false).hasMatch(mdId)) {
+    if (wcMatch != null) {
+      try {
+        final cid = wcMatch.group(1)!;
+        final resp = await _client
+            .get(
+              Uri.parse(
+                'https://weebcentral.com/chapters/$cid/images?is_prev=False&current_page=1&reading_style=long_strip',
+              ),
+              headers: _headersFor(url, extra: const {'HX-Request': 'true'}),
+            )
+            .timeout(const Duration(seconds: 18));
+        if (resp.statusCode == 200) {
+          final parsed = parseComicChapterHtml(resp.body, url);
+          if (parsed.imageUrls.isNotEmpty) return parsed;
+        }
+      } catch (_) {}
+    }
+
+    // 3. FlameComics Next.js chapter pages
+    if (url.contains('flamecomics.xyz/series/')) {
       try {
         final resp = await _client
-            .get(Uri.parse('https://api.mangadex.org/at-home/server/$mdId'), headers: _headers)
+            .get(Uri.parse(url), headers: _headersFor(url))
+            .timeout(const Duration(seconds: 18));
+        if (resp.statusCode == 200) {
+          final nd = RegExp(
+            r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>',
+            dotAll: true,
+          ).firstMatch(resp.body);
+          if (nd != null) {
+            final j = jsonDecode(nd.group(1)!) as Map<String, Object?>;
+            final images = (((j['props'] as Map<String, Object?>?)?['pageProps']
+                        as Map<String, Object?>?)?['chapter']
+                    as Map<String, Object?>?)?['images'];
+            if (images is Map<String, Object?>) {
+              final urls = images.values
+                  .map((v) => v is Map<String, Object?> ? v['name']?.toString() : null)
+                  .whereType<String>()
+                  .map((n) => n.startsWith('http') ? n : 'https://cdn.flamecomics.xyz/$n')
+                  .toList();
+              if (urls.isNotEmpty) {
+                return ComicChapterPages(
+                  imageUrls: urls,
+                  headers: const {'Referer': 'https://flamecomics.xyz/'},
+                );
+              }
+            } else if (images is List<Object?>) {
+              final urls = images
+                  .map((v) => v is Map<String, Object?>
+                      ? (v['url'] ?? v['name'])?.toString()
+                      : v?.toString())
+                  .whereType<String>()
+                  .where((u) => u.startsWith('http'))
+                  .toList();
+              if (urls.isNotEmpty) {
+                return ComicChapterPages(
+                  imageUrls: urls,
+                  headers: const {'Referer': 'https://flamecomics.xyz/'},
+                );
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // 4. Direct MangaDex at-home API support for previously tracked entries
+    final mdMatch = RegExp(
+      r'mangadex\.org/chapter/([0-9a-f-]{20,})',
+      caseSensitive: false,
+    ).firstMatch(url);
+    final mdId = chapterId ?? mdMatch?.group(1);
+    if (mdId != null &&
+        RegExp(r'^[0-9a-f-]{20,}$', caseSensitive: false).hasMatch(mdId)) {
+      try {
+        final resp = await _client
+            .get(
+              Uri.parse('https://api.mangadex.org/at-home/server/$mdId'),
+              headers: _headersFor('https://mangadex.org/'),
+            )
             .timeout(const Duration(seconds: 15));
         if (resp.statusCode == 200) {
           final json = jsonDecode(resp.body) as Map<String, Object?>;
           final baseUrl = json['baseUrl'] as String?;
           final chap = json['chapter'] as Map<String, Object?>?;
           final hash = chap?['hash'] as String?;
-          final data = (chap?['data'] as List<Object?>?)?.whereType<String>().toList() ??
-              const <String>[];
+          final data =
+              (chap?['data'] as List<Object?>?)?.whereType<String>().toList() ??
+                  const <String>[];
           if (baseUrl != null && hash != null && data.isNotEmpty) {
             return ComicChapterPages(
               imageUrls: data.map((f) => '$baseUrl/data/$hash/$f').toList(),
+              headers: const {'Referer': 'https://mangadex.org/'},
             );
           }
         }
-      } catch (_) {
-        // fall through to HTML extraction
-      }
+      } catch (_) {}
     }
 
+    // 5. General HTML extractor (`ts_reader.run`, `thzq`, lazy images, etc.)
     final parsedUri = Uri.tryParse(url);
     if (parsedUri == null ||
         (parsedUri.scheme != 'http' && parsedUri.scheme != 'https')) {
       return const ComicChapterPages(imageUrls: []);
     }
     try {
-      final resp = await _client.get(parsedUri, headers: _headers).timeout(const Duration(seconds: 20));
+      final resp = await _client
+          .get(parsedUri, headers: _headersFor(url))
+          .timeout(const Duration(seconds: 20));
       if (resp.statusCode != 200) {
         return const ComicChapterPages(imageUrls: []);
       }
@@ -698,7 +1343,9 @@ class CatalogService {
     if (parsedUri != null &&
         (parsedUri.scheme == 'http' || parsedUri.scheme == 'https')) {
       try {
-        final resp = await _client.get(parsedUri, headers: _headers).timeout(const Duration(seconds: 18));
+        final resp = await _client
+            .get(parsedUri, headers: _headersFor(url))
+            .timeout(const Duration(seconds: 18));
         if (resp.statusCode == 200) {
           return parseVideoStreamsHtml(resp.body, url);
         }
@@ -718,4 +1365,8 @@ class CatalogService {
       _client.close();
     }
   }
+}
+
+extension _LetExt<T> on T {
+  R let<R>(R Function(T value) fn) => fn(this);
 }

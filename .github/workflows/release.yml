@@ -66,13 +66,13 @@ jobs:
         run: rm -f android/app/release.jks android/key.properties
 
       - name: Rename APK artifact
-        run: cp build/app/outputs/flutter-apk/app-release.apk universal-release-tracker-android.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk yomitsu-android.apk
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: android-apk
-          path: universal-release-tracker-android.apk
+          path: yomitsu-android.apk
           if-no-files-found: error
 
   build-linux:
@@ -111,13 +111,13 @@ jobs:
         run: flutter build linux --release
 
       - name: Archive Linux desktop bundle
-        run: tar -czf universal-release-tracker-linux-x64.tar.gz -C build/linux/x64/release bundle
+        run: tar -czf yomitsu-linux-x64.tar.gz -C build/linux/x64/release bundle
 
       - name: Upload Linux bundle artifact
         uses: actions/upload-artifact@v4
         with:
           name: linux-x64-bundle
-          path: universal-release-tracker-linux-x64.tar.gz
+          path: yomitsu-linux-x64.tar.gz
           if-no-files-found: error
 
   build-windows:
@@ -141,13 +141,13 @@ jobs:
 
       - name: Archive Windows desktop bundle
         shell: pwsh
-        run: Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "universal-release-tracker-windows-x64.zip" -Force
+        run: Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "yomitsu-windows-x64.zip" -Force
 
       - name: Upload Windows bundle artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-x64-bundle
-          path: universal-release-tracker-windows-x64.zip
+          path: yomitsu-windows-x64.zip
           if-no-files-found: error
 
   build-apple:
@@ -177,31 +177,31 @@ jobs:
             echo "ERROR: No .app bundle found."
             exit 1
           fi
-          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" universal-release-tracker-macos-universal.zip
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" yomitsu-macos-universal.zip
 
       - name: Build iOS release (no codesign)
         run: flutter build ios --release --no-codesign
 
       - name: Package unsigned IPA
         run: |
-          rm -rf Payload universal-release-tracker-ios-unsigned.ipa
+          rm -rf Payload yomitsu-ios-unsigned.ipa
           mkdir -p Payload
           cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -qry universal-release-tracker-ios-unsigned.ipa Payload
+          zip -qry yomitsu-ios-unsigned.ipa Payload
           rm -rf Payload
 
       - name: Upload macOS bundle artifact
         uses: actions/upload-artifact@v4
         with:
           name: macos-universal-bundle
-          path: universal-release-tracker-macos-universal.zip
+          path: yomitsu-macos-universal.zip
           if-no-files-found: error
 
       - name: Upload iOS IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: ios-unsigned-ipa
-          path: universal-release-tracker-ios-unsigned.ipa
+          path: yomitsu-ios-unsigned.ipa
           if-no-files-found: error
 
   publish-release:
@@ -236,9 +236,9 @@ jobs:
           body_path: RELEASE_NOTES.md
           generate_release_notes: true
           files: |
-            release-assets/universal-release-tracker-android.apk
-            release-assets/universal-release-tracker-linux-x64.tar.gz
-            release-assets/universal-release-tracker-windows-x64.zip
+            release-assets/yomitsu-android.apk
+            release-assets/yomitsu-linux-x64.tar.gz
+            release-assets/yomitsu-windows-x64.zip
 
   attach-apple-release:
     name: Attach macOS & iOS Assets to Release
@@ -265,6 +265,6 @@ jobs:
         run: |
           ls -lh apple-assets
           gh release upload "${GITHUB_REF_NAME}" \
-            apple-assets/universal-release-tracker-macos-universal.zip \
-            apple-assets/universal-release-tracker-ios-unsigned.ipa \
+            apple-assets/yomitsu-macos-universal.zip \
+            apple-assets/yomitsu-ios-unsigned.ipa \
             -R "${REPO}" --clobber

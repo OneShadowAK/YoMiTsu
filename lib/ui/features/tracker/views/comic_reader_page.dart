@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../data/services/catalogs/catalog_service.dart';
 import '../../../../domain/models/media_type.dart';
+import '../../../core/referer_network_image.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
 
@@ -208,9 +209,10 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                       child: ListView.builder(
                         itemCount: _pages.imageUrls.length,
                         itemBuilder: (context, i) {
-                          return Image.network(
-                            _pages.imageUrls[i],
-                            headers: _pages.headers,
+                          return RefererAwareNetworkImage(
+                            url: _pages.imageUrls[i],
+                            sourceUrl: _currentUrl,
+                            extraHeaders: _pages.headers,
                             fit: BoxFit.fitWidth,
                             loadingBuilder: (_, child, progress) {
                               if (progress == null) return child;
@@ -219,7 +221,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
                               );
                             },
-                            errorBuilder: (_, _, _) => const SizedBox(
+                            fallbackWidget: const SizedBox(
                               height: 140,
                               child: Center(
                                 child: Icon(Icons.broken_image, color: Colors.white38),
@@ -256,10 +258,16 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                             minScale: 1.0,
                             maxScale: 4.0,
                             child: Center(
-                              child: Image.network(
-                                _pages.imageUrls[i],
-                                headers: _pages.headers,
+                              child: RefererAwareNetworkImage(
+                                url: _pages.imageUrls[i],
+                                sourceUrl: _currentUrl,
+                                extraHeaders: _pages.headers,
                                 fit: BoxFit.contain,
+                                fallbackWidget: const Icon(
+                                  Icons.broken_image,
+                                  color: Colors.white38,
+                                  size: 42,
+                                ),
                               ),
                             ),
                           ),

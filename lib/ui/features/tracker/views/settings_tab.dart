@@ -182,7 +182,19 @@ class SettingsTab extends StatelessWidget {
                 if (dl.state == UpdateDownloadState.downloading) ...[
                   LinearProgressIndicator(value: dl.totalBytes > 0 ? dl.fraction : null),
                   const SizedBox(height: 6),
-                  Text('Downloading update: ${dl.percentLabel} (${dl.sizeLabel})'),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Downloading update... ${dl.percentLabel} (${dl.sizeLabel})',
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: vm.cancelUpdateDownload,
+                        child: const Text('Cancel'),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                 ],
                 Wrap(
@@ -238,7 +250,7 @@ class SettingsTab extends StatelessWidget {
                       FilledButton.icon(
                         onPressed: () => vm.installDownloadedUpdate(),
                         icon: const Icon(Icons.restart_alt),
-                        label: const Text('Upgrade & Restart Now'),
+                        label: const Text('Install & Restart Now'),
                       ),
                   ],
                 ),

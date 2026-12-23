@@ -1,13 +1,29 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/reading_history_entry.dart';
 import '../../../core/app_theme.dart';
-import '../../../core/cover_image.dart';
+import '../../../core/referer_network_image.dart';
 import '../view_models/tracker_view_model.dart';
 import 'comic_reader_page.dart';
-import 'media_player_page.dart';
+import 'episode_player_page.dart';
 import 'novel_reader_page.dart';
+
+/// Persisted display layout modes for the `History` tab.
+enum HistoryViewMode {
+  cards('Cards', Icons.view_agenda_outlined),
+  grid('Grid', Icons.grid_view_outlined),
+  compact('Compact', Icons.view_list_outlined);
+
+  const HistoryViewMode(this.label, this.icon);
+  final String label;
+  final IconData icon;
+}
+
+const String kHistoryViewModePrefKey = 'history_view_mode';
 
 /// Shared helper to route any series chapter/episode directly into the matching built-in viewer.
 void openInBuiltInViewer({
@@ -44,7 +60,7 @@ void openInBuiltInViewer({
     MediaType.anime ||
     MediaType.drama ||
     MediaType.video =>
-      MediaPlayerPage(
+      EpisodePlayerPage(
         viewModel: viewModel,
         seriesKey: seriesKey,
         sourceId: sourceId,
@@ -95,11 +111,17 @@ class ViewerChapterItem {
 }
 
 /// First tab (`History`): chronologically grouped reading/watching log with
-/// category filter chips, search, delete, and one-tap Continue inside built-in viewers.
+/// category filter chips, a persisted 3-mode view toggle (`Cards` | `Grid` | `Compact`),
+/// search, remove, and one-tap Continue inside built-in viewers.
 class HistoryTab extends StatefulWidget {
-  const HistoryTab({super.key, required this.viewModel});
+  const HistoryTab({
+    super.key,
+    required this.viewModel,
+    this.initialViewMode,
+  });
 
   final TrackerViewModel viewModel;
+  final HistoryViewMode? initialViewMode;
 
   @override
   State<HistoryTab> createState() => _HistoryTabState();
@@ -107,14 +129,43 @@ class HistoryTab extends StatefulWidget {
 
 class _HistoryTabState extends State<HistoryTab> {
   final TextEditingController _searchCtrl = TextEditingController();
+  late HistoryViewMode _viewMode;
 
   static const List<({String label, MediaType? filter})> _chips = [
     (label: 'All', filter: null),
     (label: 'Novels', filter: MediaType.novel),
     (label: 'Comics', filter: MediaType.comic),
     (label: 'Donghua', filter: MediaType.donghua),
-    (label: 'Video', filter: MediaType.video),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _viewMode = widget.initialViewMode ?? HistoryViewMode.cards;
+    if (widget.initialViewMode == null) {
+      unawaited(_restoreViewMode());
+    }
+  }
+
+  Future<void> _restoreViewMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(kHistoryViewModePrefKey);
+      if (!mounted || saved == null) return;
+      final match = HistoryViewMode.values.where((m) => m.name == saved);
+      if (match.isNotEmpty) {
+        setState(() => _viewMode = match.first);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _setViewMode(HistoryViewMode mode) async {
+    setState(() => _viewMode = mode);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(kHistoryViewModePrefKey, mode.name);
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -146,6 +197,29 @@ class _HistoryTabState extends State<HistoryTab> {
     return '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
   }
 
+  bool _isVideoType(MediaType t) =>
+      t == MediaType.donghua ||
+      t == MediaType.anime ||
+      t == MediaType.drama ||
+      t == MediaType.video;
+
+  void _resume(ReadingHistoryEntry entry) {
+    openInBuiltInViewer(
+      context: context,
+      viewModel: widget.viewModel,
+      mediaType: entry.mediaType,
+      seriesKey: entry.seriesKey,
+      sourceId: entry.sourceId,
+      seriesTitle: entry.seriesTitle,
+      translatedSeriesTitle: entry.translatedSeriesTitle,
+      coverUrl: entry.coverUrl,
+      seriesUrl: entry.seriesUrl,
+      itemTitle: entry.itemTitle,
+      translatedItemTitle: entry.translatedItemTitle,
+      itemUrl: entry.itemUrl,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final vm = widget.viewModel;
@@ -157,123 +231,139 @@ class _HistoryTabState extends State<HistoryTab> {
     }
     const orderedBuckets = ['Today', 'Yesterday', 'Earlier This Week', 'Older'];
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        TextField(
-          controller: _searchCtrl,
-          decoration: const InputDecoration(
-            labelText: 'Search reading & watch history',
-            prefixIcon: Icon(Icons.search),
-          ),
-          onChanged: vm.setHistorySearchQuery,
-        ),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: _chips.map((c) {
-              return Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  label: Text(c.label),
-                  selected: vm.historyMediaFilter == c.filter,
-                  onSelected: (_) => vm.setHistoryMediaFilter(c.filter),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
-        const SizedBox(height: 16),
-        if (items.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 64, horizontal: 20),
-            child: Column(
-              children: [
-                Icon(
-                  Icons.history_toggle_off,
-                  size: 52,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'No reading or watch history yet',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Open any chapter or episode from your Library or Sources catalog to resume right where you left off.',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                ),
-              ],
-            ),
-          )
-        else
-          for (final bucket in orderedBuckets)
-            if (groups[bucket] != null && groups[bucket]!.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 8),
-                child: Text(
-                  bucket.toUpperCase(),
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: AppTheme.amberGlow,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.9,
-                      ),
-                ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final gridCols = constraints.maxWidth >= 960
+            ? 6
+            : (constraints.maxWidth >= 680 ? 5 : 3);
+
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            TextField(
+              controller: _searchCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Search reading & watch history',
+                prefixIcon: Icon(Icons.search),
               ),
-              ...groups[bucket]!.map((entry) => _buildHistoryCard(context, entry)),
-              const SizedBox(height: 8),
-            ],
-      ],
+              onChanged: vm.setHistorySearchQuery,
+            ),
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: _chips.map((c) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text(c.label),
+                      selected: vm.historyMediaFilter == c.filter,
+                      onSelected: (_) => vm.setHistoryMediaFilter(c.filter),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            const SizedBox(height: 10),
+            // 3-mode segmented pill view switcher directly below category chips.
+            Align(
+              alignment: Alignment.centerLeft,
+              child: _HistoryViewToggleBar(
+                selected: _viewMode,
+                onChanged: _setViewMode,
+              ),
+            ),
+            const SizedBox(height: 14),
+            if (items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 64, horizontal: 20),
+                child: Column(
+                  children: [
+                    Icon(
+                      Icons.history_toggle_off,
+                      size: 52,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'No reading or watch history yet',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Open any chapter or episode from your Library or Sources catalog to resume right where you left off.',
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              for (final bucket in orderedBuckets)
+                if (groups[bucket] != null && groups[bucket]!.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6, bottom: 8),
+                    child: Text(
+                      bucket.toUpperCase(),
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            color: AppTheme.amberGlow,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.9,
+                          ),
+                    ),
+                  ),
+                  if (_viewMode == HistoryViewMode.grid)
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: gridCols,
+                        childAspectRatio: 0.68,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                      ),
+                      itemCount: groups[bucket]!.length,
+                      itemBuilder: (ctx, i) =>
+                          _buildGridTile(ctx, groups[bucket]![i]),
+                    )
+                  else if (_viewMode == HistoryViewMode.compact)
+                    ...groups[bucket]!
+                        .map((entry) => _buildCompactRow(context, entry))
+                  else
+                    ...groups[bucket]!
+                        .map((entry) => _buildHistoryCard(context, entry)),
+                  const SizedBox(height: 8),
+                ],
+          ],
+        );
+      },
     );
   }
 
   Widget _buildHistoryCard(BuildContext context, ReadingHistoryEntry entry) {
     final scheme = Theme.of(context).colorScheme;
-    final isVideo = entry.mediaType == MediaType.donghua ||
-        entry.mediaType == MediaType.anime ||
-        entry.mediaType == MediaType.drama ||
-        entry.mediaType == MediaType.video;
-
-    void resume() {
-      openInBuiltInViewer(
-        context: context,
-        viewModel: widget.viewModel,
-        mediaType: entry.mediaType,
-        seriesKey: entry.seriesKey,
-        sourceId: entry.sourceId,
-        seriesTitle: entry.seriesTitle,
-        translatedSeriesTitle: entry.translatedSeriesTitle,
-        coverUrl: entry.coverUrl,
-        seriesUrl: entry.seriesUrl,
-        itemTitle: entry.itemTitle,
-        translatedItemTitle: entry.translatedItemTitle,
-        itemUrl: entry.itemUrl,
-      );
-    }
+    final isVideo = _isVideoType(entry.mediaType);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Card(
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: resume,
+          onTap: () => _resume(entry),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                CoverNetworkImage(
+                RefererAwareNetworkImage(
                   url: entry.coverUrl,
                   title: entry.displaySeriesTitle,
                   mediaType: entry.mediaType,
                   sourceUrl: entry.seriesUrl,
-                  width: 52,
+                  width: 56,
                   height: 76,
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -284,11 +374,12 @@ class _HistoryTabState extends State<HistoryTab> {
                     children: [
                       Text(
                         entry.displaySeriesTitle,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 15,
+                          height: 1.2,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -296,10 +387,13 @@ class _HistoryTabState extends State<HistoryTab> {
                         entry.displayItemTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+                        style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12.5),
                       ),
                       const SizedBox(height: 6),
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -316,7 +410,6 @@ class _HistoryTabState extends State<HistoryTab> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 8),
                           Text(
                             _relativeTime(entry.lastOpenedAt),
                             style: TextStyle(
@@ -324,8 +417,7 @@ class _HistoryTabState extends State<HistoryTab> {
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
-                          if (entry.progressPercent > 0) ...[
-                            const SizedBox(width: 8),
+                          if (entry.progressPercent > 0)
                             Text(
                               '${entry.progressPercent.round()}%',
                               style: const TextStyle(
@@ -334,12 +426,12 @@ class _HistoryTabState extends State<HistoryTab> {
                                 color: AppTheme.completedGreen,
                               ),
                             ),
-                          ],
                         ],
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -348,7 +440,7 @@ class _HistoryTabState extends State<HistoryTab> {
                         minimumSize: const Size(0, 34),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                       ),
-                      onPressed: resume,
+                      onPressed: () => _resume(entry),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -377,6 +469,266 @@ class _HistoryTabState extends State<HistoryTab> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildGridTile(BuildContext context, ReadingHistoryEntry entry) {
+    final pct = entry.progressPercent.clamp(0.0, 100.0);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Material(
+        color: const Color(0xFF141829),
+        child: InkWell(
+          onTap: () => _resume(entry),
+          onLongPress: () => widget.viewModel.deleteHistoryEntry(entry.id),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              RefererAwareNetworkImage(
+                url: entry.coverUrl,
+                title: entry.displaySeriesTitle,
+                mediaType: entry.mediaType,
+                sourceUrl: entry.seriesUrl,
+                fit: BoxFit.cover,
+              ),
+              // Top-right category & progress badge
+              Positioned(
+                top: 6,
+                right: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    pct > 0
+                        ? '${entry.mediaType.label} • ${pct.round()}%'
+                        : entry.mediaType.label,
+                    style: const TextStyle(
+                      color: AppTheme.completedGreen,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+              // Bottom dark gradient overlay with 2-line title + episode/chapter text
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.transparent,
+                        Colors.black.withValues(alpha: 0.88),
+                      ],
+                    ),
+                  ),
+                  padding: const EdgeInsets.fromLTRB(8, 22, 8, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        entry.displaySeriesTitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          height: 1.15,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        entry.displayItemTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              // Thin bottom progress bar
+              if (pct > 0)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: LinearProgressIndicator(
+                    value: pct / 100.0,
+                    minHeight: 3,
+                    backgroundColor: Colors.white12,
+                    color: AppTheme.completedGreen,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCompactRow(BuildContext context, ReadingHistoryEntry entry) {
+    final scheme = Theme.of(context).colorScheme;
+    final isVideo = _isVideoType(entry.mediaType);
+
+    return SizedBox(
+      height: 54,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => _resume(entry),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          child: Row(
+            children: [
+              RefererAwareNetworkImage(
+                url: entry.coverUrl,
+                title: entry.displaySeriesTitle,
+                mediaType: entry.mediaType,
+                sourceUrl: entry.seriesUrl,
+                width: 38,
+                height: 38,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.displaySeriesTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    Text(
+                      entry.displayItemTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: scheme.onSurfaceVariant,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (entry.progressPercent > 0) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppTheme.completedGreen.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '${entry.progressPercent.round()}%',
+                    style: const TextStyle(
+                      color: AppTheme.completedGreen,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
+              IconButton(
+                tooltip: isVideo ? 'Resume watching' : 'Resume reading',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => _resume(entry),
+                icon: Icon(
+                  isVideo ? Icons.play_circle_outline : Icons.menu_book_outlined,
+                  size: 19,
+                  color: scheme.primary,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Remove from history',
+                visualDensity: VisualDensity.compact,
+                onPressed: () => widget.viewModel.deleteHistoryEntry(entry.id),
+                icon: Icon(
+                  Icons.close,
+                  size: 17,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HistoryViewToggleBar extends StatelessWidget {
+  const _HistoryViewToggleBar({
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final HistoryViewMode selected;
+  final ValueChanged<HistoryViewMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: HistoryViewMode.values.map((mode) {
+          final active = mode == selected;
+          return InkWell(
+            borderRadius: BorderRadius.circular(999),
+            onTap: () => onChanged(mode),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+              decoration: BoxDecoration(
+                color: active ? scheme.primary : Colors.transparent,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    mode.icon,
+                    size: 15,
+                    color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    mode.label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                      color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
       ),
     );
   }
