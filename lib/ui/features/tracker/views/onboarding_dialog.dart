@@ -84,24 +84,39 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
           child: Column(
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(18),
                     child: Image.asset(
                       'assets/app_icon.png',
-                      width: 28,
-                      height: 28,
+                      width: 80,
+                      height: 80,
+                      fit: BoxFit.cover,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Welcome (${_page + 1}/${_steps.length})',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w700,
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Universal Release Tracker',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Welcome (${_page + 1}/${_steps.length})',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const Spacer(),
                   IconButton(
                     tooltip: 'Close guide',
                     onPressed: () {
@@ -112,6 +127,7 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
               Expanded(
                 child: PageView.builder(
                   controller: _controller,

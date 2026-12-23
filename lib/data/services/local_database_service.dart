@@ -314,6 +314,7 @@ class LocalDatabaseService {
       lastAppUpdateCheckAt: map['last_app_update_check_at'],
       lastNotifiedAppVersion: map['last_notified_app_version'],
       dismissedAppUpdateVersion: map['dismissed_app_update_version'],
+      lastSeenAppVersion: map['last_seen_app_version'],
     );
   }
 
@@ -346,6 +347,9 @@ class LocalDatabaseService {
       }
       if (settings.dismissedAppUpdateVersion != null) {
         await put('dismissed_app_update_version', settings.dismissedAppUpdateVersion!);
+      }
+      if (settings.lastSeenAppVersion != null) {
+        await put('last_seen_app_version', settings.lastSeenAppVersion!);
       }
     });
   }

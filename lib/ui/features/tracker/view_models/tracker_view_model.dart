@@ -116,6 +116,9 @@ class TrackerViewModel extends ChangeNotifier {
   String _appVersion = '1.2.0';
   String get appVersion => _appVersion;
 
+  bool get shouldShowWhatsNew =>
+      _settings.lastSeenAppVersion != _appVersion;
+
   AppUpdateInfo? _availableUpdate;
   AppUpdateInfo? get availableUpdate {
     final info = _availableUpdate;
@@ -432,6 +435,16 @@ class TrackerViewModel extends ChangeNotifier {
     await _repository.setMetaValue('onboarding_completed', '1');
     notifyListeners();
   }
+
+  Future<void> markCurrentVersionSeen() async {
+    _settings = _settings.copyWith(lastSeenAppVersion: _appVersion);
+    await _repository.setMetaValue('last_seen_app_version', _appVersion);
+    notifyListeners();
+  }
+
+  Future<({List<ChangelogEntry> entries, bool usedOfflineFallback})>
+      loadChangelogHistory() =>
+          _repository.fetchReleaseHistory(currentVersion: _appVersion);
 
   Future<({String json, String filePath})> exportBackupToFile() async {
     final json = await _repository.exportBackupJson();

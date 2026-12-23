@@ -253,4 +253,20 @@ void main() {
     expect(settings.isWithinQuietHours(DateTime(2026, 12, 24, 3, 0)), isTrue);
     expect(settings.isWithinQuietHours(DateTime(2026, 12, 24, 7, 0)), isFalse);
   });
+
+  test('persists last_seen_app_version across reload and reopen', () async {
+    expect((await db.loadSettings()).lastSeenAppVersion, isNull);
+    final updated = (await db.loadSettings()).copyWith(lastSeenAppVersion: '1.2.0');
+    await db.saveSettings(updated);
+    expect((await db.loadSettings()).lastSeenAppVersion, equals('1.2.0'));
+
+    await db.close();
+    final reopened = LocalDatabaseService(
+      overrideDbPath: dbPath,
+      overrideFactory: databaseFactoryFfi,
+    );
+    await reopened.init();
+    expect((await reopened.loadSettings()).lastSeenAppVersion, equals('1.2.0'));
+    await reopened.close();
+  });
 }

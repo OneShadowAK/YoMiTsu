@@ -53,6 +53,10 @@ class TrackerRepository {
 
   Future<String> getCurrentAppVersion() => _updates.getCurrentVersion();
 
+  Future<({List<ChangelogEntry> entries, bool usedOfflineFallback})>
+      fetchReleaseHistory({String? currentVersion}) =>
+          _updates.fetchReleaseHistory(overrideCurrentVersion: currentVersion);
+
   Future<List<Novel>> listNovels({
     bool activeOnly = false,
     MediaType? mediaTypeFilter,

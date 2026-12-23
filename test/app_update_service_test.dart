@@ -117,5 +117,58 @@ void main() {
       expect(service.isCheckThrottled(null, now: now), isFalse);
       service.close();
     });
+
+    test('parses bundled CHANGELOG.md sections accurately', () {
+      const md = '''
+# Changelog
+
+## v1.2.0 — 2026-12-23
+
+### ✨ New Features
+- Added Series Detail page
+- Added auto-translation
+
+### 🎨 UI & Design
+- Regenerated full-scale icons
+
+## v1.1.0 — 2026-12-22
+
+### 🐛 Fixes & Improvements
+- Permanent APK signing
+''';
+      final parsed = parseChangelogMarkdown(md);
+      expect(parsed.length, equals(2));
+      expect(parsed.first.tagName, equals('v1.2.0'));
+      expect(parsed.first.version, equals('1.2.0'));
+      expect(parsed.first.publishedAt, equals('2026-12-23'));
+      expect(parsed.first.fromLocalFallback, isTrue);
+      expect(parsed.first.markdownBody, contains('Added Series Detail page'));
+      expect(parsed.last.tagName, equals('v1.1.0'));
+    });
+
+    test('parses GitHub releases list JSON and skips drafts', () {
+      final listJson = jsonEncode([
+        {
+          'tag_name': 'v1.3.0-draft',
+          'draft': true,
+          'body': 'WIP',
+        },
+        {
+          'tag_name': 'v1.2.0',
+          'name': 'Release v1.2.0',
+          'draft': false,
+          'published_at': '2026-12-23T15:00:00Z',
+          'html_url':
+              'https://github.com/OneShadowAK/universal-release-tracker/releases/tag/v1.2.0',
+          'body': '### ✨ New Features\n- Kotatsu UI',
+        },
+      ]);
+      final parsed = parseGitHubReleasesListJson(listJson);
+      expect(parsed.length, equals(1));
+      expect(parsed.first.tagName, equals('v1.2.0'));
+      expect(parsed.first.publishedAt, equals('2026-12-23'));
+      expect(parsed.first.fromLocalFallback, isFalse);
+      expect(parsed.first.markdownBody, contains('Kotatsu UI'));
+    });
   });
 }

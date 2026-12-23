@@ -8,6 +8,7 @@ import 'onboarding_dialog.dart';
 import 'releases_tab.dart';
 import 'settings_tab.dart';
 import 'sources_tab.dart';
+import 'whats_new_dialog.dart';
 
 class TrackerHomePage extends StatefulWidget {
   const TrackerHomePage({super.key, required this.viewModel});
@@ -20,30 +21,73 @@ class TrackerHomePage extends StatefulWidget {
 
 class _TrackerHomePageState extends State<TrackerHomePage> {
   int _selectedIndex = 0;
-  bool _onboardingPrompted = false;
+  bool _startupPromptsChecked = false;
+  bool _startupDialogOpen = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowOnboarding());
+    widget.viewModel.addListener(_onViewModelChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowStartupDialogs());
   }
 
-  void _maybeShowOnboarding() {
-    if (_onboardingPrompted || !mounted) return;
-    if (!widget.viewModel.isLoading &&
-        !widget.viewModel.settings.onboardingCompleted) {
-      _onboardingPrompted = true;
-      _openOnboarding();
+  @override
+  void dispose() {
+    widget.viewModel.removeListener(_onViewModelChanged);
+    super.dispose();
+  }
+
+  void _onViewModelChanged() {
+    if (!_startupPromptsChecked && !widget.viewModel.isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowStartupDialogs());
     }
   }
 
-  void _openOnboarding() {
+  void _maybeShowStartupDialogs() {
+    if (_startupPromptsChecked || _startupDialogOpen || !mounted) return;
+    if (widget.viewModel.isLoading) return;
+    _startupPromptsChecked = true;
+
+    if (!widget.viewModel.settings.onboardingCompleted) {
+      _openOnboarding(chainWhatsNewAfter: widget.viewModel.shouldShowWhatsNew);
+    } else if (widget.viewModel.shouldShowWhatsNew) {
+      _openWhatsNew(isPostUpdateHighlight: true);
+    }
+  }
+
+  void _openOnboarding({bool chainWhatsNewAfter = false}) {
+    _startupDialogOpen = true;
     showDialog<void>(
       context: context,
       builder: (_) => OnboardingDialog(
         onComplete: () => widget.viewModel.completeOnboarding(),
       ),
-    );
+    ).then((_) {
+      _startupDialogOpen = false;
+      if (chainWhatsNewAfter && mounted && widget.viewModel.shouldShowWhatsNew) {
+        _openWhatsNew(isPostUpdateHighlight: true);
+      }
+    });
+  }
+
+  void _openWhatsNew({required bool isPostUpdateHighlight}) {
+    _startupDialogOpen = true;
+    showDialog<void>(
+      context: context,
+      builder: (_) => WhatsNewDialog(
+        currentVersion: widget.viewModel.appVersion,
+        loadHistory: widget.viewModel.loadChangelogHistory,
+        isPostUpdateHighlight: isPostUpdateHighlight,
+        onDismiss: isPostUpdateHighlight
+            ? () => widget.viewModel.markCurrentVersionSeen()
+            : null,
+      ),
+    ).then((_) {
+      _startupDialogOpen = false;
+      if (isPostUpdateHighlight) {
+        widget.viewModel.markCurrentVersionSeen();
+      }
+    });
   }
 
   void _showUpdateDialog(AppUpdateInfo info) {
@@ -61,7 +105,7 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                 style: Theme.of(context).textTheme.labelLarge,
               ),
               const SizedBox(height: 12),
-              Text(info.releaseNotes),
+              SimpleMarkdownBody(markdown: info.releaseNotes),
             ],
           ),
         ),
@@ -141,11 +185,12 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                       child: Image.asset(
                         'assets/app_icon.png',
-                        width: 28,
-                        height: 28,
+                        width: 38,
+                        height: 38,
+                        fit: BoxFit.cover,
                       ),
                     ),
                     const SizedBox(width: 10),

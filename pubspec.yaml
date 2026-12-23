@@ -77,16 +77,27 @@ flutter:
 
   assets:
     - assets/app_icon.png
+    - assets/app_icon_monochrome.png
     - assets/tray_icon.png
     - assets/tray_icon.ico
+    - CHANGELOG.md
 
 flutter_launcher_icons:
   android: true
-  ios: false
+  ios: true
+  remove_alpha_ios: true
   image_path: "assets/app_icon.png"
   adaptive_icon_background: "#141829"
   adaptive_icon_foreground: "assets/app_icon_foreground.png"
+  adaptive_icon_monochrome: "assets/app_icon_monochrome.png"
   min_sdk_android: 21
+  macos:
+    generate: true
+    image_path: "assets/app_icon.png"
+  windows:
+    generate: true
+    image_path: "assets/app_icon.png"
+    icon_size: 256
 
   # To add assets to your application, add an assets section, like this:
   # assets:

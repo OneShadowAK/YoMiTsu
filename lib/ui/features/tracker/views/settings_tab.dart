@@ -10,6 +10,7 @@ import '../../../../data/services/system_bridge.dart';
 import '../../../../domain/models/app_settings.dart';
 import '../../../core/app_theme.dart';
 import '../view_models/tracker_view_model.dart';
+import 'whats_new_dialog.dart';
 
 class SettingsTab extends StatelessWidget {
   const SettingsTab({super.key, required this.viewModel});
@@ -457,6 +458,20 @@ class SettingsTab extends StatelessWidget {
                             ? 'Checking…'
                             : 'Check for App Updates',
                       ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        showDialog<void>(
+                          context: context,
+                          builder: (_) => WhatsNewDialog(
+                            currentVersion: vm.appVersion,
+                            loadHistory: vm.loadChangelogHistory,
+                            isPostUpdateHighlight: false,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.article_outlined, size: 16),
+                      label: const Text("What's New / Changelog"),
                     ),
                     OutlinedButton.icon(
                       onPressed: () {

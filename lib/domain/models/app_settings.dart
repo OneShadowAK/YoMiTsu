@@ -29,6 +29,7 @@ class AppSettings {
     this.lastAppUpdateCheckAt,
     this.lastNotifiedAppVersion,
     this.dismissedAppUpdateVersion,
+    this.lastSeenAppVersion,
   });
 
   final int pollIntervalMinutes;
@@ -42,6 +43,7 @@ class AppSettings {
   final String? lastAppUpdateCheckAt;
   final String? lastNotifiedAppVersion;
   final String? dismissedAppUpdateVersion;
+  final String? lastSeenAppVersion;
 
   /// Evaluates whether [localTime] falls inside the configured quiet hours window.
   /// Handles both overnight spans (e.g., 23 -> 7) and daytime spans (e.g., 9 -> 17).
@@ -69,6 +71,7 @@ class AppSettings {
     String? lastAppUpdateCheckAt,
     String? lastNotifiedAppVersion,
     String? dismissedAppUpdateVersion,
+    String? lastSeenAppVersion,
   }) {
     return AppSettings(
       pollIntervalMinutes: pollIntervalMinutes ?? this.pollIntervalMinutes,
@@ -83,6 +86,7 @@ class AppSettings {
       lastNotifiedAppVersion: lastNotifiedAppVersion ?? this.lastNotifiedAppVersion,
       dismissedAppUpdateVersion:
           dismissedAppUpdateVersion ?? this.dismissedAppUpdateVersion,
+      lastSeenAppVersion: lastSeenAppVersion ?? this.lastSeenAppVersion,
     );
   }
 }
