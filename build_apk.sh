@@ -11,7 +11,7 @@ cd "$SCRIPT_DIR"
 #   export ANDROID_HOME="$HOME/Android/Sdk"
 #   export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 #   sdkmanager --licenses
-#   sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+#   sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
 
 if [ -d "$HOME/development/flutter/bin" ] && ! command -v flutter >/dev/null 2>&1; then
     export PATH="$HOME/development/flutter/bin:$PATH"
