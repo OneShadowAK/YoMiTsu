@@ -1,0 +1,47 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+/// Platform helpers backed by `MainActivity.kt` on Android and clipboard fallback on Linux.
+abstract final class SystemBridge {
+  static const MethodChannel _channel = MethodChannel('com.qidiantracker/system');
+
+  static Future<bool> openBatterySettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>('openBatterySettings');
+      return ok ?? false;
+    } catch (_) {
+      return openAppSettings();
+    }
+  }
+
+  static Future<bool> openAppSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>('openAppSettings');
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Uses Android native share sheet on Android, or copies link to clipboard on desktop.
+  /// Returns `true` if shared via OS sheet, `false` if copied to clipboard.
+  static Future<bool> shareOrCopyLink({
+    required String url,
+    required String title,
+  }) async {
+    if (Platform.isAndroid) {
+      try {
+        final ok = await _channel.invokeMethod<bool>(
+          'shareText',
+          {'text': '$title\n$url', 'subject': title},
+        );
+        if (ok == true) return true;
+      } catch (_) {}
+    }
+    await Clipboard.setData(ClipboardData(text: url));
+    return false;
+  }
+}

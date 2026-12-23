@@ -1,0 +1,212 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Clean 3-step interactive onboarding walkthrough shown on first launch
+/// or reopened anytime from the `?` button in the app bar.
+class OnboardingDialog extends StatefulWidget {
+  const OnboardingDialog({super.key, required this.onComplete});
+
+  final VoidCallback onComplete;
+
+  @override
+  State<OnboardingDialog> createState() => _OnboardingDialogState();
+}
+
+class _OnboardingDialogState extends State<OnboardingDialog> {
+  final PageController _controller = PageController();
+  int _page = 0;
+
+  static const List<({IconData icon, String title, String body, List<String> bullets})>
+      _steps = [
+    (
+      icon: Icons.public,
+      title: 'Track Novels, Donghua, Anime & Comics',
+      body: 'Paste a URL or Qidian Book ID — the 4-tier engine picks the right backend automatically.',
+      bullets: [
+        'Qidian: Book ID (e.g., 1042108416) or qidian.com/book/... URL',
+        'MangaDex: mangadex.org/title/<uuid> (API + chapter feed)',
+        'AniList: anilist.co/anime/<id> or /manga/<id> (CN entries auto-tag as Donghua)',
+        'RSS / Atom / WordPress / Custom: auto-discovers feeds or uses an optional CSS selector',
+      ],
+    ),
+    (
+      icon: Icons.notifications_active_outlined,
+      title: 'Background Tracking When Closed',
+      body: 'Get native OS notifications even when you are not staring at the app.',
+      bullets: [
+        'Android: WorkManager checks every 15 minutes when connected. Set Battery to Unrestricted in Settings so Doze does not delay alerts.',
+        'Linux Desktop: Closing the window minimizes to the system tray while polling continues. Use Quit in the tray menu to exit.',
+        'Baseline scrape: First check records the current release quietly unless enabled in Settings.',
+      ],
+    ),
+    (
+      icon: Icons.backup_outlined,
+      title: 'Manage Releases, Quiet Hours & Backups',
+      body: 'Built for translators and daily readers with full local SQLite persistence.',
+      bullets: [
+        'Filter Library and Releases by Novels, Donghua, Anime, Comics, or Custom.',
+        'Toggle Pending ↔ Completed, open links directly, or Share / Copy links.',
+        'Mute noisy series per card, schedule Quiet Hours, and Export/Import .json backups anytime.',
+        'Automatic GitHub Release update checks run every 6 hours.',
+      ],
+    ),
+  ];
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _next() {
+    if (_page < _steps.length - 1) {
+      _controller.nextPage(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      widget.onComplete();
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Dialog(
+      insetPadding: const EdgeInsets.all(20),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 500),
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'Welcome (${_page + 1}/${_steps.length})',
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Close guide',
+                    onPressed: () {
+                      widget.onComplete();
+                      Navigator.of(context).pop();
+                    },
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: PageView.builder(
+                  controller: _controller,
+                  itemCount: _steps.length,
+                  onPageChanged: (idx) => setState(() => _page = idx),
+                  itemBuilder: (context, idx) {
+                    final step = _steps[idx];
+                    return SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: scheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              step.icon,
+                              color: scheme.onPrimaryContainer,
+                              size: 26,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            step.title,
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            step.body,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          ...step.bullets.map(
+                            (b) => Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(
+                                    Icons.check_circle_outline,
+                                    size: 18,
+                                    color: scheme.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      b,
+                                      style: theme.textTheme.bodyMedium,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Row(
+                    children: List.generate(_steps.length, (idx) {
+                      final active = idx == _page;
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        margin: const EdgeInsets.only(right: 6),
+                        width: active ? 22 : 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: active ? scheme.primary : scheme.outlineVariant,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      );
+                    }),
+                  ),
+                  const Spacer(),
+                  if (_page > 0)
+                    TextButton(
+                      onPressed: () => _controller.previousPage(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                      ),
+                      child: const Text('Back'),
+                    ),
+                  const SizedBox(width: 6),
+                  FilledButton(
+                    onPressed: _next,
+                    child: Text(_page == _steps.length - 1 ? 'Get Started' : 'Next'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

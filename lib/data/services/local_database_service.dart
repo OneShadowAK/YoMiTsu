@@ -1,0 +1,816 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import '../../domain/models/app_settings.dart';
+import '../../domain/models/chapter_release.dart';
+import '../../domain/models/media_type.dart';
+import '../../domain/models/novel.dart';
+import '../../domain/models/scrape_result.dart';
+import 'providers/series_identifier.dart';
+import 'qidian_parser.dart';
+
+class DuplicateNovelException implements Exception {
+  DuplicateNovelException(this.canonicalId);
+  final String canonicalId;
+
+  @override
+  String toString() => 'This series ($canonicalId) is already being tracked.';
+}
+
+class RecordScrapeOutcome {
+  const RecordScrapeOutcome({this.release, this.isBaseline = false});
+  final ChapterRelease? release;
+  final bool isBaseline;
+}
+
+class ImportBackupSummary {
+  const ImportBackupSummary({
+    required this.importedCount,
+    required this.skippedCount,
+  });
+
+  final int importedCount;
+  final int skippedCount;
+}
+
+/// Ensures SQLite works on both Android (`sqflite`) and Linux desktop (`sqflite_common_ffi`).
+void ensureSqflitePlatformInitialized() {
+  if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  }
+}
+
+/// Local SQLite storage service living inside the OS application support directory.
+/// Schema v2 supports multi-platform providers while safely migrating v1 Qidian databases.
+class LocalDatabaseService {
+  LocalDatabaseService({
+    this._overrideDbPath,
+    this._overrideFactory,
+  });
+
+  static const String _dbFileName = 'qidian_tracker.db';
+  static const int schemaVersion = 2;
+
+  static const List<({String bookId, String aliasEn})> defaultSeedNovels = [
+    (bookId: '1042108416', aliasEn: 'The Primordial Law'),
+    (bookId: '1040765595', aliasEn: 'Night Without Borders'),
+  ];
+
+  final String? _overrideDbPath;
+  final DatabaseFactory? _overrideFactory;
+
+  Database? _db;
+  String? _resolvedPath;
+
+  String? get databasePath => _resolvedPath;
+
+  static String _nowIso() => DateTime.now().toUtc().toIso8601String();
+
+  Future<Database> _getDb() async {
+    if (_db != null && _db!.isOpen) return _db!;
+    await init();
+    return _db!;
+  }
+
+  Future<void> init() async {
+    if (_db != null && _db!.isOpen) return;
+
+    final factory = _overrideFactory ??
+        () {
+          ensureSqflitePlatformInitialized();
+          return databaseFactory;
+        }();
+
+    final String dbPath;
+    if (_overrideDbPath != null) {
+      dbPath = _overrideDbPath;
+    } else {
+      final supportDir = await getApplicationSupportDirectory();
+      await Directory(supportDir.path).create(recursive: true);
+      dbPath = p.join(supportDir.path, _dbFileName);
+    }
+    _resolvedPath = dbPath;
+
+    _db = await factory.openDatabase(
+      dbPath,
+      options: OpenDatabaseOptions(
+        version: schemaVersion,
+        onConfigure: (db) async {
+          await db.execute('PRAGMA foreign_keys = ON');
+        },
+        onCreate: (db, version) async {
+          await _createSchemaV2(db);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await _migrateV1ToV2(db);
+          }
+        },
+        onOpen: (db) async {
+          await _createSchemaV2(db);
+          await _migrateV1ToV2(db);
+          await _seedDefaultsOnce(db);
+        },
+      ),
+    );
+  }
+
+  Future<int> getDbVersion() async {
+    final db = await _getDb();
+    return db.getVersion();
+  }
+
+  Future<void> _createSchemaV2(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS novels (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        book_id TEXT NOT NULL UNIQUE,
+        alias_en TEXT NOT NULL DEFAULT '',
+        source_url TEXT,
+        media_type TEXT NOT NULL DEFAULT 'novel',
+        provider_type TEXT NOT NULL DEFAULT 'qidian',
+        custom_selector TEXT,
+        notifications_muted INTEGER NOT NULL DEFAULT 0,
+        source_site_name TEXT,
+        title_cn TEXT,
+        author TEXT,
+        cover_url TEXT,
+        latest_chapter_id TEXT,
+        latest_chapter_title TEXT,
+        latest_chapter_url TEXT,
+        chapter_count INTEGER,
+        source_updated_at TEXT,
+        is_paused INTEGER NOT NULL DEFAULT 0,
+        last_checked_at TEXT,
+        last_status TEXT NOT NULL DEFAULT 'never',
+        last_error_type TEXT,
+        last_error TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS chapter_releases (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        novel_id INTEGER NOT NULL,
+        book_id TEXT NOT NULL,
+        chapter_id TEXT,
+        chapter_title TEXT NOT NULL,
+        normalized_title TEXT NOT NULL,
+        chapter_url TEXT,
+        source_updated_at TEXT,
+        chapter_count_snapshot INTEGER,
+        is_baseline INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'pending'
+          CHECK (status IN ('pending', 'completed')),
+        completed_at TEXT,
+        detected_at TEXT NOT NULL,
+        FOREIGN KEY (novel_id) REFERENCES novels(id) ON DELETE CASCADE,
+        UNIQUE (book_id, chapter_id),
+        UNIQUE (book_id, normalized_title)
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_releases_novel_detected
+        ON chapter_releases (novel_id, detected_at DESC, id DESC)
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_releases_status
+        ON chapter_releases (status, detected_at DESC)
+    ''');
+  }
+
+  Future<void> _ensureColumn(
+    Database db,
+    String table,
+    String column,
+    String ddl,
+  ) async {
+    final cols = await db.rawQuery('PRAGMA table_info($table)');
+    final names = cols.map((c) => c['name'] as String).toSet();
+    if (!names.contains(column)) {
+      await db.execute('ALTER TABLE $table ADD COLUMN $column $ddl');
+    }
+  }
+
+  Future<void> _migrateV1ToV2(Database db) async {
+    await _ensureColumn(db, 'novels', 'source_url', 'TEXT');
+    await _ensureColumn(db, 'novels', 'media_type', "TEXT NOT NULL DEFAULT 'novel'");
+    await _ensureColumn(db, 'novels', 'provider_type', "TEXT NOT NULL DEFAULT 'qidian'");
+    await _ensureColumn(db, 'novels', 'custom_selector', 'TEXT');
+    await _ensureColumn(
+      db,
+      'novels',
+      'notifications_muted',
+      'INTEGER NOT NULL DEFAULT 0',
+    );
+    await _ensureColumn(db, 'novels', 'source_site_name', 'TEXT');
+
+    // Backfill source_url and source_site_name for pre-existing v1 Qidian rows.
+    await db.execute('''
+      UPDATE novels
+      SET source_url = 'https://m.qidian.com/book/' || book_id || '/'
+      WHERE provider_type = 'qidian' AND (source_url IS NULL OR source_url = '')
+    ''');
+    await db.execute('''
+      UPDATE novels
+      SET source_site_name = 'Qidian'
+      WHERE provider_type = 'qidian' AND (source_site_name IS NULL OR source_site_name = '')
+    ''');
+  }
+
+  Future<void> _seedDefaultsOnce(Database db) async {
+    final rows = await db.query(
+      'app_meta',
+      where: 'key = ?',
+      whereArgs: ['initial_seed_done'],
+      limit: 1,
+    );
+    if (rows.isNotEmpty) return;
+
+    final now = _nowIso();
+    await db.transaction((txn) async {
+      for (final seed in defaultSeedNovels) {
+        await txn.insert(
+          'novels',
+          {
+            'book_id': seed.bookId,
+            'alias_en': seed.aliasEn,
+            'source_url': 'https://m.qidian.com/book/${seed.bookId}/',
+            'media_type': MediaType.novel.dbValue,
+            'provider_type': ProviderType.qidian.dbValue,
+            'source_site_name': 'Qidian',
+            'notifications_muted': 0,
+            'last_status': 'never',
+            'is_paused': 0,
+            'created_at': now,
+            'updated_at': now,
+          },
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+      await txn.insert(
+        'app_meta',
+        {'key': 'initial_seed_done', 'value': '1'},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Settings persisted inside SQLite `app_meta`
+  // ---------------------------------------------------------------------------
+
+  Future<AppSettings> loadSettings() async {
+    final db = await _getDb();
+    final rows = await db.query('app_meta');
+    final map = <String, String>{
+      for (final r in rows) r['key']! as String: r['value']! as String,
+    };
+    final interval = int.tryParse(map['poll_interval_minutes'] ?? '') ?? 10;
+    final qStart = int.tryParse(map['quiet_hours_start'] ?? '') ?? 23;
+    final qEnd = int.tryParse(map['quiet_hours_end'] ?? '') ?? 7;
+
+    return AppSettings(
+      pollIntervalMinutes: interval < 5 ? 5 : interval,
+      notifyOnBaseline: map['notify_on_baseline'] == '1',
+      themePreference: AppThemePreference.fromDb(map['theme_preference']),
+      onboardingCompleted: map['onboarding_completed'] == '1',
+      quietHoursEnabled: map['quiet_hours_enabled'] == '1',
+      quietHoursStartHour: qStart.clamp(0, 23),
+      quietHoursEndHour: qEnd.clamp(0, 23),
+      lastGlobalCheckAt: map['last_global_check_at'],
+      lastAppUpdateCheckAt: map['last_app_update_check_at'],
+      lastNotifiedAppVersion: map['last_notified_app_version'],
+      dismissedAppUpdateVersion: map['dismissed_app_update_version'],
+    );
+  }
+
+  Future<void> saveSettings(AppSettings settings) async {
+    final db = await _getDb();
+    await db.transaction((txn) async {
+      Future<void> put(String key, String value) async {
+        await txn.insert(
+          'app_meta',
+          {'key': key, 'value': value},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+
+      await put('poll_interval_minutes', settings.pollIntervalMinutes.toString());
+      await put('notify_on_baseline', settings.notifyOnBaseline ? '1' : '0');
+      await put('theme_preference', settings.themePreference.name);
+      await put('onboarding_completed', settings.onboardingCompleted ? '1' : '0');
+      await put('quiet_hours_enabled', settings.quietHoursEnabled ? '1' : '0');
+      await put('quiet_hours_start', settings.quietHoursStartHour.clamp(0, 23).toString());
+      await put('quiet_hours_end', settings.quietHoursEndHour.clamp(0, 23).toString());
+      if (settings.lastGlobalCheckAt != null) {
+        await put('last_global_check_at', settings.lastGlobalCheckAt!);
+      }
+      if (settings.lastAppUpdateCheckAt != null) {
+        await put('last_app_update_check_at', settings.lastAppUpdateCheckAt!);
+      }
+      if (settings.lastNotifiedAppVersion != null) {
+        await put('last_notified_app_version', settings.lastNotifiedAppVersion!);
+      }
+      if (settings.dismissedAppUpdateVersion != null) {
+        await put('dismissed_app_update_version', settings.dismissedAppUpdateVersion!);
+      }
+    });
+  }
+
+  Future<void> setMetaValue(String key, String value) async {
+    final db = await _getDb();
+    await db.insert(
+      'app_meta',
+      {'key': key, 'value': value},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> setLastGlobalCheckAt(String isoTimestamp) =>
+      setMetaValue('last_global_check_at', isoTimestamp);
+
+  // ---------------------------------------------------------------------------
+  // Series CRUD
+  // ---------------------------------------------------------------------------
+
+  Future<List<Novel>> listNovels({
+    bool activeOnly = false,
+    MediaType? mediaTypeFilter,
+  }) async {
+    final db = await _getDb();
+    final clauses = <String>[];
+    final args = <Object?>[];
+    if (activeOnly) {
+      clauses.add('n.is_paused = 0');
+    }
+    if (mediaTypeFilter != null) {
+      clauses.add('n.media_type = ?');
+      args.add(mediaTypeFilter.dbValue);
+    }
+    final where = clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
+    final rows = await db.rawQuery('''
+      SELECT
+        n.*,
+        (SELECT COUNT(*) FROM chapter_releases r WHERE r.novel_id = n.id) AS release_count,
+        (SELECT COUNT(*) FROM chapter_releases r WHERE r.novel_id = n.id AND r.status = 'pending') AS pending_count
+      FROM novels n
+      $where
+      ORDER BY n.created_at ASC, n.id ASC
+    ''', args);
+    return rows.map(Novel.fromMap).toList();
+  }
+
+  Future<Novel?> getNovel(int novelId) async {
+    final db = await _getDb();
+    final rows = await db.rawQuery('''
+      SELECT
+        n.*,
+        (SELECT COUNT(*) FROM chapter_releases r WHERE r.novel_id = n.id) AS release_count,
+        (SELECT COUNT(*) FROM chapter_releases r WHERE r.novel_id = n.id AND r.status = 'pending') AS pending_count
+      FROM novels n
+      WHERE n.id = ?
+      LIMIT 1
+    ''', [novelId]);
+    if (rows.isEmpty) return null;
+    return Novel.fromMap(rows.first);
+  }
+
+  Future<Novel> addNovel({
+    required String urlOrId,
+    String aliasEn = '',
+    MediaType? mediaTypeOverride,
+    String? customSelector,
+  }) async {
+    final identified = classifySeriesInput(
+      urlOrId,
+      mediaTypeOverride: mediaTypeOverride,
+      customSelector: customSelector,
+    );
+    final cleanAlias = cleanText(aliasEn) ?? '';
+    final cleanSelector = cleanText(customSelector);
+    final now = _nowIso();
+    final db = await _getDb();
+
+    final existing = await db.query(
+      'novels',
+      columns: ['id'],
+      where: 'book_id = ?',
+      whereArgs: [identified.canonicalId],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) {
+      throw DuplicateNovelException(identified.canonicalId);
+    }
+
+    final id = await db.insert('novels', {
+      'book_id': identified.canonicalId,
+      'alias_en': cleanAlias,
+      'source_url': identified.sourceUrl,
+      'media_type': identified.mediaType.dbValue,
+      'provider_type': identified.providerType.dbValue,
+      'custom_selector': cleanSelector,
+      'notifications_muted': 0,
+      'source_site_name': identified.siteName,
+      'is_paused': 0,
+      'last_status': 'never',
+      'created_at': now,
+      'updated_at': now,
+    });
+    return (await getNovel(id))!;
+  }
+
+  Future<Novel?> updateNovel(
+    int novelId, {
+    String? aliasEn,
+    bool? isPaused,
+    bool? notificationsMuted,
+    MediaType? mediaType,
+    String? customSelector,
+    bool clearCustomSelector = false,
+  }) async {
+    final db = await _getDb();
+    final values = <String, Object?>{'updated_at': _nowIso()};
+    if (aliasEn != null) {
+      values['alias_en'] = cleanText(aliasEn) ?? '';
+    }
+    if (isPaused != null) {
+      values['is_paused'] = isPaused ? 1 : 0;
+    }
+    if (notificationsMuted != null) {
+      values['notifications_muted'] = notificationsMuted ? 1 : 0;
+    }
+    if (mediaType != null) {
+      values['media_type'] = mediaType.dbValue;
+    }
+    if (clearCustomSelector) {
+      values['custom_selector'] = null;
+    } else if (customSelector != null) {
+      final cleaned = cleanText(customSelector);
+      values['custom_selector'] = cleaned;
+      if (cleaned != null) {
+        final existing = await getNovel(novelId);
+        if (existing != null && existing.providerType == ProviderType.rss) {
+          values['provider_type'] = ProviderType.custom.dbValue;
+        }
+      }
+    }
+    final changed = await db.update(
+      'novels',
+      values,
+      where: 'id = ?',
+      whereArgs: [novelId],
+    );
+    if (changed == 0) return null;
+    return getNovel(novelId);
+  }
+
+  Future<bool> deleteNovel(int novelId) async {
+    final db = await _getDb();
+    final removed = await db.delete('novels', where: 'id = ?', whereArgs: [novelId]);
+    return removed > 0;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Backup Export / Import (JSON merge without duplicates)
+  // ---------------------------------------------------------------------------
+
+  Future<String> exportTrackedJson() async {
+    final novels = await listNovels();
+    final payload = {
+      'schema': 'universal_release_tracker_backup',
+      'version': schemaVersion,
+      'exported_at': _nowIso(),
+      'series': novels.map((n) {
+        return {
+          'book_id': n.bookId,
+          'url': n.pageUrl,
+          'alias_en': n.aliasEn,
+          'media_type': n.mediaType.dbValue,
+          'provider_type': n.providerType.dbValue,
+          'custom_selector': n.customSelector,
+          'notifications_muted': n.notificationsMuted,
+          'is_paused': n.isPaused,
+          'source_site_name': n.sourceSiteName,
+        };
+      }).toList(),
+    };
+    return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  Future<ImportBackupSummary> importTrackedJson(String jsonString) async {
+    final Object? decoded = jsonDecode(jsonString);
+    final List<Object?> rawSeries;
+    if (decoded is Map<String, Object?> && decoded['series'] is List<Object?>) {
+      rawSeries = decoded['series']! as List<Object?>;
+    } else if (decoded is List<Object?>) {
+      rawSeries = decoded;
+    } else {
+      throw const FormatException('Invalid backup JSON: expected a "series" list.');
+    }
+
+    var imported = 0;
+    var skipped = 0;
+    for (final entry in rawSeries) {
+      if (entry is! Map<String, Object?>) {
+        skipped++;
+        continue;
+      }
+      final rawUrlOrId = (entry['url'] ?? entry['source_url'] ?? entry['book_id']) as String?;
+      if (rawUrlOrId == null || rawUrlOrId.trim().isEmpty) {
+        skipped++;
+        continue;
+      }
+      try {
+        final mediaRaw = entry['media_type'] as String?;
+        final mediaOverride = mediaRaw != null ? MediaType.fromDb(mediaRaw) : null;
+        final created = await addNovel(
+          urlOrId: rawUrlOrId,
+          aliasEn: (entry['alias_en'] as String?) ?? '',
+          mediaTypeOverride: mediaOverride,
+          customSelector: entry['custom_selector'] as String?,
+        );
+        final muted = entry['notifications_muted'] == true;
+        final paused = entry['is_paused'] == true;
+        if (muted || paused) {
+          await updateNovel(
+            created.id,
+            notificationsMuted: muted,
+            isPaused: paused,
+          );
+        }
+        imported++;
+      } on DuplicateNovelException {
+        skipped++;
+      } on FormatException {
+        skipped++;
+      }
+    }
+    return ImportBackupSummary(importedCount: imported, skippedCount: skipped);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scrape persistence & dual-key deduplication
+  // ---------------------------------------------------------------------------
+
+  Future<void> recordScrapeError({
+    required int novelId,
+    required ScrapeErrorType errorType,
+    required String errorMessage,
+  }) async {
+    final db = await _getDb();
+    final now = _nowIso();
+    final status =
+        errorType == ScrapeErrorType.rateLimited ? 'rate_limited' : 'error';
+    await db.update(
+      'novels',
+      {
+        'last_checked_at': now,
+        'last_status': status,
+        'last_error_type': errorType.code,
+        'last_error': errorMessage.length > 500
+            ? errorMessage.substring(0, 500)
+            : errorMessage,
+        'updated_at': now,
+      },
+      where: 'id = ?',
+      whereArgs: [novelId],
+    );
+  }
+
+  Future<RecordScrapeOutcome> recordScrapeSuccess({
+    required int novelId,
+    required ParsedNovelData data,
+  }) async {
+    final db = await _getDb();
+    final now = _nowIso();
+    ChapterRelease? insertedRelease;
+    var isBaseline = false;
+
+    await db.transaction((txn) async {
+      final novelRows = await txn.query(
+        'novels',
+        where: 'id = ?',
+        whereArgs: [novelId],
+        limit: 1,
+      );
+      if (novelRows.isEmpty) return;
+
+      final novelRow = novelRows.first;
+      final bookId = novelRow['book_id']! as String;
+      final latestTitle = cleanText(data.latestChapterTitle);
+      final latestId = cleanText(data.latestChapterId) ??
+          extractChapterIdFromUrl(data.latestChapterUrl);
+      final latestUrl = cleanText(data.latestChapterUrl);
+      final normalizedTitle = normalizeChapterTitle(latestTitle);
+
+      final countRows = await txn.rawQuery(
+        'SELECT COUNT(*) AS cnt FROM chapter_releases WHERE novel_id = ?',
+        [novelId],
+      );
+      final existingCount = (countRows.first['cnt'] as num?)?.toInt() ?? 0;
+
+      if (latestTitle != null && normalizedTitle.isNotEmpty) {
+        Map<String, Object?>? dupById;
+        if (latestId != null && latestId.isNotEmpty) {
+          final rows = await txn.query(
+            'chapter_releases',
+            where: 'book_id = ? AND chapter_id = ?',
+            whereArgs: [bookId, latestId],
+            limit: 1,
+          );
+          if (rows.isNotEmpty) dupById = rows.first;
+        }
+
+        final titleRows = await txn.query(
+          'chapter_releases',
+          where: 'book_id = ? AND normalized_title = ?',
+          whereArgs: [bookId, normalizedTitle],
+          limit: 1,
+        );
+        final dupByTitle = titleRows.isNotEmpty ? titleRows.first : null;
+
+        if (dupById == null && dupByTitle == null) {
+          isBaseline = existingCount == 0;
+          final releaseId = await txn.insert(
+            'chapter_releases',
+            {
+              'novel_id': novelId,
+              'book_id': bookId,
+              'chapter_id': latestId,
+              'chapter_title': latestTitle,
+              'normalized_title': normalizedTitle,
+              'chapter_url': latestUrl,
+              'source_updated_at': cleanText(data.sourceUpdatedAt),
+              'chapter_count_snapshot': data.chapterCount,
+              'is_baseline': isBaseline ? 1 : 0,
+              'status': 'pending',
+              'detected_at': now,
+            },
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
+          if (releaseId > 0) {
+            final joined = await txn.rawQuery('''
+              SELECT r.*, n.alias_en, n.title_cn, n.cover_url, n.author,
+                     n.media_type, n.provider_type, n.source_site_name, n.source_url
+              FROM chapter_releases r
+              JOIN novels n ON n.id = r.novel_id
+              WHERE r.id = ?
+              LIMIT 1
+            ''', [releaseId]);
+            if (joined.isNotEmpty) {
+              insertedRelease = ChapterRelease.fromMap(joined.first);
+            }
+          }
+        } else if (dupByTitle != null &&
+            dupByTitle['chapter_id'] == null &&
+            latestId != null) {
+          await txn.update(
+            'chapter_releases',
+            {
+              'chapter_id': latestId,
+              'chapter_url': ?latestUrl,
+            },
+            where: 'id = ?',
+            whereArgs: [dupByTitle['id']],
+          );
+        }
+      }
+
+      final shouldUpdateLatest = insertedRelease != null ||
+          (latestTitle != null && novelRow['latest_chapter_title'] == null);
+
+      final novelUpdates = <String, Object?>{
+        'last_checked_at': now,
+        'last_status': 'ok',
+        'last_error_type': null,
+        'last_error': null,
+        'updated_at': now,
+      };
+      if (cleanText(data.titleCn) != null) novelUpdates['title_cn'] = cleanText(data.titleCn);
+      if (cleanText(data.author) != null) novelUpdates['author'] = cleanText(data.author);
+      if (cleanText(data.coverUrl) != null) novelUpdates['cover_url'] = cleanText(data.coverUrl);
+      if (data.chapterCount != null) novelUpdates['chapter_count'] = data.chapterCount;
+      if (cleanText(data.sourceUpdatedAt) != null) {
+        novelUpdates['source_updated_at'] = cleanText(data.sourceUpdatedAt);
+      }
+      if (data.mediaType != null) {
+        novelUpdates['media_type'] = data.mediaType!.dbValue;
+      }
+      if (cleanText(data.sourceSiteName) != null) {
+        novelUpdates['source_site_name'] = cleanText(data.sourceSiteName);
+      }
+      if (shouldUpdateLatest && latestTitle != null) {
+        novelUpdates['latest_chapter_title'] = latestTitle;
+        if (latestId != null) novelUpdates['latest_chapter_id'] = latestId;
+        if (latestUrl != null) novelUpdates['latest_chapter_url'] = latestUrl;
+      }
+
+      await txn.update('novels', novelUpdates, where: 'id = ?', whereArgs: [novelId]);
+    });
+
+    if (insertedRelease != null) {
+      final refreshed = await db.rawQuery('''
+        SELECT r.*, n.alias_en, n.title_cn, n.cover_url, n.author,
+               n.media_type, n.provider_type, n.source_site_name, n.source_url
+        FROM chapter_releases r
+        JOIN novels n ON n.id = r.novel_id
+        WHERE r.id = ?
+        LIMIT 1
+      ''', [insertedRelease!.id]);
+      if (refreshed.isNotEmpty) {
+        insertedRelease = ChapterRelease.fromMap(refreshed.first);
+      }
+    }
+
+    return RecordScrapeOutcome(release: insertedRelease, isBaseline: isBaseline);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Chapter / Episode Releases queries & status toggle
+  // ---------------------------------------------------------------------------
+
+  Future<List<ChapterRelease>> listReleases({
+    ReleaseStatus? statusFilter,
+    MediaType? mediaTypeFilter,
+    int? novelId,
+    String? search,
+    int limit = 200,
+  }) async {
+    final db = await _getDb();
+    final clauses = <String>[];
+    final args = <Object?>[];
+    if (statusFilter != null) {
+      clauses.add('r.status = ?');
+      args.add(statusFilter.dbValue);
+    }
+    if (mediaTypeFilter != null) {
+      clauses.add('n.media_type = ?');
+      args.add(mediaTypeFilter.dbValue);
+    }
+    if (novelId != null) {
+      clauses.add('r.novel_id = ?');
+      args.add(novelId);
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      final like = '%${search.trim()}%';
+      clauses.add(
+        '(r.chapter_title LIKE ? OR n.alias_en LIKE ? OR n.title_cn LIKE ? OR r.book_id LIKE ?)',
+      );
+      args.addAll([like, like, like, like]);
+    }
+    final where = clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
+    args.add(limit);
+
+    final rows = await db.rawQuery('''
+      SELECT r.*, n.alias_en, n.title_cn, n.cover_url, n.author,
+             n.media_type, n.provider_type, n.source_site_name, n.source_url
+      FROM chapter_releases r
+      JOIN novels n ON n.id = r.novel_id
+      $where
+      ORDER BY r.detected_at DESC, r.id DESC
+      LIMIT ?
+    ''', args);
+    return rows.map(ChapterRelease.fromMap).toList();
+  }
+
+  Future<ChapterRelease?> updateReleaseStatus(int releaseId, ReleaseStatus status) async {
+    final db = await _getDb();
+    final completedAt = status == ReleaseStatus.completed ? _nowIso() : null;
+    final changed = await db.update(
+      'chapter_releases',
+      {'status': status.dbValue, 'completed_at': completedAt},
+      where: 'id = ?',
+      whereArgs: [releaseId],
+    );
+    if (changed == 0) return null;
+    final rows = await db.rawQuery('''
+      SELECT r.*, n.alias_en, n.title_cn, n.cover_url, n.author,
+             n.media_type, n.provider_type, n.source_site_name, n.source_url
+      FROM chapter_releases r
+      JOIN novels n ON n.id = r.novel_id
+      WHERE r.id = ?
+      LIMIT 1
+    ''', [releaseId]);
+    return rows.isEmpty ? null : ChapterRelease.fromMap(rows.first);
+  }
+
+  Future<void> close() async {
+    if (_db != null && _db!.isOpen) {
+      await _db!.close();
+    }
+    _db = null;
+  }
+}

@@ -1,0 +1,137 @@
+import 'dart:io';
+
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../domain/models/chapter_release.dart';
+import '../../domain/models/novel.dart';
+import 'app_update_service.dart';
+
+/// Native OS notifications wrapper for Android and Linux D-Bus desktop notifications.
+class NotificationService {
+  NotificationService({FlutterLocalNotificationsPlugin? plugin})
+      : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+
+  static const String _androidChannelId = 'universal_release_alerts';
+  static const String _androidChannelName = 'Release Alerts';
+  static const String _androidChannelDescription =
+      'Native alerts when tracked novels, donghua, anime, comics, or feeds update.';
+
+  final FlutterLocalNotificationsPlugin _plugin;
+  bool _initialized = false;
+
+  Future<bool> initialize({bool requestPermissions = true}) async {
+    if (_initialized) return true;
+    if (!Platform.isAndroid && !Platform.isLinux) {
+      return false;
+    }
+
+    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const linuxSettings = LinuxInitializationSettings(
+      defaultActionName: 'Open Release',
+    );
+    const settings = InitializationSettings(
+      android: androidSettings,
+      linux: linuxSettings,
+    );
+
+    final ok = await _plugin.initialize(
+      settings: settings,
+      onDidReceiveNotificationResponse: (response) {
+        final payload = response.payload;
+        if (payload != null && payload.startsWith('http')) {
+          final uri = Uri.tryParse(payload);
+          if (uri != null) {
+            launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
+        }
+      },
+    );
+    _initialized = ok ?? true;
+
+    if (requestPermissions && Platform.isAndroid) {
+      await this.requestPermissions();
+    }
+    return _initialized;
+  }
+
+  Future<bool> requestPermissions() async {
+    if (!Platform.isAndroid) return true;
+    final androidImpl = _plugin.resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin>();
+    final granted = await androidImpl?.requestNotificationsPermission();
+    return granted ?? true;
+  }
+
+  NotificationDetails _details() {
+    return const NotificationDetails(
+      android: AndroidNotificationDetails(
+        _androidChannelId,
+        _androidChannelName,
+        channelDescription: _androidChannelDescription,
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+      ),
+      linux: LinuxNotificationDetails(
+        urgency: LinuxNotificationUrgency.normal,
+      ),
+    );
+  }
+
+  Future<void> showNewChapterNotification({
+    required Novel novel,
+    required ChapterRelease release,
+  }) async {
+    if (!_initialized) {
+      final ready = await initialize(requestPermissions: false);
+      if (!ready) return;
+    }
+
+    final displayName = novel.titleCn != null &&
+            novel.titleCn!.isNotEmpty &&
+            novel.aliasEn.isNotEmpty
+        ? '${novel.aliasEn} (${novel.titleCn})'
+        : novel.displayName;
+    final title = '[${novel.platformBadge}] $displayName';
+    final body = release.chapterTitle;
+    final notificationId = release.id & 0x7fffffff;
+
+    await _plugin.show(
+      id: notificationId,
+      title: title,
+      body: body,
+      notificationDetails: _details(),
+      payload: release.targetUrl,
+    );
+  }
+
+  Future<void> showAppUpdateNotification(AppUpdateInfo info) async {
+    if (!_initialized) {
+      final ready = await initialize(requestPermissions: false);
+      if (!ready) return;
+    }
+    await _plugin.show(
+      id: 900002,
+      title: 'Update Available: ${info.tagName}',
+      body: 'A newer version of Universal Release Tracker is ready to download.',
+      notificationDetails: _details(),
+      payload: info.downloadUrl,
+    );
+  }
+
+  Future<void> showTestNotification({String? sampleNovelTitle}) async {
+    if (!_initialized) {
+      await initialize(requestPermissions: true);
+    }
+    final platformName = Platform.isAndroid ? 'Android' : 'Linux Desktop';
+    await _plugin.show(
+      id: 900001,
+      title: 'Universal Release Tracker — Test Alert',
+      body: sampleNovelTitle != null
+          ? 'Native $platformName notifications work! Tracking "$sampleNovelTitle".'
+          : 'Native $platformName notifications are configured and working.',
+      notificationDetails: _details(),
+    );
+  }
+}
