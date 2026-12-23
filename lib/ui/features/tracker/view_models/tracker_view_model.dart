@@ -116,7 +116,7 @@ class TrackerViewModel extends ChangeNotifier {
   String _releaseSearchQuery = '';
   String get releaseSearchQuery => _releaseSearchQuery;
 
-  String _appVersion = '1.3.0';
+  String _appVersion = '1.4.0';
   String get appVersion => _appVersion;
 
   UpdateDownloadProgress _updateDownload = const UpdateDownloadProgress();
@@ -471,6 +471,7 @@ class TrackerViewModel extends ChangeNotifier {
     bool? autoTranslateChinese,
     String? defaultComicMode,
     bool? autoPlayNextEpisode,
+    bool? fastLaunchAnimation,
   }) async {
     _settings = _settings.copyWith(
       autoCheckUpdatesOnLaunch:
@@ -480,6 +481,7 @@ class TrackerViewModel extends ChangeNotifier {
       autoTranslateChinese: autoTranslateChinese ?? _settings.autoTranslateChinese,
       defaultComicMode: defaultComicMode ?? _settings.defaultComicMode,
       autoPlayNextEpisode: autoPlayNextEpisode ?? _settings.autoPlayNextEpisode,
+      fastLaunchAnimation: fastLaunchAnimation ?? _settings.fastLaunchAnimation,
     );
     await _repository.saveSettings(_settings);
     notifyListeners();

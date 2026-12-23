@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.qidiantracker" "\0"
-            VALUE "FileDescription", "qidian_tracker_app" "\0"
+            VALUE "CompanyName", "YoMiTsu" "\0"
+            VALUE "FileDescription", "YoMiTsu — Read, Watch & Track" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "qidian_tracker_app" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.qidiantracker. All rights reserved." "\0"
+            VALUE "InternalName", "YoMiTsu" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 YoMiTsu. All rights reserved." "\0"
             VALUE "OriginalFilename", "qidian_tracker_app.exe" "\0"
-            VALUE "ProductName", "qidian_tracker_app" "\0"
+            VALUE "ProductName", "YoMiTsu" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

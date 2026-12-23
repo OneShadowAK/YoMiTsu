@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Generate categorized RELEASE_NOTES.md from git history and CHANGELOG.md.
 
-Usage:
-    python3 scripts/generate_release_notes.py [--version v1.2.0] [--output RELEASE_NOTES.md]
+Categories:
+  - 🎨 Branding & Animation
+  - ✨ New Features
+  - 🐛 Bug Fixes
+  - 📚 Documentation & Repository
 """
 
 from __future__ import annotations
@@ -16,22 +19,22 @@ from collections import OrderedDict
 from pathlib import Path
 
 CATEGORY_ORDER = [
+    "🎨 Branding & Animation",
     "✨ New Features",
-    "🎨 UI & Design",
-    "🔌 Sources & Scrapers",
-    "🐛 Fixes & Improvements",
+    "🐛 Bug Fixes",
+    "📚 Documentation & Repository",
 ]
 
-_UI_KEYWORDS = re.compile(
-    r"\b(ui|ux|design|theme|icon|logo|launcher|layout|kotatsu|grid|dialog|changelog|banner|what'?s new|monochrome)\b",
+_BRANDING_KEYWORDS = re.compile(
+    r"\b(brand|rebrand|yomitsu|mascot|fox|logo|icon|launcher|animation|launch|splash|storyboard|ui|ux|design|theme|banner|halftone|grid|kotatsu)\b",
     re.IGNORECASE,
 )
-_SOURCE_KEYWORDS = re.compile(
-    r"\b(source|sources|scraper|provider|qidian|mangadex|anilist|asura|asurascans|rss|atom|wordpress|next\.js|nextjs|smartweb|translat\w*|catalog)\b",
+_DOCS_KEYWORDS = re.compile(
+    r"\b(readme|doc|docs|documentation|changelog|screenshot|screenshots|release notes|repository|repo|topics|guide)\b",
     re.IGNORECASE,
 )
-_FEAT_KEYWORDS = re.compile(
-    r"^(feat(\([^)]*\))?:|\s*(add|added|implement|introduce|overhaul|upgrade|support)\b)",
+_BUG_KEYWORDS = re.compile(
+    r"^(fix|bug|hotfix|harden|guard)(\([^)]*\))?:|\b(fix|fixed|crash|corrupt|retry|hardening|lintvital|resilience|fallback|timeout|error)\b",
     re.IGNORECASE,
 )
 
@@ -80,17 +83,17 @@ def find_previous_tag(current_tag: str, repo_root: Path) -> str | None:
     if not raw:
         return None
     tags = [t.strip() for t in raw.splitlines() if t.strip()]
-    head_commit = _run_git(["rev-parse", "HEAD"], repo_root)
+    # Anchor at current_tag if it already exists (supports clean backfills!), otherwise HEAD.
+    target_rev = current_tag if current_tag in tags else "HEAD"
+    target_commit = _run_git(["rev-list", "-n", "1", target_rev], repo_root)
     for tag in tags:
         if tag == current_tag:
             continue
         tag_commit = _run_git(["rev-list", "-n", "1", tag], repo_root)
-        # Skip tags pointing directly at HEAD so we compare against the prior release.
-        if head_commit and tag_commit == head_commit:
+        if target_commit and tag_commit == target_commit:
             continue
-        # Only consider tags strictly reachable as ancestors of HEAD.
         anc = subprocess.run(
-            ["git", "merge-base", "--is-ancestor", tag, "HEAD"],
+            ["git", "merge-base", "--is-ancestor", tag, target_rev],
             cwd=repo_root,
             check=False,
             capture_output=True,
@@ -102,29 +105,27 @@ def find_previous_tag(current_tag: str, repo_root: Path) -> str | None:
 
 def classify_commit(subject: str) -> str:
     clean = subject.strip()
-    if re.match(r"^(fix|bug|hotfix|ci|build|chore|refactor|perf|test|docs)(\([^)]*\))?:", clean, re.IGNORECASE):
-        if _UI_KEYWORDS.search(clean):
-            return "🎨 UI & Design"
-        if _SOURCE_KEYWORDS.search(clean):
-            return "🔌 Sources & Scrapers"
-        return "🐛 Fixes & Improvements"
-    if re.match(r"^feat(\([^)]*\))?:", clean, re.IGNORECASE):
-        if _UI_KEYWORDS.search(clean) and not re.search(r"\b(translation|sqlite|changelog|release notes|signing)\b", clean, re.IGNORECASE):
-            return "🎨 UI & Design"
-        if _SOURCE_KEYWORDS.search(clean) and not re.search(r"\b(ui|theme|logo|icon|signing|ci)\b", clean, re.IGNORECASE):
-            return "🔌 Sources & Scrapers"
-        return "✨ New Features"
-    if _UI_KEYWORDS.search(clean):
-        return "🎨 UI & Design"
-    if _SOURCE_KEYWORDS.search(clean):
-        return "🔌 Sources & Scrapers"
-    if _FEAT_KEYWORDS.search(clean):
-        return "✨ New Features"
-    return "🐛 Fixes & Improvements"
+    if _BUG_KEYWORDS.search(clean):
+        return "🐛 Bug Fixes"
+    if _DOCS_KEYWORDS.search(clean) and not clean.lower().startswith("feat"):
+        return "📚 Documentation & Repository"
+    if _BRANDING_KEYWORDS.search(clean):
+        return "🎨 Branding & Animation"
+    return "✨ New Features"
+
+
+def _map_heading(heading: str) -> str:
+    h = heading.lower()
+    if "brand" in h or "animation" in h or "ui" in h or "design" in h:
+        return "🎨 Branding & Animation"
+    if "doc" in h or "repository" in h or "readme" in h:
+        return "📚 Documentation & Repository"
+    if "fix" in h or "bug" in h or "improv" in h:
+        return "🐛 Bug Fixes"
+    return "✨ New Features"
 
 
 def parse_changelog_section(changelog_text: str, version: str) -> OrderedDict[str, list[str]]:
-    """Extract categorized bullet lines for [version] from CHANGELOG.md."""
     bare = version.lstrip("vV")
     pattern = re.compile(rf"^##\s+v?{re.escape(bare)}\b.*$", re.MULTILINE)
     match = pattern.search(changelog_text)
@@ -142,18 +143,7 @@ def parse_changelog_section(changelog_text: str, version: str) -> OrderedDict[st
     for raw_line in section.splitlines():
         line = raw_line.strip()
         if line.startswith("### "):
-            heading = line[4:].strip()
-            matched = next((c for c in CATEGORY_ORDER if c.lower() == heading.lower() or heading.lower() in c.lower()), None)
-            if matched is None:
-                if "feature" in heading.lower():
-                    matched = "✨ New Features"
-                elif "ui" in heading.lower() or "design" in heading.lower():
-                    matched = "🎨 UI & Design"
-                elif "source" in heading.lower() or "scraper" in heading.lower():
-                    matched = "🔌 Sources & Scrapers"
-                else:
-                    matched = "🐛 Fixes & Improvements"
-            current_cat = matched
+            current_cat = _map_heading(line[4:].strip())
         elif line.startswith("- ") or line.startswith("* "):
             bullet = line[2:].strip()
             if bullet:
@@ -166,8 +156,10 @@ def _normalize_for_dedup(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
 
-def collect_commit_lines(prev_tag: str | None, repo_root: Path) -> list[str]:
-    rev_range = f"{prev_tag}..HEAD" if prev_tag else "HEAD"
+def collect_commit_lines(prev_tag: str | None, current_tag: str, repo_root: Path) -> list[str]:
+    tags_raw = _run_git(["tag", "--list", current_tag], repo_root)
+    end_ref = current_tag if tags_raw.strip() == current_tag else "HEAD"
+    rev_range = f"{prev_tag}..{end_ref}" if prev_tag else end_ref
     raw = _run_git(["log", "--no-merges", "--pretty=format:%s", rev_range], repo_root)
     if not raw:
         return []
@@ -196,18 +188,20 @@ def build_release_notes(
         norm = _normalize_for_dedup(stripped)
         if not norm or norm in seen_norms:
             continue
-        # Avoid echoing raw commit summary if curated changelog already covers the version thoroughly.
         if curated and any(
             norm in existing or existing in norm
             for existing in seen_norms
             if len(existing) >= 12
         ):
             continue
+        # Skip redundant single-line release title commits when curated CHANGELOG covers this version.
+        if curated and re.search(rf"\b{re.escape(version)}\b", subject, re.IGNORECASE):
+            continue
         cat = classify_commit(subject)
         merged[cat].append(subject)
         seen_norms.add(norm)
 
-    lines: list[str] = [f"## Universal Release Tracker {version}"]
+    lines: list[str] = [f"## YoMiTsu (ヨミツ) {version} — *Read • Watch • Track*"]
     if prev_tag:
         lines.append("")
         lines.append(f"_Changes since `{prev_tag}`_")
@@ -225,14 +219,14 @@ def build_release_notes(
 
     if not has_items:
         lines.append("")
-        lines.append("### 🐛 Fixes & Improvements")
-        lines.append("- Maintenance release and platform build refresh.")
+        lines.append("### 🐛 Bug Fixes")
+        lines.append("- Maintenance release and multi-platform build refresh.")
 
     lines.append("")
     lines.append("---")
     lines.append("")
     lines.append("### 📦 Downloads")
-    lines.append("- **Android:** `universal-release-tracker-android.apk` (permanently signed)")
+    lines.append("- **Android:** `universal-release-tracker-android.apk` (permanently signed — installs cleanly over previous releases)")
     lines.append("- **Linux (x64):** `universal-release-tracker-linux-x64.tar.gz`")
     lines.append("- **Windows (x64):** `universal-release-tracker-windows-x64.zip`")
     lines.append("- **macOS (Universal):** `universal-release-tracker-macos-universal.zip`")
@@ -243,7 +237,7 @@ def build_release_notes(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Generate RELEASE_NOTES.md")
-    parser.add_argument("--version", default=None, help="Release tag/version (e.g. v1.2.0)")
+    parser.add_argument("--version", default=None, help="Release tag/version (e.g. v1.4.0)")
     parser.add_argument("--output", default="RELEASE_NOTES.md", help="Output markdown path")
     parser.add_argument("--changelog", default="CHANGELOG.md", help="Input CHANGELOG.md path")
     parser.add_argument("--repo-root", default=".", help="Git repository root")
@@ -258,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
         changelog_path = repo_root / changelog_path
     changelog_text = changelog_path.read_text(encoding="utf-8") if changelog_path.is_file() else ""
 
-    commits = collect_commit_lines(prev_tag, repo_root)
+    commits = collect_commit_lines(prev_tag, version, repo_root)
     notes = build_release_notes(version, prev_tag, changelog_text, commits)
 
     out_path = Path(args.output)

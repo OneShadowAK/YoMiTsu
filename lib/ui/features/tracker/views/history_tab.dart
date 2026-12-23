@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/reading_history_entry.dart';
 import '../../../core/app_theme.dart';
+import '../../../core/cover_image.dart';
 import '../view_models/tracker_view_model.dart';
 import 'comic_reader_page.dart';
 import 'media_player_page.dart';
@@ -267,17 +268,14 @@ class _HistoryTabState extends State<HistoryTab> {
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                ClipRRect(
+                CoverNetworkImage(
+                  url: entry.coverUrl,
+                  title: entry.displaySeriesTitle,
+                  mediaType: entry.mediaType,
+                  sourceUrl: entry.seriesUrl,
+                  width: 52,
+                  height: 76,
                   borderRadius: BorderRadius.circular(10),
-                  child: entry.coverUrl != null && entry.coverUrl!.isNotEmpty
-                      ? Image.network(
-                          entry.coverUrl!,
-                          width: 52,
-                          height: 76,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => _fallbackThumb(entry.mediaType),
-                        )
-                      : _fallbackThumb(entry.mediaType),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -380,22 +378,6 @@ class _HistoryTabState extends State<HistoryTab> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _fallbackThumb(MediaType type) {
-    final icon = switch (type) {
-      MediaType.comic => Icons.auto_stories,
-      MediaType.donghua || MediaType.anime || MediaType.drama => Icons.movie,
-      MediaType.video => Icons.headphones,
-      _ => Icons.menu_book,
-    };
-    return Container(
-      width: 52,
-      height: 76,
-      color: const Color(0xFF1D243C),
-      alignment: Alignment.center,
-      child: Icon(icon, color: Colors.white60),
     );
   }
 }

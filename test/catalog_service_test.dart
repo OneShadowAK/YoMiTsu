@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qidian_tracker_app/data/services/catalogs/catalog_service.dart';
 import 'package:qidian_tracker_app/data/services/catalogs/source_registry.dart';
+import 'package:qidian_tracker_app/ui/core/cover_image.dart';
 
 void main() {
   group('SourceRegistry & Halftone Banners', () {
@@ -119,6 +120,25 @@ void main() {
       final dm = parseDailymotionApiJson(dmJson);
       expect(dm.length, equals(1));
       expect(dm.first.canonicalId, equals('dm:x9abc'));
+    });
+
+    test('buildCoverHeaders sets hotlink-safe Referer for Qidian, AsuraScans, AnimeXin, and DonghuaStream', () {
+      expect(
+        buildCoverHeaders('https://bookcover.yuewen.com/qdbimg/349573/1042108416/600', sourceUrl: 'https://m.qidian.com/book/1042108416/')['Referer'],
+        equals('https://m.qidian.com/'),
+      );
+      expect(
+        buildCoverHeaders('https://gg.asuracomic.net/storage/media/1/cover.webp')['Referer'],
+        equals('https://asuracomic.net/'),
+      );
+      expect(
+        buildCoverHeaders('https://animexin.dev/wp-content/uploads/poster.jpg')['Referer'],
+        equals('https://animexin.dev/'),
+      );
+      expect(
+        buildCoverHeaders('https://donghuastream.org/wp-content/uploads/poster.jpg')['Referer'],
+        equals('https://donghuastream.org/'),
+      );
     });
   });
 }

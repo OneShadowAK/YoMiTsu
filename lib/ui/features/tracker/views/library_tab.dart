@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/novel.dart';
 import '../../../core/app_theme.dart';
+import '../../../core/cover_image.dart';
 import '../view_models/tracker_view_model.dart';
 import 'series_detail_page.dart';
 
@@ -414,25 +415,6 @@ class _PosterCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fallback = Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF312E81), Color(0xFF141829)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        novel.displayName.characters.first,
-        style: const TextStyle(
-          color: Colors.white70,
-          fontSize: 42,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    );
-
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(14),
@@ -444,14 +426,13 @@ class _PosterCard extends StatelessWidget {
           children: [
             Hero(
               tag: 'cover_${novel.id}',
-              child: novel.coverUrl != null && novel.coverUrl!.isNotEmpty
-                  ? Image.network(
-                      novel.coverUrl!,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => fallback,
-                    )
-                  : fallback,
+              child: CoverNetworkImage(
+                url: novel.coverUrl,
+                title: novel.displayName,
+                mediaType: novel.mediaType,
+                sourceUrl: novel.pageUrl,
+                fit: BoxFit.cover,
+              ),
             ),
             // Subtle bottom dark gradient overlay
             DecoratedBox(
@@ -582,27 +563,14 @@ class _ListRowCard extends StatelessWidget {
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         onTap: onTap,
-        leading: ClipRRect(
+        leading: CoverNetworkImage(
+          url: novel.coverUrl,
+          title: novel.displayName,
+          mediaType: novel.mediaType,
+          sourceUrl: novel.pageUrl,
+          width: 46,
+          height: 68,
           borderRadius: BorderRadius.circular(8),
-          child: novel.coverUrl != null && novel.coverUrl!.isNotEmpty
-              ? Image.network(
-                  novel.coverUrl!,
-                  width: 46,
-                  height: 68,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
-                    width: 46,
-                    height: 68,
-                    color: const Color(0xFF1F2744),
-                    child: const Icon(Icons.menu_book),
-                  ),
-                )
-              : Container(
-                  width: 46,
-                  height: 68,
-                  color: const Color(0xFF1F2744),
-                  child: const Icon(Icons.menu_book),
-                ),
         ),
         title: Text(
           novel.displayName,

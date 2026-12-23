@@ -254,7 +254,7 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
             ? (vm.currentCheckingLabel != null
                 ? 'Checking ${vm.currentCheckingLabel}…'
                 : 'Checking all series…')
-            : 'Universal Release Tracker';
+            : 'YoMiTsu';
 
         final updateInfo = vm.availableUpdate;
         final bodyColumn = Column(
@@ -284,9 +284,41 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                     ),
                     const SizedBox(width: 10),
                     Flexible(
-                      child: Text(
-                        appBarTitle,
-                        overflow: TextOverflow.ellipsis,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              appBarTitle,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          if (!vm.isCheckingAll) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF00E5FF).withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(7),
+                                border: Border.all(
+                                  color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: const Text(
+                                'ヨミツ',
+                                style: TextStyle(
+                                  color: Color(0xFF00E5FF),
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                   ],

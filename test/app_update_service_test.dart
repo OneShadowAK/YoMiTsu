@@ -226,5 +226,25 @@ void main() {
         await tmp.delete(recursive: true);
       }
     });
+
+    test('installAndRestart rejects corrupt packages smaller than 1 MB', () async {
+      final tmp = await Directory.systemTemp.createTemp('upd_corrupt_test_');
+      try {
+        final tinyFile = File(p.join(tmp.path, 'broken.apk'))
+          ..writeAsBytesSync(List<int>.filled(4096, 0));
+        final service = AppUpdateService();
+        final res = await service.installAndRestart(
+          downloadedFile: tinyFile,
+          platform: UpdatePlatform.android,
+          exitAfterLaunch: false,
+        );
+        service.close();
+        expect(res.ok, isFalse);
+        expect(res.error, contains('too small'));
+        expect(tinyFile.existsSync(), isFalse);
+      } finally {
+        await tmp.delete(recursive: true);
+      }
+    });
   });
 }

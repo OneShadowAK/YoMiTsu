@@ -17,6 +17,7 @@ import 'data/services/providers/universal_scraper_service.dart';
 import 'data/services/translation_service.dart';
 import 'domain/models/app_settings.dart';
 import 'ui/core/app_theme.dart';
+import 'ui/features/splash/yomitsu_launch_screen.dart';
 import 'ui/features/tracker/view_models/tracker_view_model.dart';
 import 'ui/features/tracker/views/tracker_home_page.dart';
 
@@ -85,7 +86,7 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
       final window = WindowManager.instance.getCurrent();
       if (window != null) {
         _window = window;
-        window.title = 'Universal Release Tracker';
+        window.title = 'YoMiTsu (ヨミツ)';
         window.setSize(const Size(1200, 780).toNative(), false);
         window.minimumSize = const Size(440, 540).toNative();
         window.center();
@@ -114,7 +115,7 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
 
       final trayImage = tray.Image.fromFile(iconFile.path);
       trayIcon.icon = trayImage;
-      trayIcon.setTooltip('Universal Release Tracker');
+      trayIcon.setTooltip('YoMiTsu (ヨミツ)');
 
       final menu = tray.Menu.create();
       if (menu != null) {
@@ -243,12 +244,15 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
         };
 
         return MaterialApp(
-          title: 'Universal Release Tracker',
+          title: 'YoMiTsu (ヨミツ)',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: mode,
-          home: TrackerHomePage(viewModel: widget.viewModel),
+          home: YoMiTsuLaunchScreen(
+            fastMode: widget.viewModel.settings.fastLaunchAnimation,
+            nextChild: TrackerHomePage(viewModel: widget.viewModel),
+          ),
         );
       },
     );

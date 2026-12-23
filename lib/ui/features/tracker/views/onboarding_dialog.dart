@@ -101,7 +101,7 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Universal Release Tracker',
+                          'YoMiTsu (ヨミツ)',
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),

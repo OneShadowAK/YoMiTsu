@@ -31,6 +31,7 @@ class AppSettings {
     this.autoTranslateChinese = true,
     this.defaultComicMode = 'webtoon',
     this.autoPlayNextEpisode = true,
+    this.fastLaunchAnimation = false,
     this.lastGlobalCheckAt,
     this.lastAppUpdateCheckAt,
     this.lastNotifiedAppVersion,
@@ -51,6 +52,7 @@ class AppSettings {
   final bool autoTranslateChinese;
   final String defaultComicMode; // webtoon | paged
   final bool autoPlayNextEpisode;
+  final bool fastLaunchAnimation;
   final String? lastGlobalCheckAt;
   final String? lastAppUpdateCheckAt;
   final String? lastNotifiedAppVersion;
@@ -85,6 +87,7 @@ class AppSettings {
     bool? autoTranslateChinese,
     String? defaultComicMode,
     bool? autoPlayNextEpisode,
+    bool? fastLaunchAnimation,
     String? lastGlobalCheckAt,
     String? lastAppUpdateCheckAt,
     String? lastNotifiedAppVersion,
@@ -106,6 +109,7 @@ class AppSettings {
       autoTranslateChinese: autoTranslateChinese ?? this.autoTranslateChinese,
       defaultComicMode: defaultComicMode ?? this.defaultComicMode,
       autoPlayNextEpisode: autoPlayNextEpisode ?? this.autoPlayNextEpisode,
+      fastLaunchAnimation: fastLaunchAnimation ?? this.fastLaunchAnimation,
       lastGlobalCheckAt: lastGlobalCheckAt ?? this.lastGlobalCheckAt,
       lastAppUpdateCheckAt: lastAppUpdateCheckAt ?? this.lastAppUpdateCheckAt,
       lastNotifiedAppVersion: lastNotifiedAppVersion ?? this.lastNotifiedAppVersion,

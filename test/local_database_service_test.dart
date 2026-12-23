@@ -315,6 +315,7 @@ void main() {
       autoTranslateChinese: false,
       defaultComicMode: 'paged',
       autoPlayNextEpisode: false,
+      fastLaunchAnimation: true,
     );
     await db.saveSettings(prefs);
     final loaded = await db.loadSettings();
@@ -324,5 +325,6 @@ void main() {
     expect(loaded.autoTranslateChinese, isFalse);
     expect(loaded.defaultComicMode, equals('paged'));
     expect(loaded.autoPlayNextEpisode, isFalse);
+    expect(loaded.fastLaunchAnimation, isTrue);
   });
 }

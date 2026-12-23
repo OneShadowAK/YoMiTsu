@@ -10,6 +10,7 @@ import '../../../../domain/models/chapter_release.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/novel.dart';
 import '../../../core/app_theme.dart';
+import '../../../core/cover_image.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
 
@@ -243,11 +244,11 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
                   if (novel.coverUrl != null && novel.coverUrl!.isNotEmpty)
                     ImageFiltered(
                       imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                      child: Image.network(
-                        novel.coverUrl!,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) =>
-                            Container(color: const Color(0xFF13182B)),
+                      child: CoverNetworkImage(
+                        url: novel.coverUrl,
+                        title: enTitle,
+                        mediaType: novel.mediaType,
+                        sourceUrl: novel.pageUrl,
                       ),
                     )
                   else
@@ -272,19 +273,14 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
                         children: [
                           Hero(
                             tag: 'cover_${novel.id}',
-                            child: ClipRRect(
+                            child: CoverNetworkImage(
+                              url: novel.coverUrl,
+                              title: enTitle,
+                              mediaType: novel.mediaType,
+                              sourceUrl: novel.pageUrl,
+                              width: 112,
+                              height: 168,
                               borderRadius: BorderRadius.circular(12),
-                              child: novel.coverUrl != null &&
-                                      novel.coverUrl!.isNotEmpty
-                                  ? Image.network(
-                                      novel.coverUrl!,
-                                      width: 112,
-                                      height: 168,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) =>
-                                          _fallbackPoster(enTitle),
-                                    )
-                                  : _fallbackPoster(enTitle),
                             ),
                           ),
                           const SizedBox(width: 16),
@@ -718,30 +714,6 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
             ),
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
         ],
-      ),
-    );
-  }
-
-  Widget _fallbackPoster(String title) {
-    return Container(
-      width: 112,
-      height: 168,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF312E81), Color(0xFF1E293B)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        title.isNotEmpty ? title.characters.first : '★',
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 38,
-          fontWeight: FontWeight.w800,
-        ),
       ),
     );
   }

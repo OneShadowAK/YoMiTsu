@@ -497,6 +497,16 @@ class AppUpdateService {
       await sink.close();
       sink = null;
 
+      if (received < 1024) {
+        if (destFile.existsSync()) await destFile.delete();
+        final err = UpdateDownloadProgress(
+          state: UpdateDownloadState.error,
+          errorMessage: 'Downloaded file was empty or incomplete ($received bytes). Please retry.',
+        );
+        onProgress?.call(err);
+        return err;
+      }
+
       final done = UpdateDownloadProgress(
         state: UpdateDownloadState.readyToInstall,
         fraction: 1.0,
@@ -508,9 +518,17 @@ class AppUpdateService {
       return done;
     } catch (exc) {
       await sink?.close();
+      // Remove any partial/corrupt download file so retries always start clean.
+      try {
+        final baseDir = targetDirectory ?? await getTemporaryDirectory();
+        final updatesDir = Directory(p.join(baseDir.path, 'universal_release_tracker_update'));
+        if (updatesDir.existsSync()) {
+          await updatesDir.delete(recursive: true);
+        }
+      } catch (_) {}
       final err = UpdateDownloadProgress(
         state: UpdateDownloadState.error,
-        errorMessage: 'Download failed: $exc',
+        errorMessage: 'Download interrupted: $exc. Partial file cleaned up; please retry.',
       );
       onProgress?.call(err);
       return err;
@@ -565,7 +583,23 @@ class AppUpdateService {
     required File downloadedFile,
     UpdatePlatform? platform,
     bool exitAfterLaunch = true,
+    int minPackageBytes = 1024 * 1024, // 1 MB integrity guard
   }) async {
+    if (!downloadedFile.existsSync()) {
+      return (ok: false, error: 'Downloaded update file is missing. Please download again.');
+    }
+    final sizeBytes = await downloadedFile.length();
+    if (sizeBytes < minPackageBytes) {
+      try {
+        await downloadedFile.delete();
+      } catch (_) {}
+      return (
+        ok: false,
+        error:
+            'Downloaded package is too small (${(sizeBytes / 1024).toStringAsFixed(1)} KB) and may be corrupt. Please re-download.',
+      );
+    }
+
     final target = platform ?? currentUpdatePlatform();
     if (target == UpdatePlatform.android) {
       return SystemBridge.installApk(downloadedFile.path);

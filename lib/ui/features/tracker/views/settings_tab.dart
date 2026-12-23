@@ -10,6 +10,7 @@ import '../../../../data/services/app_update_service.dart';
 import '../../../../data/services/system_bridge.dart';
 import '../../../../domain/models/app_settings.dart';
 import '../../../core/app_theme.dart';
+import '../../splash/yomitsu_launch_screen.dart';
 import '../view_models/tracker_view_model.dart';
 import 'onboarding_dialog.dart';
 import 'whats_new_dialog.dart';
@@ -336,6 +337,15 @@ class SettingsTab extends StatelessWidget {
                     autoPlayNextEpisode: v,
                   ),
                 ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Fast Launch Animation'),
+                  subtitle: const Text('Shortens the YoMiTsu entry animation from 2.2s to 0.85s.'),
+                  value: settings.fastLaunchAnimation,
+                  onChanged: (v) => vm.updateReaderAndUpdaterSettings(
+                    fastLaunchAnimation: v,
+                  ),
+                ),
                 const Divider(),
                 Text('App Appearance', style: theme.textTheme.labelLarge),
                 const SizedBox(height: 8),
@@ -599,7 +609,7 @@ class SettingsTab extends StatelessWidget {
                 Text('About & Guide', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 6),
                 Text(
-                  'Universal Release Tracker v${vm.appVersion}\n'
+                  'YoMiTsu (ヨミツ) v${vm.appVersion} — Read • Watch • Track\n'
                   'Inspired by Kotatsu-Redo, QuickNovel, and EverythingMoe.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
@@ -612,6 +622,21 @@ class SettingsTab extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     FilledButton.tonalIcon(
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => YoMiTsuLaunchScreen(
+                              nextChild: const SizedBox.shrink(),
+                              fastMode: settings.fastLaunchAnimation,
+                              isReplay: true,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.replay),
+                      label: const Text('Replay Entry Animation'),
+                    ),
+                    OutlinedButton.icon(
                       onPressed: () {
                         showDialog<void>(
                           context: context,

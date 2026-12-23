@@ -54,6 +54,9 @@ void main() {
           '/usr/share/fonts/noto/NotoSans-Regular.ttf',
           '/usr/share/fonts/noto/NotoSans-Bold.ttf',
         ]);
+        await loadFont('SourceHan', [
+          '/usr/share/fonts/adobe-source-han-sans/SourceHanSansCN-Bold.otf',
+        ]);
         await loadFont('serif', [
           '/usr/share/fonts/noto/NotoSans-Regular.ttf',
           '/usr/share/fonts/noto/NotoSans-Bold.ttf',
@@ -194,6 +197,26 @@ void main() {
                       ),
                       const SizedBox(width: 10),
                       Text(title),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF00E5FF).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(
+                            color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: const Text(
+                          'ヨミツ',
+                          style: TextStyle(
+                            fontFamily: 'SourceHan',
+                            color: Color(0xFF00E5FF),
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -229,21 +252,21 @@ void main() {
       await snap(
         'library.png',
         LibraryTab(viewModel: vm),
-        title: 'Library • Universal Release Tracker',
+        title: 'YoMiTsu • Library',
       );
       await snap(
         'sources.png',
         SourcesTab(viewModel: vm),
-        title: 'Sources • 5 Categorized Hubs',
+        title: 'YoMiTsu • Sources (5 Hubs)',
         preloadBanners: true,
       );
       await snap(
         'history.png',
         HistoryTab(viewModel: vm),
-        title: 'History • Continue Reading & Watching',
+        title: 'YoMiTsu • History',
       );
       await snap(
-        'reader_player.png',
+        'detail_reader.png',
         Container(
           color: const Color(0xFF0E1220),
           padding: const EdgeInsets.all(40),
@@ -327,7 +350,7 @@ void main() {
             ],
           ),
         ),
-        title: 'Built-In Readers & Player',
+        title: 'YoMiTsu • Built-In Readers & Player',
       );
 
       await tester.runAsync(() async {

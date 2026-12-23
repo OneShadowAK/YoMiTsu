@@ -592,35 +592,52 @@ class CatalogService {
   }
 
   Future<NovelChapterContent> fetchNovelChapter(String url) async {
-    final uri = Uri.parse(url);
-    final resp = await _client.get(uri, headers: _headers).timeout(const Duration(seconds: 20));
-    if (resp.statusCode != 200) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
       return NovelChapterContent(
-        title: 'Chapter Unavailable',
+        title: 'Invalid Chapter URL',
+        paragraphs: ['Cannot open malformed chapter link: $url'],
+        sourceUrl: url,
+      );
+    }
+    try {
+      final resp = await _client.get(uri, headers: _headers).timeout(const Duration(seconds: 20));
+      if (resp.statusCode != 200) {
+        return NovelChapterContent(
+          title: 'Chapter Unavailable',
+          paragraphs: [
+            'Could not load chapter (HTTP ${resp.statusCode}). Open in WebView or browser if the site requires verification or login.',
+          ],
+          sourceUrl: url,
+        );
+      }
+      // Check Qidian SSR JSON fallback first when reading m.qidian.com chapters
+      final parsed = parseNovelChapterHtml(resp.body, url);
+      if (parsed.paragraphs.length == 1 && url.contains('qidian.com')) {
+        final ssrTitle = cleanText(
+          RegExp(r'"chapterName"\s*:\s*"([^"]+)"').firstMatch(resp.body)?.group(1),
+        );
+        final bodyHint = RegExp(r'/book/(\d{5,})').firstMatch(url)?.group(1);
+        if (ssrTitle != null || bodyHint != null) {
+          return NovelChapterContent(
+            title: ssrTitle ?? parsed.title,
+            paragraphs: parsed.paragraphs,
+            prevUrl: parsed.prevUrl,
+            nextUrl: parsed.nextUrl,
+            sourceUrl: url,
+          );
+        }
+      }
+      return parsed;
+    } catch (exc) {
+      return NovelChapterContent(
+        title: 'Offline / Network Error',
         paragraphs: [
-          'Could not load chapter (HTTP ${resp.statusCode}). Open in WebView or browser if the site requires verification or login.',
+          'Could not reach the source right now ($exc). Check your connection or open the chapter in the browser.',
         ],
         sourceUrl: url,
       );
     }
-    // Check Qidian SSR JSON fallback first when reading m.qidian.com chapters
-    final parsed = parseNovelChapterHtml(resp.body, url);
-    if (parsed.paragraphs.length == 1 && url.contains('qidian.com')) {
-      final ssrTitle = cleanText(
-        RegExp(r'"chapterName"\s*:\s*"([^"]+)"').firstMatch(resp.body)?.group(1),
-      );
-      final bodyHint = RegExp(r'/book/(\d{5,})').firstMatch(url)?.group(1);
-      if (ssrTitle != null || bodyHint != null) {
-        return NovelChapterContent(
-          title: ssrTitle ?? parsed.title,
-          paragraphs: parsed.paragraphs,
-          prevUrl: parsed.prevUrl,
-          nextUrl: parsed.nextUrl,
-          sourceUrl: url,
-        );
-      }
-    }
-    return parsed;
   }
 
   Future<ComicChapterPages> fetchComicPages(String url, {String? chapterId}) async {
@@ -651,11 +668,20 @@ class CatalogService {
       }
     }
 
-    final resp = await _client.get(Uri.parse(url), headers: _headers).timeout(const Duration(seconds: 20));
-    if (resp.statusCode != 200) {
+    final parsedUri = Uri.tryParse(url);
+    if (parsedUri == null ||
+        (parsedUri.scheme != 'http' && parsedUri.scheme != 'https')) {
       return const ComicChapterPages(imageUrls: []);
     }
-    return parseComicChapterHtml(resp.body, url);
+    try {
+      final resp = await _client.get(parsedUri, headers: _headers).timeout(const Duration(seconds: 20));
+      if (resp.statusCode != 200) {
+        return const ComicChapterPages(imageUrls: []);
+      }
+      return parseComicChapterHtml(resp.body, url);
+    } catch (_) {
+      return const ComicChapterPages(imageUrls: []);
+    }
   }
 
   Future<List<VideoStreamSource>> fetchVideoStreams(String url) async {
@@ -668,12 +694,16 @@ class CatalogService {
         ),
       ];
     }
-    try {
-      final resp = await _client.get(Uri.parse(url), headers: _headers).timeout(const Duration(seconds: 18));
-      if (resp.statusCode == 200) {
-        return parseVideoStreamsHtml(resp.body, url);
-      }
-    } catch (_) {}
+    final parsedUri = Uri.tryParse(url);
+    if (parsedUri != null &&
+        (parsedUri.scheme == 'http' || parsedUri.scheme == 'https')) {
+      try {
+        final resp = await _client.get(parsedUri, headers: _headers).timeout(const Duration(seconds: 18));
+        if (resp.statusCode == 200) {
+          return parseVideoStreamsHtml(resp.body, url);
+        }
+      } catch (_) {}
+    }
     return [
       VideoStreamSource(
         label: 'Source Web Player',

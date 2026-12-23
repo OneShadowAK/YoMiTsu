@@ -1,6 +1,32 @@
 # Changelog
 
-All notable changes to **Universal Release Tracker** are documented in this file.
+All notable changes to **YoMiTsu (ヨミツ)** (*Read • Watch • Track*) are documented in this file.
+
+## v1.4.0 — 2026-12-23
+
+### 🎨 Branding & Animation
+- Rebranded **Universal Release Tracker** to **YoMiTsu (ヨミツ)** (*Read • Watch • Track*) across Android (`YoMiTsu`), Linux (`YoMiTsu (ヨミツ)`), Windows (`YoMiTsu`), macOS (`YoMiTsu`), iOS (`YoMiTsu`), system tray tooltips, notification channels, and the top app bar (with cyan `ヨミツ` badge).
+- Kept existing Android `applicationId`, permanent signing keystore, and SQLite database filename unchanged so upgrades from `v1.3.0` preserve all user data seamlessly.
+- Created bespoke **YoMiTsu orange-red kitsune fox mascot** icons reading a glowing book with cyan play-button visor eyes and amber radar antenna (`docs/branding/yomitsu_logo_sheet.png`, `docs/branding/yomitsu_launch_storyboard.png`):
+  - Full-bleed `#0F111A` `1024×1024` `app_icon.png` (84% fill)
+  - Transparent adaptive foreground `app_icon_foreground.png` (68% safe zone)
+  - Pure white `app_icon_monochrome.png` for Android 13+ themed icons
+  - Multi-size `16/32/48/256` Windows `.ico` and crisp `128×128` tray icon
+- Added **`YoMiTsuLaunchScreen`** — a 60fps 5-phase hardware-accelerated entry animation (~2.2s, or ~0.85s with **Fast Launch Animation** in Settings) plus a **Replay Entry Animation** button.
+
+### ✨ New Features
+- Added `CoverNetworkImage` helper with hotlink-safe `User-Agent` and `Referer` headers for Qidian (`qpic.cn`), AsuraScans, AnimeXin, DonghuaStream, DonghuaWorld, AnimeKhor, and MangaDex, plus media-type styled fallback cover cards.
+- Added `fastLaunchAnimation` setting persisted in SQLite `app_meta`.
+
+### 🐛 Bug Fixes
+- Hardened `AppUpdateService` to delete partial/corrupt temp downloads on interruption, enforce a `> 1 MB` minimum package size check before triggering Android installer or desktop restart scripts, and report clear retry errors.
+- Guarded `CatalogService` (`fetchNovelChapter`, `fetchComicPages`, `fetchVideoStreams`) against malformed relative URLs and offline/network timeouts so readers and players never throw uncaught exceptions.
+- Removed unused fallback widgets across `LibraryTab`, `HistoryTab`, and `SeriesDetailPage` in favor of `CoverNetworkImage`.
+
+### 📚 Documentation & Repository
+- Rewrote `README.md` with the **YoMiTsu (ヨミツ) — Read • Watch • Track** hero header, branding storyboard, refreshed screenshots (`docs/screenshots/library.png`, `sources.png`, `history.png`, `detail_reader.png`), and 5-platform installation guides.
+- Upgraded `scripts/generate_release_notes.py` categories to `🎨 Branding & Animation`, `✨ New Features`, `🐛 Bug Fixes`, and `📚 Documentation & Repository`, and backfilled rich release notes across `v1.0.0`–`v1.4.0`.
+- Updated GitHub repository metadata description and topics.
 
 ## v1.3.0 — 2026-12-23
 

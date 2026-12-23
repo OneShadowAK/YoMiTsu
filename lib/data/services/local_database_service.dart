@@ -349,6 +349,7 @@ class LocalDatabaseService {
       autoTranslateChinese: map['auto_translate_chinese'] != '0',
       defaultComicMode: map['default_comic_mode'] ?? 'webtoon',
       autoPlayNextEpisode: map['auto_play_next_episode'] != '0',
+      fastLaunchAnimation: map['fast_launch_animation'] == '1',
       lastGlobalCheckAt: map['last_global_check_at'],
       lastAppUpdateCheckAt: map['last_app_update_check_at'],
       lastNotifiedAppVersion: map['last_notified_app_version'],
@@ -381,6 +382,7 @@ class LocalDatabaseService {
       await put('auto_translate_chinese', settings.autoTranslateChinese ? '1' : '0');
       await put('default_comic_mode', settings.defaultComicMode);
       await put('auto_play_next_episode', settings.autoPlayNextEpisode ? '1' : '0');
+      await put('fast_launch_animation', settings.fastLaunchAnimation ? '1' : '0');
       if (settings.lastGlobalCheckAt != null) {
         await put('last_global_check_at', settings.lastGlobalCheckAt!);
       }

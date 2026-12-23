@@ -13,9 +13,9 @@ class NotificationService {
       : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   static const String _androidChannelId = 'universal_release_alerts';
-  static const String _androidChannelName = 'Release Alerts';
+  static const String _androidChannelName = 'YoMiTsu Alerts';
   static const String _androidChannelDescription =
-      'Native alerts when tracked novels, donghua, anime, comics, or feeds update.';
+      'YoMiTsu (ヨミツ) alerts when tracked novels, comics, donghua, anime, drama, or creator feeds update.';
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
@@ -120,8 +120,8 @@ class NotificationService {
     }
     await _plugin.show(
       id: 900002,
-      title: 'Update Available: ${info.tagName}',
-      body: 'A newer version of Universal Release Tracker is ready to download.',
+      title: 'YoMiTsu Update Available: ${info.tagName}',
+      body: 'A newer version of YoMiTsu (ヨミツ) is ready to download and install.',
       notificationDetails: _details(),
       payload: info.downloadUrl,
     );
@@ -134,7 +134,7 @@ class NotificationService {
     final platformName = Platform.operatingSystem;
     await _plugin.show(
       id: 900001,
-      title: 'Universal Release Tracker — Test Alert',
+      title: 'YoMiTsu (ヨミツ) — Test Alert',
       body: sampleNovelTitle != null
           ? 'Native $platformName notifications work! Tracking "$sampleNovelTitle".'
           : 'Native $platformName notifications are configured and working.',
