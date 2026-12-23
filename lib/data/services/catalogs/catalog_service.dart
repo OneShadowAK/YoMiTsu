@@ -9,6 +9,7 @@ import 'package:xml/xml.dart';
 
 import '../../../domain/models/media_type.dart';
 import '../../../domain/models/scrape_result.dart';
+import '../anti_bot_http_client.dart';
 import '../html_image_extractor.dart';
 import '../parsers/verified_parsers.dart';
 import '../providers/anilist_provider.dart';
@@ -494,15 +495,7 @@ class CatalogService {
   };
 
   Map<String, String> _headersFor(String url, {Map<String, String>? extra}) {
-    final u = Uri.tryParse(url);
-    final ref = (u != null && u.hasScheme && u.host.isNotEmpty)
-        ? '${u.scheme}://${u.host}/'
-        : '';
-    return {
-      ..._headers,
-      if (ref.isNotEmpty) 'Referer': ref,
-      ...?extra,
-    };
+    return AntiBotHttpClient.shared.buildHeaders(url, extra: extra);
   }
 
   String _formatPageUrl(String template, int page, {String? query}) {
@@ -631,12 +624,20 @@ class CatalogService {
         return CatalogResult(entries: entries, page: page, sourceUrl: source.browseUrl);
       }
       if (source.id == 'anilist_donghua' || source.id == 'anilist_anime') {
-        final entries = await _anilist.searchCatalog(
+        final paged = await _anilist.searchCatalogPaged(
           query: cleanQ,
           donghuaOnly: source.isDonghua,
+          animeJapanOnly: !source.isDonghua,
           mediaType: 'ANIME',
+          page: page,
+          sortByLatest: sort == CatalogSort.latest,
         );
-        return CatalogResult(entries: entries, page: page, sourceUrl: source.browseUrl);
+        return CatalogResult(
+          entries: paged.entries,
+          hasMore: paged.hasNextPage,
+          page: page,
+          sourceUrl: source.browseUrl,
+        );
       }
       if (source.engine == 'dailymotion_api') {
         final q = cleanQ.isEmpty ? 'donghua audiobook' : cleanQ;
@@ -691,17 +692,23 @@ class CatalogService {
       final extra = source.engine == 'weebcentral'
           ? const {'HX-Request': 'true'}
           : null;
+      await AntiBotHttpClient.shared.ensureLoaded();
       final resp = await _client
           .get(uri, headers: _headersFor(targetUrl, extra: extra))
           .timeout(const Duration(seconds: 18));
 
-      if (_looksLikeChallenge(resp.statusCode, resp.body)) {
+      if (isCloudflareChallengeResponse(
+            statusCode: resp.statusCode,
+            body: resp.body,
+            headers: resp.headers,
+          ) ||
+          _looksLikeChallenge(resp.statusCode, resp.body)) {
         return CatalogResult(
           entries: const [],
           page: page,
           challengeDetected: true,
           errorMessage:
-              '${source.bannerTitle} returned a verification/challenge page (HTTP ${resp.statusCode}).',
+              '${source.bannerTitle} requires interactive verification (HTTP ${resp.statusCode}). Tap "Verify in App" to unlock it.',
           sourceUrl: targetUrl,
         );
       }
@@ -718,6 +725,28 @@ class CatalogService {
       switch (source.engine) {
         case 'weebcentral':
           entries = parseWeebCentralCatalogHtml(resp.body, targetUrl);
+        case 'wuxiaclick':
+          entries = parseWuxiaClickCatalogHtml(resp.body, targetUrl);
+        case 'novelbuddy':
+        case 'wtrlab':
+          entries = parseNextDataNovelCatalog(
+            resp.body,
+            targetUrl,
+            source.bannerTitle,
+          );
+          if (entries.isEmpty) {
+            entries = parseGenericHtmlCatalog(resp.body, targetUrl, source);
+          }
+        case 'animestream':
+          entries = parseAnimeStreamCatalogHtml(
+            resp.body,
+            targetUrl,
+            source.bannerTitle,
+            source.mediaType,
+          );
+          if (entries.isEmpty) {
+            entries = parseGenericHtmlCatalog(resp.body, targetUrl, source);
+          }
         case 'novelfull_family':
           entries = parseNovelFullFamilyCatalogHtml(
             resp.body,
@@ -797,6 +826,39 @@ class CatalogService {
     required CatalogEntry entry,
   }) async {
     try {
+      // AniList metadata + auto-resolve playable episodes from AnimeXin/DonghuaStream/NarulDonghua/LMAnime/Anime4i!
+      if (source.engine == 'anilist_gql' ||
+          entry.urlOrId.toLowerCase().contains('anilist.co/')) {
+        final scrape = await _anilist.fetch(entry.canonicalId, entry.urlOrId);
+        final parsed = scrape.data;
+        final searchTitle = (parsed?.titleCn ?? entry.title).trim();
+        final resolvedEpisodes = await _resolvePlayableEpisodesForTitle(
+          searchTitle,
+          isDonghua: source.isDonghua || entry.mediaType == MediaType.donghua,
+        );
+        return SeriesDetailPayload(
+          title: searchTitle,
+          url: entry.urlOrId,
+          mediaType: parsed?.mediaType ?? entry.mediaType,
+          status: parsed?.statusText,
+          description: parsed?.description,
+          coverUrl: parsed?.coverUrl ?? entry.coverUrl,
+          genres: parsed?.genres ?? const [],
+          chapters: resolvedEpisodes.isNotEmpty
+              ? resolvedEpisodes
+              : (parsed?.recentChapters ?? const [])
+                  .map(
+                    (c) => SeriesTocChapter(
+                      title: c.title,
+                      url: c.url ?? entry.urlOrId,
+                      chapterId: c.chapterId,
+                      publishedAt: c.sourceUpdatedAt,
+                    ),
+                  )
+                  .toList(),
+        );
+      }
+
       // AsuraScans JSON API detail + chapters
       if (source.engine == 'asurascans_api') {
         final slug = RegExp(r'/(?:comics|series)/([^/?#]+)')
@@ -1097,7 +1159,7 @@ class CatalogService {
       if (chapters.isEmpty) {
         final seen = <String>{};
         for (final a in doc.querySelectorAll(
-          '.eplister li a[href], #chapterlist li a[href], ul.list-chapter a[href], .chapters a[href], li.wp-manga-chapter a[href], a[href*="chapter"], a[href*="episode"]',
+          '.eplister ul li a[href], .eplister li a[href], #chapterlist li a[href], ul.list-chapter a[href], .chapters a[href], li.wp-manga-chapter a[href], a[href*="chapter"], a[href*="episode"]',
         )) {
           final href = _resolveUrl(entry.urlOrId, a.attributes['href']);
           final label = a.text.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -1358,6 +1420,40 @@ class CatalogService {
         isDirectStream: false,
       ),
     ];
+  }
+
+  /// Searches working AnimeStream providers to link playable multi-server episodes
+  /// directly onto AniList Anime & Donghua detail pages.
+  Future<List<SeriesTocChapter>> _resolvePlayableEpisodesForTitle(
+    String title, {
+    required bool isDonghua,
+  }) async {
+    final cleanTitle = title.replaceAll(RegExp(r'[:\(\)\[\]]'), ' ').trim();
+    if (cleanTitle.isEmpty) return const [];
+    final providerIds = isDonghua
+        ? const ['animexin', 'donghuastream', 'naruldonghua', 'lmanime', 'anime4i']
+        : const ['lmanime', 'anime4i', 'animexin', 'donghuastream'];
+
+    for (final pid in providerIds) {
+      final src = findSourceById(pid);
+      if (src == null) continue;
+      try {
+        final res = await fetchCatalog(source: src, query: cleanTitle, page: 1);
+        if (res.entries.isEmpty) continue;
+        final lowerTarget = cleanTitle.toLowerCase();
+        final match = res.entries.firstWhere(
+          (e) =>
+              e.title.toLowerCase().contains(lowerTarget) ||
+              lowerTarget.contains(e.title.toLowerCase()),
+          orElse: () => res.entries.first,
+        );
+        final detail = await fetchSeriesDetailAndChapters(source: src, entry: match);
+        if (detail.chapters.isNotEmpty) {
+          return detail.chapters;
+        }
+      } catch (_) {}
+    }
+    return const [];
   }
 
   void close() {

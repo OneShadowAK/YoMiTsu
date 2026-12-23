@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/github_config.dart';
+import '../../../../data/services/ad_block_service.dart';
 import '../../../../data/services/app_update_service.dart';
 import '../../../../data/services/system_bridge.dart';
 import '../../../../domain/models/app_settings.dart';
@@ -347,6 +348,22 @@ class SettingsTab extends StatelessWidget {
                   value: settings.autoPlayNextEpisode,
                   onChanged: (v) => vm.updateReaderAndUpdaterSettings(
                     autoPlayNextEpisode: v,
+                  ),
+                ),
+                ValueListenableBuilder<bool>(
+                  valueListenable: AdBlockService.instance.enabledNotifier,
+                  builder: (_, adEnabled, _) => SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Icon(
+                      adEnabled ? Icons.shield : Icons.shield_outlined,
+                      color: adEnabled ? AppTheme.completedGreen : null,
+                    ),
+                    title: const Text('Video Ad Blocker (3-Layer Shield)'),
+                    subtitle: const Text(
+                      'Blocks ad domains, pop-under redirects, click-trap overlays, and anti-adblock modals inside the player.',
+                    ),
+                    value: adEnabled,
+                    onChanged: (v) => AdBlockService.instance.setEnabled(v),
                   ),
                 ),
                 SwitchListTile(

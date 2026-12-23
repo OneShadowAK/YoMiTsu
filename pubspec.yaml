@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.5.0+7
+version: 1.6.0+8
 
 environment:
   sdk: ^3.14.0
@@ -55,6 +55,13 @@ dependencies:
   webview_flutter: ^4.14.1
   video_player: ^2.14.1
   shared_preferences: ^2.5.6
+  flutter_inappwebview: ^6.2.0-beta.3
+
+# Avoid pulling WPE WebKit on Linux desktop builds; WebView widgets are guarded
+# to Android, iOS, macOS, and Windows at runtime.
+dependency_overrides:
+  flutter_inappwebview_linux:
+    path: packages/flutter_inappwebview_linux_stub
 
 dev_dependencies:
   flutter_test:

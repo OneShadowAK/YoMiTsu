@@ -37,13 +37,16 @@ query ($id: Int, $type: MediaType) {
 ''';
 
 const String _aniListSearchQuery = r'''
-query ($search: String, $type: MediaType, $country: CountryCode) {
-  Page(page: 1, perPage: 20) {
+query ($page: Int, $search: String, $type: MediaType, $country: CountryCode, $sort: [MediaSort]) {
+  Page(page: $page, perPage: 30) {
+    pageInfo {
+      hasNextPage
+    }
     media(
       search: $search
       type: $type
       countryOfOrigin: $country
-      sort: [TRENDING_DESC, POPULARITY_DESC]
+      sort: $sort
     ) {
       id
       type
@@ -56,6 +59,7 @@ query ($search: String, $type: MediaType, $country: CountryCode) {
         native
       }
       coverImage {
+        extraLarge
         large
         medium
       }
@@ -280,7 +284,8 @@ class AniListProvider {
   Map<String, String> get _headers => {
         HttpHeaders.contentTypeHeader: 'application/json',
         HttpHeaders.acceptHeader: 'application/json',
-        HttpHeaders.userAgentHeader: 'UniversalReleaseTracker/1.2',
+        HttpHeaders.userAgentHeader:
+            'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
       };
 
   Future<ScrapeResult> fetch(String bookId, String sourceUrl) async {
@@ -344,15 +349,23 @@ class AniListProvider {
     }
   }
 
-  Future<List<CatalogEntry>> searchCatalog({
+  Future<({List<CatalogEntry> entries, bool hasNextPage})> searchCatalogPaged({
     String query = '',
     bool donghuaOnly = false,
+    bool animeJapanOnly = false,
     String mediaType = 'ANIME',
+    int page = 1,
+    bool sortByLatest = false,
   }) async {
     final variables = <String, Object?>{
+      'page': page,
       'type': mediaType,
+      'sort': sortByLatest ? ['UPDATED_AT_DESC', 'POPULARITY_DESC'] : ['POPULARITY_DESC'],
       if (query.trim().isNotEmpty) 'search': query.trim(),
-      if (donghuaOnly) 'country': 'CN',
+      if (donghuaOnly)
+        'country': 'CN'
+      else if (animeJapanOnly && query.trim().isEmpty)
+        'country': 'JP',
     };
     final resp = await _client
         .post(
@@ -367,6 +380,26 @@ class AniListProvider {
     if (resp.statusCode != 200) {
       throw HttpException('AniList catalog returned HTTP ${resp.statusCode}');
     }
-    return parseAniListCatalog(resp.body);
+    final root = jsonDecode(resp.body) as Map<String, Object?>;
+    final pageObj = (root['data'] as Map<String, Object?>?)?['Page'] as Map<String, Object?>?;
+    final hasNext =
+        (pageObj?['pageInfo'] as Map<String, Object?>?)?['hasNextPage'] == true;
+    return (entries: parseAniListCatalog(resp.body), hasNextPage: hasNext);
+  }
+
+  Future<List<CatalogEntry>> searchCatalog({
+    String query = '',
+    bool donghuaOnly = false,
+    String mediaType = 'ANIME',
+    int page = 1,
+  }) async {
+    final paged = await searchCatalogPaged(
+      query: query,
+      donghuaOnly: donghuaOnly,
+      animeJapanOnly: !donghuaOnly && mediaType == 'ANIME',
+      mediaType: mediaType,
+      page: page,
+    );
+    return paged.entries;
   }
 }

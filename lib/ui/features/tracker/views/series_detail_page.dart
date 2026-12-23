@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -10,15 +8,16 @@ import '../../../../domain/models/chapter_release.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/novel.dart';
 import '../../../core/app_theme.dart';
-import '../../../core/cover_image.dart';
+import '../../../core/chapter_episode_list_view.dart';
+import '../../../core/kotatsu_detail_scaffold.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
 
 enum _LangView { english, bilingual, original }
 
-/// Kotatsu-style series detail page with blurred cover hero, genre chips,
-/// cached English / Bilingual / Original synopsis switcher, Translate Now,
-/// and searchable/sortable full chapter list.
+/// Kotatsu-style series detail page for tracked Library items featuring the
+/// shared blurred hero header, structured metadata card, cached CN→EN bilingual
+/// synopsis toggle, Translate Now, and `ChapterEpisodeListView` (`Asc`/`Desc` + `List`/`Grid`/`Icon`).
 class SeriesDetailPage extends StatefulWidget {
   const SeriesDetailPage({
     super.key,
@@ -34,13 +33,10 @@ class SeriesDetailPage extends StatefulWidget {
 }
 
 class _SeriesDetailPageState extends State<SeriesDetailPage> {
-  final TextEditingController _chapterSearchCtrl = TextEditingController();
   Novel? _novel;
   List<ChapterRelease> _chapters = const [];
   bool _loading = true;
   bool _translating = false;
-  bool _newestFirst = true;
-  bool _synopsisExpanded = false;
   _LangView _langView = _LangView.bilingual;
 
   @override
@@ -49,18 +45,11 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
     _load();
   }
 
-  @override
-  void dispose() {
-    _chapterSearchCtrl.dispose();
-    super.dispose();
-  }
-
   Future<void> _load() async {
     final novel = await widget.viewModel.getFreshNovel(widget.novelId);
     final chapters = await widget.viewModel.loadReleasesForSeries(
       widget.novelId,
-      newestFirst: _newestFirst,
-      search: _chapterSearchCtrl.text,
+      newestFirst: true,
     );
     if (!mounted) return;
     setState(() {
@@ -191,14 +180,41 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
     if (iso == null || iso.isEmpty) return '';
     final dt = DateTime.tryParse(iso)?.toLocal();
     if (dt == null) return iso;
-    return DateFormat('MMM d, yyyy HH:mm').format(dt);
+    return DateFormat('MMM d, yyyy').format(dt);
+  }
+
+  void _openRelease(Novel novel, ChapterRelease release, String enTitle) {
+    final src = inferSourceForUrl(novel.pageUrl, mediaType: novel.mediaType);
+    final viewerItems = _chapters
+        .map(
+          (c) => ViewerChapterItem(
+            title: c.chapterTitle,
+            translatedTitle: c.translatedTitle,
+            url: c.targetUrl,
+            chapterId: c.chapterId,
+          ),
+        )
+        .toList();
+    openInBuiltInViewer(
+      context: context,
+      viewModel: widget.viewModel,
+      mediaType: novel.mediaType,
+      seriesKey: novel.bookId,
+      sourceId: src.id,
+      seriesTitle: enTitle,
+      translatedSeriesTitle: novel.translatedTitle,
+      coverUrl: novel.coverUrl,
+      seriesUrl: novel.pageUrl,
+      itemTitle: release.chapterTitle,
+      translatedItemTitle: release.translatedTitle,
+      itemUrl: release.targetUrl,
+      chapterId: release.chapterId,
+      chapterList: viewerItems,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -219,9 +235,8 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
 
     final enDesc = novel.translatedDescription ?? novel.description ?? '';
     final origDesc = novel.description ?? '';
-    final hasSeparateDesc =
-        novel.translatedDescription != null &&
-            novel.translatedDescription!.trim() != origDesc.trim();
+    final hasSeparateDesc = novel.translatedDescription != null &&
+        novel.translatedDescription!.trim() != origDesc.trim();
 
     final synopsisText = switch (_langView) {
       _LangView.english => enDesc.isNotEmpty ? enDesc : 'No synopsis available yet.',
@@ -231,516 +246,145 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
           : (enDesc.isNotEmpty ? enDesc : 'No synopsis available yet.'),
     };
 
-    return Scaffold(
-      body: CustomScrollView(
-        slivers: [
-          SliverAppBar(
-            expandedHeight: 270,
-            pinned: true,
-            flexibleSpace: FlexibleSpaceBar(
-              background: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (novel.coverUrl != null && novel.coverUrl!.isNotEmpty)
-                    ImageFiltered(
-                      imageFilter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                      child: CoverNetworkImage(
-                        url: novel.coverUrl,
-                        title: enTitle,
-                        mediaType: novel.mediaType,
-                        sourceUrl: novel.pageUrl,
-                      ),
-                    )
-                  else
-                    Container(color: const Color(0xFF13182B)),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          const Color(0xFF0A0D18).withValues(alpha: 0.45),
-                          const Color(0xFF0A0D18).withValues(alpha: 0.96),
-                        ],
-                      ),
-                    ),
-                  ),
-                  SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(18, 52, 18, 16),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Hero(
-                            tag: 'cover_${novel.id}',
-                            child: CoverNetworkImage(
-                              url: novel.coverUrl,
-                              title: enTitle,
-                              mediaType: novel.mediaType,
-                              sourceUrl: novel.pageUrl,
-                              width: 112,
-                              height: 168,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 4,
-                                  children: [
-                                    _HeroChip(label: novel.platformBadge, color: scheme.primary),
-                                    _HeroChip(label: novel.mediaType.label, color: AppTheme.amberGlow),
-                                    if (novel.statusText != null)
-                                      _HeroChip(label: novel.statusText!, color: AppTheme.completedGreen),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  enTitle,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleLarge?.copyWith(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                if (hasDiffOrig) ...[
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    origTitle,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: Colors.white70,
-                                    ),
-                                  ),
-                                ],
-                                if (novel.author != null &&
-                                    novel.author!.isNotEmpty) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    novel.author!,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: Colors.white60,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    final items = _chapters
+        .map(
+          (c) => UniversalChapterItem(
+            title: (c.translatedTitle != null && c.translatedTitle!.trim().isNotEmpty)
+                ? c.translatedTitle!.trim()
+                : c.chapterTitle,
+            subtitle: c.translatedTitle != null && c.translatedTitle != c.chapterTitle
+                ? c.chapterTitle
+                : null,
+            url: c.targetUrl,
+            chapterId: c.chapterId,
+            dateLabel: _formatDate(c.detectedAt),
+            isCompleted: c.status == ReleaseStatus.completed,
           ),
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Quick Action Bar
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (_chapters.isNotEmpty || novel.latestChapterUrl != null)
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppTheme.amberGlow,
-                            foregroundColor: const Color(0xFF141829),
-                          ),
-                          onPressed: () {
-                            final src = inferSourceForUrl(
-                              novel.pageUrl,
-                              mediaType: novel.mediaType,
-                            );
-                            final items = _chapters
-                                .map(
-                                  (c) => ViewerChapterItem(
-                                    title: c.chapterTitle,
-                                    translatedTitle: c.translatedTitle,
-                                    url: c.targetUrl,
-                                    chapterId: c.chapterId,
-                                  ),
-                                )
-                                .toList();
-                            final first = _chapters.isNotEmpty ? _chapters.first : null;
-                            openInBuiltInViewer(
-                              context: context,
-                              viewModel: widget.viewModel,
-                              mediaType: novel.mediaType,
-                              seriesKey: novel.bookId,
-                              sourceId: src.id,
-                              seriesTitle: enTitle,
-                              translatedSeriesTitle: novel.translatedTitle,
-                              coverUrl: novel.coverUrl,
-                              seriesUrl: novel.pageUrl,
-                              itemTitle: first?.chapterTitle ??
-                                  novel.latestChapterTitle ??
-                                  enTitle,
-                              translatedItemTitle: first?.translatedTitle,
-                              itemUrl: first?.targetUrl ??
-                                  novel.latestChapterUrl ??
-                                  novel.pageUrl,
-                              chapterId: first?.chapterId,
-                              chapterList: items,
-                            );
-                          },
-                          icon: const Icon(Icons.play_arrow, size: 18),
-                          label: Text(
-                            novel.mediaType == MediaType.novel ||
-                                    novel.mediaType == MediaType.comic
-                                ? 'Read Now'
-                                : 'Watch Now',
-                          ),
-                        ),
-                      FilledButton.icon(
-                        onPressed: isChecking
-                            ? null
-                            : () async {
-                                final out = await widget.viewModel
-                                    .checkSingleNovel(novel.id);
-                                await _load();
-                                if (!context.mounted || out == null) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      out.ok
-                                          ? 'Checked OK (${out.newReleaseCount} new row(s) stored).'
-                                          : 'Check failed: ${out.errorMessage}',
-                                    ),
-                                  ),
-                                );
-                              },
-                        icon: isChecking
-                            ? const SizedBox(
-                                width: 15,
-                                height: 15,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.refresh, size: 17),
-                        label: const Text('Check Now'),
-                      ),
-                      FilledButton.tonalIcon(
-                        onPressed: _translating ? null : _runTranslate,
-                        icon: _translating
-                            ? const SizedBox(
-                                width: 15,
-                                height: 15,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : const Icon(Icons.translate, size: 17),
-                        label: const Text('Translate Now'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () => _openUrl(novel.pageUrl),
-                        icon: const Icon(Icons.open_in_new, size: 16),
-                        label: const Text('Open Source'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: () async {
-                          await widget.viewModel.toggleMute(novel);
-                          await _load();
-                        },
-                        icon: Icon(
-                          novel.notificationsMuted
-                              ? Icons.notifications_off_outlined
-                              : Icons.notifications_outlined,
-                          size: 16,
-                        ),
-                        label: Text(novel.notificationsMuted ? 'Unmute' : 'Mute Alerts'),
-                      ),
-                      IconButton(
-                        tooltip: 'Edit series',
-                        onPressed: () => _showEditDialog(novel),
-                        icon: const Icon(Icons.edit_outlined),
-                      ),
-                      IconButton(
-                        tooltip: 'Delete series',
-                        onPressed: () => _confirmDelete(novel),
-                        icon: const Icon(Icons.delete_outline, color: AppTheme.errorRose),
-                      ),
-                    ],
-                  ),
+        )
+        .toList();
 
-                  if (novel.hasError) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: AppTheme.errorRose.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: AppTheme.errorRose.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Text(
-                        '${novel.lastErrorType ?? 'error'}: ${novel.lastError}',
-                        style: const TextStyle(color: AppTheme.errorRose),
-                      ),
-                    ),
-                  ],
-
-                  if (novel.genres.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: novel.genres
-                          .map((g) => Chip(label: Text(g), visualDensity: VisualDensity.compact))
-                          .toList(),
-                    ),
-                  ],
-
-                  const SizedBox(height: 14),
-                  // Synopsis Card with Language Switcher
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Text('Synopsis', style: theme.textTheme.titleMedium),
-                              const Spacer(),
-                              TextButton(
-                                onPressed: () => setState(
-                                  () => _synopsisExpanded = !_synopsisExpanded,
-                                ),
-                                child: Text(_synopsisExpanded ? 'Collapse' : 'Expand'),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          SegmentedButton<_LangView>(
-                            segments: const [
-                              ButtonSegment(
-                                value: _LangView.english,
-                                label: Text('English (Auto)'),
-                              ),
-                              ButtonSegment(
-                                value: _LangView.bilingual,
-                                label: Text('Bilingual'),
-                              ),
-                              ButtonSegment(
-                                value: _LangView.original,
-                                label: Text('Original 中文'),
-                              ),
-                            ],
-                            selected: {_langView},
-                            onSelectionChanged: (sel) =>
-                                setState(() => _langView = sel.first),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            synopsisText,
-                            maxLines: _synopsisExpanded ? null : 5,
-                            overflow: _synopsisExpanded
-                                ? TextOverflow.visible
-                                : TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              height: 1.45,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-                  Row(
-                    children: [
-                      Text(
-                        'Chapters & Episodes (${_chapters.length})',
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      const Spacer(),
-                      TextButton.icon(
-                        onPressed: () {
-                          setState(() => _newestFirst = !_newestFirst);
-                          _load();
-                        },
-                        icon: Icon(
-                          _newestFirst ? Icons.arrow_downward : Icons.arrow_upward,
-                          size: 16,
-                        ),
-                        label: Text(_newestFirst ? 'Newest' : 'Oldest'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _chapterSearchCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Search chapters',
-                      prefixIcon: Icon(Icons.search),
-                    ),
-                    onChanged: (_) => _load(),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-              ),
-            ),
-          ),
-          if (_chapters.isEmpty)
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(
-                  child: Text('No chapters cached yet. Tap Check Now to fetch history.'),
-                ),
-              ),
-            )
-          else
-            SliverList.separated(
-              itemCount: _chapters.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 6),
-              itemBuilder: (context, idx) {
-                final ch = _chapters[idx];
-                final isDone = ch.status == ReleaseStatus.completed;
-                final color = isDone ? AppTheme.completedGreen : AppTheme.pendingAmber;
-                final hasTranslation = ch.translatedTitle != null &&
-                    ch.translatedTitle!.trim().isNotEmpty &&
-                    ch.translatedTitle!.trim() != ch.chapterTitle.trim();
-
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Card(
-                    child: ListTile(
-                      onTap: () {
-                        final src = inferSourceForUrl(
-                          novel.pageUrl,
-                          mediaType: novel.mediaType,
-                        );
-                        final items = _chapters
-                            .map(
-                              (c) => ViewerChapterItem(
-                                title: c.chapterTitle,
-                                translatedTitle: c.translatedTitle,
-                                url: c.targetUrl,
-                                chapterId: c.chapterId,
-                              ),
-                            )
-                            .toList();
-                        openInBuiltInViewer(
-                          context: context,
-                          viewModel: widget.viewModel,
-                          mediaType: novel.mediaType,
-                          seriesKey: novel.bookId,
-                          sourceId: src.id,
-                          seriesTitle: enTitle,
-                          translatedSeriesTitle: novel.translatedTitle,
-                          coverUrl: novel.coverUrl,
-                          seriesUrl: novel.pageUrl,
-                          itemTitle: ch.chapterTitle,
-                          translatedItemTitle: ch.translatedTitle,
-                          itemUrl: ch.targetUrl,
-                          chapterId: ch.chapterId,
-                          chapterList: items,
-                        );
-                      },
-                      title: Text(
-                        ch.bestChapterTitle,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (hasTranslation)
-                            Text(
-                              ch.chapterTitle,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          Text(
-                            _formatDate(ch.sourceUpdatedAt ?? ch.detectedAt),
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            tooltip: 'Share / Copy link',
-                            onPressed: () async {
-                              final shared = await SystemBridge.shareOrCopyLink(
-                                url: ch.targetUrl,
-                                title: '${novel.displayName} — ${ch.bestChapterTitle}',
-                              );
-                              if (!context.mounted || shared) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Link copied.')),
-                              );
-                            },
-                            icon: const Icon(Icons.share_outlined, size: 18),
-                          ),
-                          FilledButton.tonal(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: color.withValues(alpha: 0.14),
-                              foregroundColor: color,
-                              padding: const EdgeInsets.symmetric(horizontal: 10),
-                              minimumSize: const Size(0, 34),
-                            ),
-                            onPressed: () async {
-                              await widget.viewModel.toggleReleaseStatus(ch);
-                              await _load();
-                            },
-                            child: Text(isDone ? 'Done' : 'Pending'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-        ],
+    final nextUnread = _chapters.lastWhere(
+      (c) => c.status == ReleaseStatus.pending,
+      orElse: () => _chapters.firstOrNull ?? ChapterRelease(
+        id: 0,
+        novelId: novel.id,
+        bookId: novel.bookId,
+        chapterId: '',
+        normalizedTitle: '',
+        chapterTitle: novel.latestChapterTitle ?? enTitle,
+        chapterUrl: novel.latestChapterUrl,
+        detectedAt: '',
+        status: ReleaseStatus.pending,
+        aliasEn: novel.aliasEn,
+        sourceUrl: novel.pageUrl,
+        mediaType: novel.mediaType,
       ),
     );
-  }
-}
 
-class _HeroChip extends StatelessWidget {
-  const _HeroChip({required this.label, required this.color});
-  final String label;
-  final Color color;
+    final isVideo = novel.mediaType == MediaType.donghua ||
+        novel.mediaType == MediaType.anime ||
+        novel.mediaType == MediaType.drama ||
+        novel.mediaType == MediaType.video;
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.25),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.5)),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
+    return KotatsuDetailScaffold(
+      title: enTitle,
+      subtitle: hasDiffOrig ? origTitle : null,
+      sourceLabel: novel.platformBadge,
+      mediaType: novel.mediaType,
+      coverUrl: novel.coverUrl,
+      sourceUrl: novel.pageUrl,
+      author: novel.author,
+      translationLabel: hasSeparateDesc ? 'Auto-EN / Bilingual' : 'English',
+      statusText: novel.statusText,
+      description: synopsisText,
+      genres: novel.genres,
+      chapters: items,
+      isTracked: true,
+      prefKeyPrefix: 'series_detail_${novel.id}',
+      onShare: () => SystemBridge.shareOrCopyLink(url: novel.pageUrl, title: enTitle),
+      onTrackToggle: () => _showEditDialog(novel),
+      onCategoryPick: () => _showEditDialog(novel),
+      topExtraWidget: hasSeparateDesc
+          ? SegmentedButton<_LangView>(
+              segments: const [
+                ButtonSegment(value: _LangView.english, label: Text('EN')),
+                ButtonSegment(value: _LangView.bilingual, label: Text('Bilingual')),
+                ButtonSegment(value: _LangView.original, label: Text('Original')),
+              ],
+              selected: {_langView},
+              onSelectionChanged: (s) => setState(() => _langView = s.first),
+            )
+          : null,
+      extraActions: [
+        FilledButton.tonalIcon(
+          onPressed: isChecking
+              ? null
+              : () async {
+                  await widget.viewModel.checkSingleNovel(novel.id);
+                  await _load();
+                },
+          icon: isChecking
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.sync, size: 17),
+          label: const Text('Check Now'),
         ),
-      ),
+        OutlinedButton.icon(
+          onPressed: _translating ? null : _runTranslate,
+          icon: const Icon(Icons.translate, size: 17),
+          label: Text(_translating ? 'Translating…' : 'Translate'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () async {
+            await widget.viewModel.toggleMute(novel);
+            await _load();
+          },
+          icon: Icon(
+            novel.notificationsMuted
+                ? Icons.notifications_off_outlined
+                : Icons.notifications_active_outlined,
+            size: 17,
+          ),
+          label: Text(novel.notificationsMuted ? 'Muted' : 'Alerts On'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => _openUrl(novel.pageUrl),
+          icon: const Icon(Icons.open_in_new, size: 16),
+          label: const Text('Source'),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => _confirmDelete(novel),
+          icon: const Icon(Icons.delete_outline, size: 17, color: AppTheme.errorRose),
+          label: const Text('Delete'),
+        ),
+      ],
+      onChapterTap: (chItem) {
+        final match = _chapters.firstWhere(
+          (c) => c.targetUrl == chItem.url,
+          orElse: () => _chapters.first,
+        );
+        _openRelease(novel, match, enTitle);
+      },
+      onToggleComplete: (chItem) async {
+        final match = _chapters.where((c) => c.targetUrl == chItem.url).firstOrNull;
+        if (match != null) {
+          await widget.viewModel.toggleReleaseStatus(match);
+          await _load();
+        }
+      },
+      primaryCtaLabel: _chapters.isNotEmpty
+          ? (isVideo ? 'Watch · ${nextUnread.chapterTitle.length > 10 ? "Next" : nextUnread.chapterTitle}' : 'Continue')
+          : 'Check Now',
+      onPrimaryCta: () {
+        if (_chapters.isNotEmpty) {
+          _openRelease(novel, nextUnread, enTitle);
+        } else {
+          widget.viewModel.checkSingleNovel(novel.id).then((_) => _load());
+        }
+      },
     );
   }
 }

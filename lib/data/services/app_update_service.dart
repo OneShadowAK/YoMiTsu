@@ -229,8 +229,10 @@ String selectReleaseAssetUrl({
           findBySuffix(['.exe', '.msi', '.zip']) ??
           fallbackHtmlUrl,
     UpdatePlatform.macos =>
-      findBySuffix(['.dmg', '.zip'], nameHint: 'macos') ??
-          findBySuffix(['.dmg', '.zip']) ??
+      findBySuffix(['.dmg'], nameHint: 'macos') ??
+          findBySuffix(['.dmg']) ??
+          findBySuffix(['.zip'], nameHint: 'macos') ??
+          findBySuffix(['.zip']) ??
           fallbackHtmlUrl,
     UpdatePlatform.ios => findBySuffix(['.ipa']) ?? fallbackHtmlUrl,
     null => fallbackHtmlUrl,
@@ -648,21 +650,25 @@ class AppUpdateService {
 
     try {
       final tempDir = await getTemporaryDirectory();
-      final stagingDir = Directory(p.join(tempDir.path, 'universal_release_tracker_stage'));
-      await extractUpdateArchive(archiveFile: downloadedFile, stagingDir: stagingDir);
+      final lowerPath = downloadedFile.path.toLowerCase();
+      final isMacDmg = target == UpdatePlatform.macos && lowerPath.endsWith('.dmg');
+      var payloadDir = Directory(p.join(tempDir.path, 'universal_release_tracker_stage'));
 
-      // Linux tarball wraps files in `bundle/` — locate inner root if present.
-      var payloadDir = stagingDir;
-      final nestedBundle = Directory(p.join(stagingDir.path, 'bundle'));
-      if (nestedBundle.existsSync()) {
-        payloadDir = nestedBundle;
-      } else if (target == UpdatePlatform.macos) {
-        final appDir = stagingDir
-            .listSync()
-            .whereType<Directory>()
-            .where((d) => d.path.endsWith('.app'))
-            .toList();
-        if (appDir.isNotEmpty) payloadDir = appDir.first;
+      if (!isMacDmg) {
+        await extractUpdateArchive(archiveFile: downloadedFile, stagingDir: payloadDir);
+
+        // Linux tarball wraps files in `bundle/` — locate inner root if present.
+        final nestedBundle = Directory(p.join(payloadDir.path, 'bundle'));
+        if (nestedBundle.existsSync()) {
+          payloadDir = nestedBundle;
+        } else if (target == UpdatePlatform.macos) {
+          final appDir = payloadDir
+              .listSync()
+              .whereType<Directory>()
+              .where((d) => d.path.endsWith('.app'))
+              .toList();
+          if (appDir.isNotEmpty) payloadDir = appDir.first;
+        }
       }
 
       final executablePath = Platform.resolvedExecutable;
@@ -672,14 +678,15 @@ class AppUpdateService {
 
       final scriptExt = target == UpdatePlatform.windows ? 'bat' : 'sh';
       final scriptFile = File(
-        p.join(tempDir.path, 'universal_release_tracker_apply_update.$scriptExt'),
+        p.join(tempDir.path, 'yomitsu_apply_update.$scriptExt'),
       );
       final scriptContent = buildDesktopUpdaterScript(
         platform: target,
         currentPid: pid,
-        stagingDir: payloadDir.path,
+        stagingDir: isMacDmg ? downloadedFile.path : payloadDir.path,
         installDir: installDir,
         executablePath: executablePath,
+        isMacDmg: isMacDmg,
       );
       await scriptFile.writeAsString(scriptContent, flush: true);
 
@@ -725,6 +732,7 @@ String buildDesktopUpdaterScript({
   required String stagingDir,
   required String installDir,
   required String executablePath,
+  bool isMacDmg = false,
 }) {
   if (platform == UpdatePlatform.windows) {
     final escStage = stagingDir.replaceAll('"', '');
@@ -751,11 +759,30 @@ del "%~f0" >NUL 2>&1
   final qExe = shQuote(executablePath);
 
   if (platform == UpdatePlatform.macos) {
+    if (isMacDmg) {
+      return '''#!/bin/sh
+set -e
+while kill -0 $currentPid 2>/dev/null; do sleep 0.3; done
+MOUNT_POINT="/Volumes/YoMiTsu_Update_\$\$"
+hdiutil attach $qStage -mountpoint "\$MOUNT_POINT" -nobrowse -quiet
+APP_SRC="\$MOUNT_POINT/YoMiTsu.app"
+DEST=$qInstall
+if [ ! -d "\$DEST" ]; then DEST="/Applications/YoMiTsu.app"; fi
+rm -rf "\$DEST"
+cp -R "\$APP_SRC" "\$DEST"
+xattr -cr "\$DEST" || true
+hdiutil detach "\$MOUNT_POINT" -quiet || true
+rm -f $qStage
+open -n "\$DEST" || (nohup $qExe >/dev/null 2>&1 &)
+rm -f "\$0"
+''';
+    }
     return '''#!/bin/sh
 set -e
 while kill -0 $currentPid 2>/dev/null; do sleep 0.3; done
 rm -rf $qInstall
 cp -R $qStage $qInstall
+xattr -cr $qInstall || true
 open -n $qInstall || (nohup $qExe >/dev/null 2>&1 &)
 rm -rf $qStage
 rm -f "\$0"

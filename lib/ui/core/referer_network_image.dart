@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/services/anti_bot_http_client.dart';
 import '../../domain/models/media_type.dart';
 
 const String kYoMiTsuImageUserAgent =
@@ -52,9 +53,15 @@ Map<String, String> buildRefererImageHeaders(
     }
   }
 
+  final cookie = AntiBotHttpClient.shared.cookieHeaderFor(sourceUrl ?? url) ??
+      AntiBotHttpClient.shared.cookieHeaderFor(url);
+
   return {
-    'User-Agent': kYoMiTsuImageUserAgent,
+    'User-Agent': AntiBotHttpClient.shared.userAgentFor(sourceUrl ?? url),
+    'Sec-CH-UA':
+        '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
     if (referer.isNotEmpty) 'Referer': referer,
+    if (cookie != null && cookie.isNotEmpty) 'Cookie': cookie,
   };
 }
 

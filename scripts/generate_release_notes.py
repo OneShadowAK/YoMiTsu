@@ -229,8 +229,8 @@ def build_release_notes(
     lines.append('- **Android:** `yomitsu-android.apk` (permanently signed — installs cleanly over previous releases)')
     lines.append('- **Linux (x64):** `yomitsu-linux-x64.tar.gz`')
     lines.append('- **Windows (x64):** `yomitsu-windows-x64.zip`')
-    lines.append('- **macOS (Universal):** `yomitsu-macos-universal.zip`')
-    lines.append('- **iOS (Unsigned IPA):** `yomitsu-ios-unsigned.ipa`')
+    lines.append('- **macOS (Universal DMG):** `yomitsu-macos.dmg` — drag `YoMiTsu.app` into `/Applications`, then run `xattr -cr /Applications/YoMiTsu.app` if Gatekeeper warns')
+    lines.append('- **iOS / iPadOS (AltStore / SideStore / Sideloadly / TrollStore):** `yomitsu-ios-unsigned.ipa` or add feed `https://raw.githubusercontent.com/OneShadowAK/YoMiTsu/main/altstore-source.json`')
     lines.append("")
     return "\n".join(lines)
 

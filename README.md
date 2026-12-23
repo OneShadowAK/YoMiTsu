@@ -10,7 +10,7 @@
       <img src="https://img.shields.io/github/v/release/OneShadowAK/YoMiTsu?style=flat-square&color=00E5FF" alt="Latest Release" />
     </a>
     <img src="https://img.shields.io/badge/Platforms-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20iOS-FFB300?style=flat-square" alt="Platforms" />
-    <img src="https://img.shields.io/badge/Verified%20Sources-36%20Active-10B981?style=flat-square" alt="36 Active Sources" />
+    <img src="https://img.shields.io/badge/Verified%20Sources-77%20Active-10B981?style=flat-square" alt="77 Active Sources" />
   </p>
 </div>
 
@@ -56,10 +56,21 @@
 - **100% Native Comic Reader** (Kotatsu-Redo-inspired engines) with **Vertical Webtoon Scroll** and **Paged** modes, pinch-to-zoom, `RefererAwareNetworkImage` hotlink protection, `ts_reader.run` / `thzq` / HTMX / JSON API page extraction, and chapter navigation.
 
 ### Watch
-- **Multi-Server Episode Player (`EpisodePlayerPage`)** for Donghua, Anime, Drama &amp; Video/Audiobooks:
-  - Decodes WordPress AnimeStream `select.mirror option` base64 `<iframe>` embeds and `.server-item` / `data-video` attributes into selectable server chips (`Dailymotion`, `Ok.ru`, `StreamWish`, `Filemoon`, etc.).
-  - Direct `MP4` / `HLS (.m3u8)` playback plus dark popup-blocked iframe isolation on mobile (and one-tap external HD playback on desktop).
-  - Episode drawer, Prev/Next navigation, Auto-Play Next, and automatic `History` logging.
+- **Multi-Server Episode Player (`EpisodePlayerPage`)** with **3-Layer Video Ad Blocker (`AdBlockService`)** enabled by default:
+  1. Network & `ContentBlocker` filter blocking 37 ad/pop-under/tracker domains + CSS hiding rules.
+  2. Popup & redirect hijack lock (`onCreateWindow` deny + off-host navigation blocking).
+  3. `AT_DOCUMENT_START` shield JS neutralizing `window.open`, invisible click-trap overlays, `beforeunload` dialogs, and anti-adblock modals.
+- Compact full-width **Server Dropdown Selector** (`HD`/`SUB` badge + total count pill) right below the video player so `Auto-Play Next`, `Previous`/`Next`, and `Episodes` stay visible above the fold.
+- WordPress AnimeStream `select.mirror option` base64 `<iframe>` decoding, direct `MP4`/`HLS (.m3u8)` playback, and automatic playable episode resolution for `AniList` entries.
+
+### Anti-Bot & Verification Layer
+- **`AntiBotHttpClient`** persists per-domain cookies (`cf_clearance`), Chrome `Sec-CH-UA` headers, and learned `User-Agent` strings across restarts and image loads (`RefererAwareNetworkImage`).
+- **`VerificationWebViewDialog`** opens an interactive in-app WebView when a source requires Cloudflare/Turnstile verification, automatically capturing `cf_clearance` cookies and retrying seamlessly.
+
+### Kotatsu-Style Detail Pages & Reader Settings
+- Shared **`KotatsuDetailScaffold`** across Comics, Novels, Donghua, Anime, and Drama with blurred backdrop, split `Favourite this | ▼` pill, structured metadata card, expandable description, genre chips, and universal **`ChapterEpisodeListView`** (`Asc`/`Desc` + `List` | `Grid` | `Icon`).
+- **`ComicReaderPage` Reading Settings Sheet:** `Save page`, `Add bookmark`, `Standard | Right-to-left | Vertical | Webtoon`, two-page landscape toggle, lock rotation, smooth auto-scroll, and live color correction.
+- **`NovelReaderPage` Reading Settings Sheet:** 5 circular `Aa` swatches (`Follow app`, `Light`, `Sepia`, `Dark`, `Black`), font family selector, `Size %`, `Line spacing`, `First-line indent`, `Justify text`, `Margins dp`, `Paragraphs dp`, `Text direction`, `Scroll | Pages`, info bar, and seamless next chapter.
 
 ### Organize
 - **5-Tab Primary Navigation:** `History` → `Library` → `Sources` → `Updates` → `Settings`.
@@ -73,26 +84,17 @@
 
 ---
 
-## Live-Verified Active Sources (`scripts/verify_sources.py`)
+## Active Sources (77 Total — Illustrated Halftone Banners)
 
-Every catalog source below passed live end-to-end verification (Check 1: Catalog ≥ 5 items + covers, Check 2: Detail + ≥ 1 chapter/episode, Check 3: Readable prose ≥ 200 chars / ≥ 1 comic image / playable video embeds):
-
-| Category | Active Verified Sources (36 Total) |
+| Category | Active Sources (77 Total) |
 | :--- | :--- |
-| **Novels (14)** | `Qidian (起点中文网 • Auto-EN)`, `AllNovel`, `NovelFull`, `ReadNovelFull`, `NovelNice`, `FreeWebNovel`, `FanMTL`, `WuxiaBox`, `MTLNovel`, `Hiraeth Translation`, `SonicMTL`, `Light Novels Translations`, `NoBadNovel`, `WuxiaClick` |
+| **Novels (29)** | `Qidian (起点中文网 • Auto-EN)`, `Wuxia.click`, `Royal Road`*, `ScribbleHub`*, `WTR-Lab`*, `NovelBuddy`, `AllNovel`, `NovelFull`, `ReadNovelFull`, `NovelNice`, `FreeWebNovel`, `LibRead`, `FanMTL`, `WuxiaBox`, `MTLNovel.me`, `MTLBooks`, `LNMTL`, `Fenrir Realm`, `Novelpia`, `IndoWebNovel`, `PawRead`, `ReadOnlineFreeBook`, `SkyNovels`, `Hiraeth Translation`, `SonicMTL`, `Light Novels Translations`, `NoBadNovel`, `MeioNovels`*, `SakuraNovel`* |
 | **Comics (11)** | `AsuraScans (JSON API)`, `Weeb Central (HTMX)`, `FlameComics (JSON API)`, `MangaKatana`, `MangaHere`, `MangaRead`, `Manhwatop`, `Toonily`, `ArenaScan`, `ThunderScans`, `Kiryuu (v8)` |
-| **Donghua &amp; Anime (4)** | `AnimeXin`, `DonghuaStream`, `AniList Donghua`, `AniList Anime` |
-| **Drama (1)** | `KissKH (kisskh.is API)` |
+| **Donghua &amp; Anime (17)** | `AnimeXin`, `DonghuaStream`, `AniList Donghua` (auto-linked streams), `AniList Anime` (auto-linked streams), `NarulDonghua`, `ChikiAnimation`, `Donghua4K`, `Anime4i`, `LuciferDonghua`, `LMAnime`, `WowTopix`, `MyDonghua`, `AnimeKill`, `DonghuaNation`, `AnimeCube`, `DonghuaWorld`*, `AnimeKhor`* |
+| **Drama (14)** | `KissKH (kisskh.is / .org)`, `DramaHQ`, `KissAsia`, `KissBae`, `AsianC`, `KShow123`, `DramaNice`, `Anime-Loads AsiaLive`, `MyAsianTV`, `OnlyKDrama`, `MKVDrama`, `DramaDay`*, `OneTouchTV`, `DramaDex` |
 | **Video &amp; Membership (6)** | `YouTube (RSS)`, `Dailymotion (API)`, `Bilibili`, `Patreon`, `Buy Me a Coffee`, `Ko-fi` |
 
-<details>
-<summary>Excluded / Dead / Cloudflare Turnstile-Blocked Domains (Not Shown in Active Catalog)</summary>
-
-- **Cloudflare / Turnstile / Edge Challenged:** `mangadex.org` (API edge challenge), `royalroad.com`, `scribblehub.com`, `mangakakalot.gg`, `natomanga.com`, `rizzfables.com`, `animekhor.org`, `meionovels.com`, `sakuranovel.id`
-- **Dead / DNS / SSL / HTTP Error / Incomplete Content:** `annas-archive.org`, `bestlightnovel.com`, `chrysanthemumgarden.com`, `fenrirealm.com`, `fucknovelpia.com`, `graycity.net`, `indowebnovel.id`, `free.kolnovel.com`, `libread.com`, `lightnovelworld.org`, `lnmtl.com`, `novelbin.com`, `novelbuddy.com`, `novelfire.net`, `novelsonline.org`, `novlove.com`, `pawread.com`, `readfrom.net`, `readonlinefreebook.com`, `rewayat.club`, `risenovel.com`, `skynovels.net`, `wtr-lab.com`, `batoto (xbato.co.uk)`, `comick.live`, `demonicscans.org`, `hivetoon.com`, `mangafire.to`, `mangaread.co`, `reset-scans.org`, `vortexscans.org`, `donghuaworld.com`, `myasiantv.ac`, `iqiyi`, `wetv`
-
-*(Existing series already added by users from `mangadex.org` or `royalroad.com` retain backward-compatible tracker support.)*
-</details>
+_\* Supports interactive **Verify in App** (`VerificationWebViewDialog`) when Cloudflare challenges are active. Excluded dead/404 host: `goplay.su`._
 
 ---
 
@@ -105,8 +107,8 @@ Get the latest release from [**GitHub Releases**](https://github.com/OneShadowAK
 | **Android** | `yomitsu-android.apk` | Tap to install (updates seamlessly over older versions). Set Battery to **Unrestricted** under App Info for timely alerts. |
 | **Arch / Linux (x64)** | `yomitsu-linux-x64.tar.gz` | `tar -xzf yomitsu-linux-x64.tar.gz && ./bundle/qidian_tracker_app`. Closing minimizes to the system tray. |
 | **Windows (x64)** | `yomitsu-windows-x64.zip` | Unzip and launch `qidian_tracker_app.exe`. |
-| **macOS (Universal)** | `yomitsu-macos-universal.zip` | Unzip and drag the `.app` bundle into `/Applications`. |
-| **iOS (Unsigned)** | `yomitsu-ios-unsigned.ipa` | Sideload using AltStore, SideStore, or Sideloadly. |
+| **macOS (Universal DMG)** | `yomitsu-macos.dmg` | Mount and drag `YoMiTsu.app` into `/Applications`. If Gatekeeper warns on ad-hoc signing, run `xattr -cr /Applications/YoMiTsu.app`. |
+| **iOS / iPadOS (AltStore / SideStore / Sideloadly)** | `yomitsu-ios-unsigned.ipa` | Add one-tap source feed `https://raw.githubusercontent.com/OneShadowAK/YoMiTsu/main/altstore-source.json` in **AltStore / SideStore**, or sideload the `.ipa` with **Sideloadly / TrollStore**. |
 
 ---
 

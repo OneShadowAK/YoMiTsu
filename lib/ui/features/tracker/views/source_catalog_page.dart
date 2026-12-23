@@ -6,7 +6,10 @@ import '../../../../data/services/parsers/verified_parsers.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/scrape_result.dart';
 import '../../../core/app_theme.dart';
+import '../../../core/chapter_episode_list_view.dart';
+import '../../../core/kotatsu_detail_scaffold.dart';
 import '../../../core/referer_network_image.dart';
+import '../../../core/verification_webview_dialog.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
 
@@ -321,7 +324,22 @@ class _SourceCatalogPageState extends State<SourceCatalogPage> {
                                     runSpacing: 8,
                                     alignment: WrapAlignment.center,
                                     children: [
-                                      FilledButton.icon(
+                                      if (_challengeDetected || widget.source.requiresWebViewVerify)
+                                        FilledButton.icon(
+                                          onPressed: () async {
+                                            final ok = await VerificationWebViewDialog.show(
+                                              context,
+                                              url: widget.source.browseUrl.replaceAll('{p}', '1').replaceAll('{off}', '0'),
+                                              sourceName: widget.source.name,
+                                            );
+                                            if (ok && mounted) {
+                                              await _loadCatalog(reset: true);
+                                            }
+                                          },
+                                          icon: const Icon(Icons.verified_user_outlined),
+                                          label: const Text('Verify in App'),
+                                        ),
+                                      FilledButton.tonalIcon(
                                         onPressed: () => _loadCatalog(reset: true),
                                         icon: const Icon(Icons.refresh),
                                         label: const Text('Retry'),
@@ -528,21 +546,13 @@ class CatalogSeriesDetailPage extends StatefulWidget {
 }
 
 class _CatalogSeriesDetailPageState extends State<CatalogSeriesDetailPage> {
-  final TextEditingController _filterCtrl = TextEditingController();
   SeriesDetailPayload? _detail;
   bool _loading = true;
-  bool _newestFirst = true;
 
   @override
   void initState() {
     super.initState();
     _load();
-  }
-
-  @override
-  void dispose() {
-    _filterCtrl.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -594,214 +604,62 @@ class _CatalogSeriesDetailPageState extends State<CatalogSeriesDetailPage> {
     final d = _detail;
     final title = d?.title ?? widget.entry.title;
     final cover = d?.coverUrl ?? widget.entry.coverUrl;
-    final q = _filterCtrl.text.trim().toLowerCase();
-    var chapters = d?.chapters ?? const <SeriesTocChapter>[];
-    if (q.isNotEmpty) {
-      chapters = chapters.where((c) => c.title.toLowerCase().contains(q)).toList();
-    }
-    if (!_newestFirst) {
-      chapters = chapters.reversed.toList();
-    }
+    final rawChapters = d?.chapters ?? const <SeriesTocChapter>[];
+    final items = rawChapters
+        .map((c) => UniversalChapterItem(title: c.title, url: c.url, chapterId: c.chapterId, dateLabel: c.publishedAt))
+        .toList();
 
     return ListenableBuilder(
       listenable: widget.viewModel,
       builder: (context, _) {
         final tracked = widget.viewModel.isCanonicalIdTracked(widget.entry.canonicalId);
-        return Scaffold(
-          appBar: AppBar(title: Text(widget.source.bannerTitle)),
-          body: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        RefererAwareNetworkImage(
-                          url: cover,
-                          title: title,
-                          mediaType: widget.entry.mediaType,
-                          sourceUrl: widget.entry.urlOrId,
-                          width: 108,
-                          height: 158,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                title,
-                                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                              ),
-                              if (d?.author != null && d!.author!.isNotEmpty) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  'By ${d.author}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  Chip(
-                                    label: Text(widget.source.bannerTitle),
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  Chip(
-                                    label: Text(widget.entry.mediaType.label),
-                                    visualDensity: VisualDensity.compact,
-                                  ),
-                                  if (d?.status != null && d!.status!.isNotEmpty)
-                                    Chip(
-                                      label: Text(d.status!),
-                                      visualDensity: VisualDensity.compact,
-                                    ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 8,
-                      children: [
-                        FilledButton.icon(
-                          onPressed: tracked
-                              ? null
-                              : () async {
-                                  final err = await widget.viewModel.addNovel(
-                                    urlOrId: widget.entry.urlOrId,
-                                    mediaTypeOverride: widget.entry.mediaType,
-                                  );
-                                  if (!context.mounted) return;
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        err ?? 'Added "$title" to Library!',
-                                      ),
-                                    ),
-                                  );
-                                },
-                          icon: Icon(
-                            tracked ? Icons.check : Icons.bookmark_add_outlined,
-                          ),
-                          label: Text(
-                            tracked ? 'Tracked in Library' : '+ Track in Library',
-                          ),
-                        ),
-                        if (chapters.isNotEmpty)
-                          FilledButton.tonalIcon(
-                            onPressed: () => _openChapter(chapters.last, d!.chapters),
-                            icon: Icon(
-                              _isVideo ? Icons.play_arrow : Icons.menu_book,
-                            ),
-                            label: Text(_isVideo ? 'Watch First' : 'Read First'),
-                          ),
-                      ],
-                    ),
-                    if (d?.genres.isNotEmpty == true) ...[
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: d!.genres
-                            .take(10)
-                            .map(
-                              (g) => Chip(
-                                label: Text(g, style: const TextStyle(fontSize: 11.5)),
-                                visualDensity: VisualDensity.compact,
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ],
-                    if (d?.description != null && d!.description!.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        d.description!,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              height: 1.4,
-                            ),
-                      ),
-                    ],
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Text(
-                          _isVideo
-                              ? 'Episodes (${chapters.length})'
-                              : 'Chapters (${chapters.length})',
-                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w800,
-                              ),
-                        ),
-                        const Spacer(),
-                        TextButton.icon(
-                          onPressed: () =>
-                              setState(() => _newestFirst = !_newestFirst),
-                          icon: Icon(
-                            _newestFirst
-                                ? Icons.arrow_downward
-                                : Icons.arrow_upward,
-                            size: 16,
-                          ),
-                          label: Text(_newestFirst ? 'Newest' : 'Oldest'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: _filterCtrl,
-                      decoration: InputDecoration(
-                        labelText: _isVideo ? 'Filter episodes' : 'Filter chapters',
-                        prefixIcon: const Icon(Icons.filter_list),
-                      ),
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: 10),
-                    if (chapters.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 28),
-                        child: Text(
-                          'No chapters/episodes extracted for this entry yet. Add it to your Library to poll updates automatically.',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Theme.of(context).colorScheme.onSurfaceVariant,
-                              ),
-                        ),
-                      )
-                    else
-                      ...chapters.map(
-                        (ch) => Card(
-                          margin: const EdgeInsets.only(bottom: 6),
-                          child: ListTile(
-                            leading: Icon(
-                              _isVideo
-                                  ? Icons.play_circle_outline
-                                  : Icons.article_outlined,
-                            ),
-                            title: Text(
-                              ch.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => _openChapter(ch, d!.chapters),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+        if (_loading) {
+          return Scaffold(
+            appBar: AppBar(title: Text(widget.source.bannerTitle)),
+            body: const Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final firstToPlay = rawChapters.isNotEmpty ? rawChapters.last : null;
+        return KotatsuDetailScaffold(
+          title: title,
+          sourceLabel: widget.source.name,
+          mediaType: widget.entry.mediaType,
+          coverUrl: cover,
+          sourceUrl: widget.entry.urlOrId,
+          author: d?.author,
+          translationLabel: _isVideo ? 'English Sub' : 'English',
+          statusText: d?.status,
+          description: d?.description,
+          genres: d?.genres ?? const [],
+          chapters: items,
+          isTracked: tracked,
+          prefKeyPrefix: 'catalog_detail_${widget.source.id}',
+          onTrackToggle: tracked
+              ? null
+              : () async {
+                  final err = await widget.viewModel.addNovel(
+                    urlOrId: widget.entry.urlOrId,
+                    mediaTypeOverride: widget.entry.mediaType,
+                  );
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(err ?? 'Added "$title" to Library!')),
+                  );
+                },
+          onChapterTap: (chItem) {
+            final found = rawChapters.firstWhere(
+              (c) => c.url == chItem.url,
+              orElse: () => SeriesTocChapter(title: chItem.title, url: chItem.url, chapterId: chItem.chapterId),
+            );
+            _openChapter(found, rawChapters);
+          },
+          primaryCtaLabel: firstToPlay != null
+              ? (_isVideo ? 'Watch · ${items.last.badgeLabel}' : 'Continue · ${items.last.badgeLabel}')
+              : 'No ${_isVideo ? 'episodes' : 'chapters'}',
+          onPrimaryCta: () {
+            if (firstToPlay != null) _openChapter(firstToPlay, rawChapters);
+          },
         );
       },
     );

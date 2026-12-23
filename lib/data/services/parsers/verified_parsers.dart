@@ -536,3 +536,239 @@ List<String> parseMangaKatanaImages(String htmlBody, String pageUrl) {
   }
   return urls;
 }
+
+// ---------------------------------------------------------------------------
+// 6. AnimeStream / Themesia `.bsx` Catalog Parser (AnimeXin, DonghuaStream, etc.)
+// ---------------------------------------------------------------------------
+
+List<CatalogEntry> parseAnimeStreamCatalogHtml(
+  String htmlBody,
+  String baseUrl,
+  String siteName,
+  MediaType mediaType,
+) {
+  final doc = html_parser.parse(htmlBody);
+  final out = <CatalogEntry>[];
+  final seen = <String>{};
+  for (final card in doc.querySelectorAll('.listupd .bsx, .bsx, article.bs')) {
+    final link = card.querySelector('a[href]');
+    if (link == null) continue;
+    final href = _resolveUrl(baseUrl, link.attributes['href']);
+    if (!href.startsWith('http') || !seen.add(href)) continue;
+    final title = (card.querySelector('.tt')?.text ??
+            link.attributes['title'] ??
+            card.querySelector('img')?.attributes['alt'] ??
+            link.text)
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (title.isEmpty) continue;
+    final cover = HtmlImageExtractor.extractFirstFromContainer(card, baseUrl);
+    final ep = card.querySelector('.epx, .epxs, .status, .typez')?.text
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    out.add(
+      CatalogEntry(
+        urlOrId: href,
+        canonicalId: href,
+        title: title,
+        subtitle: (ep != null && ep.isNotEmpty) ? ep : siteName,
+        coverUrl: cover,
+        mediaType: mediaType,
+        providerType: ProviderType.custom,
+        siteName: siteName,
+      ),
+    );
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// 7. Wuxia.click Next.js `__NEXT_DATA__` + CDN Cover Extractor
+// ---------------------------------------------------------------------------
+
+List<CatalogEntry> parseWuxiaClickCatalogHtml(String htmlBody, String baseUrl) {
+  final out = <CatalogEntry>[];
+  final seen = <String>{};
+
+  void collectFromJson(Object? node) {
+    if (node is Map<String, Object?>) {
+      final slug = node['slug'] as String?;
+      final title = (node['title'] ?? node['name']) as String?;
+      final rawCover = (node['coverUrl'] ??
+              node['cover_url'] ??
+              node['cover'] ??
+              node['image'] ??
+              node['poster'])
+          as String?;
+      if (slug != null &&
+          slug.isNotEmpty &&
+          title != null &&
+          title.trim().isNotEmpty &&
+          rawCover != null &&
+          rawCover.isNotEmpty) {
+        final href = 'https://wuxia.click/novel/$slug';
+        if (seen.add(href)) {
+          final cover = rawCover.startsWith('http')
+              ? rawCover
+              : _resolveUrl('https://wuxia.click/', rawCover);
+          final chCount = node['chapterCount'] ?? node['chapter_count'];
+          out.add(
+            CatalogEntry(
+              urlOrId: href,
+              canonicalId: 'wuxiaclick:$slug',
+              title: title.trim(),
+              subtitle: chCount != null ? '$chCount Chapters' : 'WUXIA.CLICK',
+              coverUrl: cover.startsWith('http') ? cover : null,
+              mediaType: MediaType.novel,
+              providerType: ProviderType.custom,
+              siteName: 'WUXIA.CLICK',
+            ),
+          );
+        }
+      }
+      for (final v in node.values) {
+        collectFromJson(v);
+      }
+    } else if (node is List<Object?>) {
+      for (final item in node) {
+        collectFromJson(item);
+      }
+    }
+  }
+
+  final ndMatch = RegExp(
+    r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>',
+    dotAll: true,
+  ).firstMatch(htmlBody);
+  if (ndMatch != null) {
+    try {
+      final decoded = jsonDecode(ndMatch.group(1)!);
+      collectFromJson(decoded);
+    } catch (_) {}
+  }
+
+  // Fallback to DOM cards (skipping blurred backdrop imgs without `alt`).
+  if (out.isEmpty) {
+    final doc = html_parser.parse(htmlBody);
+    for (final a in doc.querySelectorAll('a[href^="/novel/"], a[href*="wuxia.click/novel/"]')) {
+      final href = _resolveUrl(baseUrl, a.attributes['href']);
+      if (href.isEmpty || !seen.add(href)) continue;
+      final title = (a.querySelector('h3, h2, .title')?.text ??
+              a.querySelector('img[alt]')?.attributes['alt'] ??
+              a.attributes['title'] ??
+              a.text)
+          .replaceAll(RegExp(r'\s+'), ' ')
+          .replaceAll(RegExp(r'\s+cover$', caseSensitive: false), '')
+          .trim();
+      if (title.isEmpty || title.length < 2) continue;
+      final imgs = a.querySelectorAll('img');
+      String? cover;
+      for (final img in imgs) {
+        final cls = img.attributes['class'] ?? '';
+        if (cls.contains('blur-2xl')) continue;
+        cover = HtmlImageExtractor.extractFromElement(img, baseUrl);
+        if (cover != null) break;
+      }
+      out.add(
+        CatalogEntry(
+          urlOrId: href,
+          canonicalId: href,
+          title: title,
+          subtitle: 'WUXIA.CLICK',
+          coverUrl: cover,
+          mediaType: MediaType.novel,
+          providerType: ProviderType.custom,
+          siteName: 'WUXIA.CLICK',
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// 8. Generic `__NEXT_DATA__` Novel Catalog (WTR-Lab, NovelBuddy.me)
+// ---------------------------------------------------------------------------
+
+List<CatalogEntry> parseNextDataNovelCatalog(
+  String htmlBody,
+  String baseUrl,
+  String siteName,
+) {
+  final out = <CatalogEntry>[];
+  final seen = <String>{};
+  final ndMatch = RegExp(
+    r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>',
+    dotAll: true,
+  ).firstMatch(htmlBody);
+  if (ndMatch == null) return out;
+
+  void walk(Object? node) {
+    if (node is Map<String, Object?>) {
+      final slug = node['slug'] as String?;
+      final rawId = node['raw_id'] ?? node['id'];
+      final data = node['data'] is Map<String, Object?>
+          ? node['data'] as Map<String, Object?>
+          : null;
+      final title = (node['title'] ??
+              node['name'] ??
+              data?['title'] ??
+              data?['name'])
+          ?.toString()
+          .trim();
+      final rawCover = (node['cover'] ??
+              node['cover_url'] ??
+              node['image'] ??
+              node['thumbnail'] ??
+              data?['image'])
+          ?.toString()
+          .trim();
+      if (slug != null &&
+          slug.isNotEmpty &&
+          title != null &&
+          title.length >= 2 &&
+          rawCover != null &&
+          rawCover.isNotEmpty) {
+        final String href;
+        if (baseUrl.contains('wtr-lab.com') && rawId != null) {
+          href = 'https://wtr-lab.com/en/novel/$rawId/$slug';
+        } else if (baseUrl.contains('novelbuddy')) {
+          href = 'https://novelbuddy.me/novel/$slug';
+        } else {
+          href = _resolveUrl(baseUrl, '/novel/$slug');
+        }
+        if (seen.add(href)) {
+          final cover = rawCover.startsWith('http')
+              ? rawCover
+              : _resolveUrl(baseUrl, rawCover);
+          out.add(
+            CatalogEntry(
+              urlOrId: href,
+              canonicalId: href,
+              title: title,
+              subtitle: siteName,
+              coverUrl: cover.startsWith('http') ? cover : null,
+              mediaType: MediaType.novel,
+              providerType: ProviderType.custom,
+              siteName: siteName,
+            ),
+          );
+        }
+      }
+      for (final v in node.values) {
+        if (out.length >= 40) return;
+        walk(v);
+      }
+    } else if (node is List<Object?>) {
+      for (final item in node) {
+        if (out.length >= 40) return;
+        walk(item);
+      }
+    }
+  }
+
+  try {
+    walk(jsonDecode(ndMatch.group(1)!));
+  } catch (_) {}
+  return out;
+}

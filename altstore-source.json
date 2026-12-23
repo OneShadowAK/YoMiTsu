@@ -1,0 +1,39 @@
+{
+  "name": "YoMiTsu",
+  "identifier": "com.oneshadowak.yomitsu.source",
+  "subtitle": "Read • Watch • Track",
+  "description": "Official AltStore & SideStore source for YoMiTsu (ヨミツ) — cross-platform tracker, catalog browser, and built-in reader & ad-blocked player for Novels, Comics, Donghua, Anime, Drama & Creator Feeds.",
+  "iconURL": "https://raw.githubusercontent.com/OneShadowAK/YoMiTsu/main/assets/app_icon.png",
+  "website": "https://github.com/OneShadowAK/YoMiTsu",
+  "tintColor": "#00E5FF",
+  "apps": [
+    {
+      "name": "YoMiTsu (ヨミツ)",
+      "bundleIdentifier": "com.qidiantracker.qidianTrackerApp",
+      "developerName": "OneShadowAK",
+      "subtitle": "Read • Watch • Track",
+      "localizedDescription": "Track releases and read/watch Novels, Comics, Donghua, Anime & Drama with built-in 3-layer ad blocking, Kotatsu-style reader settings, and Qidian CN→EN auto-translation.",
+      "iconURL": "https://raw.githubusercontent.com/OneShadowAK/YoMiTsu/main/assets/app_icon.png",
+      "tintColor": "#00E5FF",
+      "category": "entertainment",
+      "versions": [
+        {
+          "version": "1.6.0",
+          "buildVersion": "8",
+          "date": "2026-12-24",
+          "localizedDescription": "AntiBotHttpClient + interactive Verification WebView, fixed AnimeXin/DonghuaStream/AniList/Wuxia.click, 77 sources & halftone banners, 3-layer video ad blocker, dropdown server selector, Asc/Desc + List/Grid/Icon chapters, Kotatsu-style detail & Comic/Novel reading settings, macOS DMG & AltStore feed.",
+          "downloadURL": "https://github.com/OneShadowAK/YoMiTsu/releases/download/v1.6.0/yomitsu-ios-unsigned.ipa",
+          "size": 0,
+          "minOSVersion": "13.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocalNetworkUsageDescription": "YoMiTsu connects to source catalogs and feeds you choose to track."
+        }
+      }
+    }
+  ],
+  "news": []
+}

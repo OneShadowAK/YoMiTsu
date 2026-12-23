@@ -2,23 +2,28 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../../../data/services/ad_block_service.dart';
 import '../../../../data/services/catalogs/catalog_service.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../core/app_theme.dart';
+import '../../../core/chapter_episode_list_view.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
 
 /// Multi-server episode player for Donghua, Anime, Drama, and Video/Audiobook streams.
 ///
-/// Supports direct MP4 / HLS `.m3u8` streams (`video_player`), WordPress AnimeStream
-/// decoded `select.mirror` base64 `<iframe>` embeds displayed as selectable server chips,
-/// strict popup/redirect blocking inside the embedded player, Prev/Next navigation,
-/// episode drawer, Auto-Play Next, and automatic `reading_history` persistence.
+/// Features:
+/// - **3-Layer Video Ad Blocker** (`AdBlockService`): `ContentBlocker` rules, popup/redirect
+///   hijack lock (`onCreateWindow` deny), and `AT_DOCUMENT_START` shield JS, with a live
+///   blocked-count shield toggle in the toolbar.
+/// - **Compact Full-Width Server Dropdown Selector** right below the player so
+///   `Auto-Play Next`, `Previous`/`Next`, and `Episodes` stay visible above the fold.
+/// - **Universal `ChapterEpisodeListView`** (`Asc`/`Desc` + `List`/`Grid`/`Icon`).
 class EpisodePlayerPage extends StatefulWidget {
   const EpisodePlayerPage({
     super.key,
@@ -59,13 +64,14 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
   List<VideoStreamSource> _streams = const [];
   int _selectedServerIndex = 0;
   bool _loading = true;
+  int _webReloadSeed = 0;
 
   VideoPlayerController? _videoCtrl;
-  WebViewController? _webCtrl;
 
   bool get _supportsNativeVideo =>
       Platform.isAndroid || Platform.isIOS || Platform.isMacOS;
-  bool get _supportsWebView => Platform.isAndroid || Platform.isIOS;
+  bool get _supportsInAppWebView =>
+      Platform.isAndroid || Platform.isIOS || Platform.isMacOS || Platform.isWindows;
 
   @override
   void initState() {
@@ -73,6 +79,8 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
     _currentUrl = widget.initialUrl;
     _currentTitle = widget.initialTitle;
     _autoPlayNext = widget.viewModel.settings.autoPlayNextEpisode;
+    unawaited(AdBlockService.instance.ensureLoaded());
+    AdBlockService.instance.resetSessionCounter();
     _loadEpisode(_currentUrl, _currentTitle);
   }
 
@@ -101,7 +109,6 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
   Future<void> _loadEpisode(String url, String title) async {
     await _videoCtrl?.dispose();
     _videoCtrl = null;
-    _webCtrl = null;
 
     setState(() {
       _currentUrl = url;
@@ -141,10 +148,12 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
     if (index < 0 || index >= _streams.length) return;
     await _videoCtrl?.dispose();
     _videoCtrl = null;
-    _webCtrl = null;
 
     final stream = _streams[index];
-    setState(() => _selectedServerIndex = index);
+    setState(() {
+      _selectedServerIndex = index;
+      _webReloadSeed++;
+    });
 
     if (stream.isDirectStream && _supportsNativeVideo) {
       try {
@@ -160,47 +169,21 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
           return;
         }
         setState(() => _videoCtrl = ctrl);
-        return;
       } catch (_) {
-        // Fallback to isolated embed WebView below.
-      }
-    }
-
-    if (_supportsWebView) {
-      final allowedHost = Uri.tryParse(stream.url)?.host.toLowerCase() ?? '';
-      final web = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(Colors.black)
-        ..setNavigationDelegate(
-          NavigationDelegate(
-            onNavigationRequest: (req) {
-              // Popup/ad-redirect blocker: keep navigation scoped to embed host.
-              final targetHost = Uri.tryParse(req.url)?.host.toLowerCase() ?? '';
-              if (allowedHost.isNotEmpty &&
-                  targetHost.isNotEmpty &&
-                  targetHost != allowedHost &&
-                  !targetHost.endsWith('.$allowedHost')) {
-                return NavigationDecision.prevent;
-              }
-              return NavigationDecision.navigate;
-            },
-          ),
-        );
-      // Wrap isolated iframe in dark container when URL is an embed player.
-      final htmlDoc = '''<!DOCTYPE html>
-<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
-iframe{border:0;width:100%;height:100%}</style></head>
-<body><iframe src="${stream.url}" allowfullscreen allow="autoplay; fullscreen; encrypted-media"></iframe></body></html>''';
-      await web.loadHtmlString(htmlDoc, baseUrl: stream.url);
-      if (mounted) {
-        setState(() => _webCtrl = web);
+        // Falls through cleanly to isolated InAppWebView player below.
       }
     }
   }
 
+  String _isolatedEmbedHtml(String embedUrl) => '''<!DOCTYPE html>
+<html><head><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
+iframe{border:0;width:100%;height:100%}</style></head>
+<body><iframe src="$embedUrl" allowfullscreen allow="autoplay; fullscreen; encrypted-media" referrerpolicy="origin"></iframe></body></html>''';
+
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final activeStream = _streams.isNotEmpty
         ? _streams[_selectedServerIndex.clamp(0, _streams.length - 1)]
         : null;
@@ -209,6 +192,17 @@ iframe{border:0;width:100%;height:100%}</style></head>
     final nextEp = (idx >= 0 && idx + 1 < widget.episodes.length)
         ? widget.episodes[idx + 1]
         : null;
+
+    final epItems = widget.episodes
+        .map(
+          (e) => UniversalChapterItem(
+            title: e.displayTitle,
+            url: e.url,
+            chapterId: e.chapterId,
+            isCompleted: e.url == _currentUrl,
+          ),
+        )
+        .toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFF070910),
@@ -232,6 +226,32 @@ iframe{border:0;width:100%;height:100%}</style></head>
           ],
         ),
         actions: [
+          // Live 3-Layer Video Ad Blocker Shield Toggle + Counter Badge
+          ValueListenableBuilder<bool>(
+            valueListenable: AdBlockService.instance.enabledNotifier,
+            builder: (context, enabled, _) => ValueListenableBuilder<int>(
+              valueListenable: AdBlockService.instance.blockedCountNotifier,
+              builder: (context, blocked, _) => IconButton(
+                tooltip: enabled
+                    ? 'Ad Blocker ON ($blocked blocked) — tap to toggle'
+                    : 'Ad Blocker OFF — tap to enable',
+                onPressed: () {
+                  AdBlockService.instance.setEnabled(!enabled);
+                  setState(() => _webReloadSeed++);
+                },
+                icon: Badge(
+                  isLabelVisible: enabled && blocked > 0,
+                  label: Text('$blocked'),
+                  backgroundColor: AppTheme.completedGreen,
+                  textColor: Colors.black,
+                  child: Icon(
+                    enabled ? Icons.shield : Icons.shield_outlined,
+                    color: enabled ? AppTheme.completedGreen : Colors.white54,
+                  ),
+                ),
+              ),
+            ),
+          ),
           if (widget.episodes.isNotEmpty)
             Builder(
               builder: (ctx) => IconButton(
@@ -257,20 +277,21 @@ iframe{border:0;width:100%;height:100%}</style></head>
           ? null
           : Drawer(
               child: SafeArea(
-                child: ListView.builder(
-                  itemCount: widget.episodes.length,
-                  itemBuilder: (context, i) {
-                    final ep = widget.episodes[i];
-                    return ListTile(
-                      selected: ep.url == _currentUrl,
-                      leading: const Icon(Icons.play_circle_outline),
-                      title: Text(ep.displayTitle),
-                      onTap: () {
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: SingleChildScrollView(
+                    child: ChapterEpisodeListView(
+                      items: epItems,
+                      mediaType: widget.mediaType,
+                      fallbackCoverUrl: widget.coverUrl,
+                      sourceUrl: widget.seriesUrl,
+                      prefKeyPrefix: 'player_drawer_eps',
+                      onItemTap: (item) {
                         Navigator.pop(context);
-                        _loadEpisode(ep.url, ep.title);
+                        _loadEpisode(item.url, item.title);
                       },
-                    );
-                  },
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -284,76 +305,100 @@ iframe{border:0;width:100%;height:100%}</style></head>
               child: _loading
                   ? const CircularProgressIndicator()
                   : _videoCtrl != null && _videoCtrl!.value.isInitialized
-                      ? Stack(
-                          alignment: Alignment.bottomCenter,
-                          children: [
-                            VideoPlayer(_videoCtrl!),
-                            VideoProgressIndicator(
-                              _videoCtrl!,
-                              allowScrubbing: true,
-                              colors: const VideoProgressColors(
-                                playedColor: AppTheme.amberGlow,
-                              ),
-                            ),
-                            Positioned(
-                              bottom: 12,
-                              left: 12,
-                              child: IconButton.filled(
-                                onPressed: () {
-                                  if (_videoCtrl!.value.isPlaying) {
-                                    _videoCtrl!.pause();
-                                  } else {
-                                    _videoCtrl!.play();
-                                  }
-                                  setState(() {});
-                                },
-                                icon: Icon(
-                                  _videoCtrl!.value.isPlaying
-                                      ? Icons.pause
-                                      : Icons.play_arrow,
-                                ),
-                              ),
-                            ),
-                          ],
-                        )
-                      : _webCtrl != null
-                          ? WebViewWidget(controller: _webCtrl!)
+                      ? _buildNativeVideoPlayer()
+                      : (_supportsInAppWebView && activeStream != null)
+                          ? _buildAdBlockedInAppWebView(activeStream)
                           : _desktopPlayerFallback(activeStream),
             ),
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               children: [
+                // Compact full-width Server Dropdown Selector (keeps controls above the fold!)
                 if (_streams.isNotEmpty) ...[
-                  Text(
-                    'Playback Servers (${_streams.length})',
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Colors.white70,
-                          fontWeight: FontWeight.w700,
+                  DropdownButtonFormField<int>(
+                    key: ValueKey('srv_dd_${_streams.length}_$_selectedServerIndex'),
+                    initialValue: _selectedServerIndex.clamp(0, _streams.length - 1),
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: 'Server (${_streams.length})',
+                      prefixIcon: Icon(
+                        (activeStream?.isDirectStream ?? false)
+                            ? Icons.hd
+                            : Icons.subtitles_outlined,
+                        color: AppTheme.amberGlow,
+                      ),
+                      suffixIcon: Padding(
+                        padding: const EdgeInsets.only(right: 10),
+                        child: Chip(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          label: Text(
+                            '${_streams.length}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: List.generate(_streams.length, (i) {
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      filled: true,
+                      fillColor: scheme.surfaceContainerHigh,
+                    ),
+                    items: List.generate(_streams.length, (i) {
                       final s = _streams[i];
-                      return ChoiceChip(
-                        avatar: Icon(
-                          s.isDirectStream ? Icons.hd_outlined : Icons.dns_outlined,
-                          size: 16,
+                      return DropdownMenuItem<int>(
+                        value: i,
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: (s.isDirectStream
+                                        ? AppTheme.completedGreen
+                                        : scheme.primary)
+                                    .withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                s.isDirectStream ? 'HD' : 'SUB',
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: s.isDirectStream
+                                      ? AppTheme.completedGreen
+                                      : scheme.primary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                s.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
-                        label: Text(s.label),
-                        selected: i == _selectedServerIndex,
-                        onSelected: (_) => _activateServer(i),
                       );
                     }),
+                    onChanged: (idx) {
+                      if (idx != null) _activateServer(idx);
+                    },
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                 ],
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
+                  dense: true,
                   title: const Text('Auto-Play Next Episode'),
                   value: _autoPlayNext,
                   onChanged: (v) {
@@ -363,7 +408,6 @@ iframe{border:0;width:100%;height:100%}</style></head>
                     );
                   },
                 ),
-                const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
@@ -387,37 +431,101 @@ iframe{border:0;width:100%;height:100%}</style></head>
                     ),
                   ],
                 ),
-                if (widget.episodes.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-                  Text(
-                    'Episodes (${widget.episodes.length})',
-                    style: Theme.of(context).textTheme.titleMedium,
+                if (epItems.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  ChapterEpisodeListView(
+                    items: epItems,
+                    mediaType: widget.mediaType,
+                    fallbackCoverUrl: widget.coverUrl,
+                    sourceUrl: widget.seriesUrl,
+                    prefKeyPrefix: 'player_inline_eps',
+                    showSearch: epItems.length > 10,
+                    onItemTap: (item) => _loadEpisode(item.url, item.title),
                   ),
-                  const SizedBox(height: 8),
-                  ...widget.episodes.map((ep) {
-                    final active = ep.url == _currentUrl;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Card(
-                        color: active
-                            ? Theme.of(context).colorScheme.primaryContainer
-                            : null,
-                        child: ListTile(
-                          leading: Icon(
-                            active ? Icons.play_arrow : Icons.play_circle_outline,
-                          ),
-                          title: Text(ep.displayTitle),
-                          onTap: () => _loadEpisode(ep.url, ep.title),
-                        ),
-                      ),
-                    );
-                  }),
                 ],
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildNativeVideoPlayer() {
+    return Stack(
+      alignment: Alignment.bottomCenter,
+      children: [
+        VideoPlayer(_videoCtrl!),
+        VideoProgressIndicator(
+          _videoCtrl!,
+          allowScrubbing: true,
+          colors: const VideoProgressColors(playedColor: AppTheme.amberGlow),
+        ),
+        Positioned(
+          bottom: 12,
+          left: 12,
+          child: IconButton.filled(
+            onPressed: () {
+              if (_videoCtrl!.value.isPlaying) {
+                _videoCtrl!.pause();
+              } else {
+                _videoCtrl!.play();
+              }
+              setState(() {});
+            },
+            icon: Icon(
+              _videoCtrl!.value.isPlaying ? Icons.pause : Icons.play_arrow,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAdBlockedInAppWebView(VideoStreamSource stream) {
+    final allowedHost = Uri.tryParse(stream.url)?.host ?? '';
+    final adBlock = AdBlockService.instance;
+    final adEnabled = adBlock.enabledNotifier.value;
+
+    return InAppWebView(
+      key: ValueKey('player_${_webReloadSeed}_${stream.url}'),
+      initialData: InAppWebViewInitialData(
+        data: _isolatedEmbedHtml(stream.url),
+        baseUrl: WebUri(stream.url),
+      ),
+      initialSettings: InAppWebViewSettings(
+        javaScriptEnabled: true,
+        mediaPlaybackRequiresUserGesture: false,
+        allowsInlineMediaPlayback: true,
+        supportMultipleWindows: true, // caught and denied by onCreateWindow
+        javaScriptCanOpenWindowsAutomatically: false,
+        contentBlockers: adBlock.buildContentBlockers(),
+      ),
+      initialUserScripts: adBlock.buildInitialUserScripts(),
+      onCreateWindow: (_, _) async {
+        // Layer 2: deny every popup / target="_blank" window.
+        adBlock.recordBlocked();
+        return false;
+      },
+      shouldOverrideUrlLoading: (_, navAction) async {
+        final target = navAction.request.url?.toString() ?? '';
+        final allow = AdBlockService.shouldAllowNavigation(
+          targetUrl: target,
+          allowedHost: allowedHost,
+          adBlockEnabled: adEnabled,
+        );
+        if (!allow) {
+          adBlock.recordBlocked();
+          return NavigationActionPolicy.CANCEL;
+        }
+        return NavigationActionPolicy.ALLOW;
+      },
+      onReceivedError: (_, req, _) {
+        final u = req.url.toString();
+        if (adEnabled && AdBlockService.isAdUrl(u)) {
+          adBlock.recordBlocked();
+        }
+      },
     );
   }
 
@@ -436,8 +544,8 @@ iframe{border:0;width:100%;height:100%}</style></head>
           const SizedBox(height: 10),
           Text(
             stream?.isDirectStream == true
-                ? 'Direct HD stream decoded! Play externally on desktop.'
-                : 'Popup-blocked embed player runs natively on Android & iOS. Play externally or copy server URL on desktop.',
+                ? 'Direct HD stream decoded! Play externally on Linux desktop.'
+                : '3-Layer Ad-Blocked embedded player runs natively on Android, iOS, macOS & Windows. Play selected server externally on Linux.',
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white70),
           ),

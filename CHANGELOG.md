@@ -2,6 +2,38 @@
 
 All notable changes to **YoMiTsu (ヨミツ)** (*Read • Watch • Track*) are documented in this file.
 
+## v1.6.0 — 2026-12-24
+
+### ✨ New Features & Source Expansion (77 Total Active Sources)
+- Added **`AntiBotHttpClient`** (`lib/data/services/anti_bot_http_client.dart`) centralizing realistic Chrome `User-Agent`, `Sec-CH-UA`, `Sec-CH-UA-Platform`, `Accept-Language`, per-source `Referer`, and persistent per-domain cookies (`cf_clearance`) across catalogs, readers, and `RefererAwareNetworkImage`.
+- Added **`VerificationWebViewDialog`** (`lib/ui/core/verification_webview_dialog.dart`) powered by `flutter_inappwebview`: when a site presents Cloudflare/Turnstile verification, users can complete the check once in-app and automatically save `cf_clearance` + `navigator.userAgent` for seamless retry.
+- **Fixed Existing Sources:**
+  - `AnimeXin` (`animexin.dev`) pagination fixed from `/anime/page/{p}/` to `/anime/?page={p}&order=popular|update`.
+  - `DonghuaStream` (`donghuastream.org`) pagination fixed from `/pagg/{p}/` to `/anime/?page={p}&order=popular|update`.
+  - `AniList Anime` & `AniList Donghua` fixed with paginated GraphQL `Page(page: $page, perPage: 30)` queries (`country: "CN"` / `"JP"`, `sort: POPULARITY_DESC`), **plus automatic playable episode linking** from working AnimeStream providers (`AnimeXin`, `DonghuaStream`, `NarulDonghua`, `LMAnime`, `Anime4i`).
+  - `Wuxia.click` fixed to extract full catalog cards & CDN cover posters (`cdn.wuxiaworld.eu`) directly from Next.js `__NEXT_DATA__` payloads.
+- **Added 42 New Requested Sources** (total **77** with custom `800×250` dark halftone banners):
+  - **Novels (29 total):** Added `NovelBuddy`, `LNMTL`, `Fenrir Realm`, `Novelpia`, `IndoWebNovel`, `LibRead`, `MeioNovels`, `MTLBooks`, `PawRead`, `ReadOnlineFreeBook`, `Royal Road`, `SakuraNovel`, `ScribbleHub`, `SkyNovels`, and `WTR-Lab`.
+  - **Donghua & Anime (17 total):** Added `NarulDonghua`, `ChikiAnimation`, `DonghuaWorld`, `Donghua4K`, `WowTopix`, `MyDonghua`, `Anime4i`, `LuciferDonghua`, `AnimeKill`, `DonghuaNation`, `AnimeCube`, `LMAnime`, and `AnimeKhor`.
+  - **Drama (14 total):** Added `DramaHQ`, `KissAsia`, `KissBae`, `AsianC`, `KShow123`, `DramaNice`, `Anime-Loads AsiaLive`, `MyAsianTV`, `OnlyKDrama`, `MKVDrama`, `DramaDay`, `OneTouchTV`, and `DramaDex`. *(Excluded `goplay.su` returning HTTP 404.)*
+
+### 🛡️ 3-Layer Video Ad Blocker & Player UX
+- Added **`AdBlockService`** (`lib/data/services/ad_block_service.dart`), enabled by default with a live blocked-count shield badge in `EpisodePlayerPage` and toggle in Settings:
+  1. Network & `ContentBlocker` filter blocking 37 ad/pop-under/tracker domains + CSS hiding rules.
+  2. Popup & redirect hijack lock (`onCreateWindow` deny + off-host navigation blocking).
+  3. `AT_DOCUMENT_START` shield JS neutralizing `window.open`, invisible high-`z-index` click traps, `beforeunload` dialogs, and anti-adblock modals.
+- Replaced the multi-row server button grid in `EpisodePlayerPage` with a compact full-width **Server Dropdown Selector** (`HD`/`SUB` icon, active title, server count pill).
+- Added reusable **`ChapterEpisodeListView`** (`Asc`/`Desc` sort toggle + `List` | `Grid` | `Icon` view modes, persisted via `SharedPreferences`) across all media types.
+
+### 🎨 Kotatsu-Style Detail Page & Reader Settings
+- Rebuilt `SeriesDetailPage` and `CatalogSeriesDetailPage` around **`KotatsuDetailScaffold`**: blurred cover backdrop, split `Favourite this | ▼` pill, rating pill, structured metadata card (`Source`, `Author`/`Studio`, `Translation`/`Subtitle`, 5-star `Rating`, `State`, `Chapters`/`Episodes`, `Progress %`), expandable description, genre chips, and docked `Continue` bar.
+- Upgraded **`ComicReaderPage`** with a tap-to-toggle translucent HUD, M3 page scrubber bar, and full **Comic Reading Settings** sheet (`Save page`, `Add bookmark`, `Standard | Right-to-left | Vertical | Webtoon`, two-page landscape toggle, lock rotation, smooth auto-scroll, and live brightness/contrast/warmth/grayscale/invert color correction).
+- Upgraded **`NovelReaderPage`** with a tap-to-toggle HUD and full **Novel Reading Settings** sheet (`5 Aa swatches`, `Book's own | Serif | Sans-serif | My font`, `Size %`, `Line spacing`, `First-line indent`, `Justify text`, `Margins dp`, `Paragraphs dp`, `Text direction`, `Scroll | Pages`, info bar, and seamless next chapter).
+
+### 🍎 macOS DMG, iOS IPA & AltStore/SideStore Feed
+- Upgraded `build-apple` CI on `macos-14` (`timeout-minutes: 45`) to ad-hoc sign `YoMiTsu.app` and package compressed **`yomitsu-macos.dmg`** alongside **`yomitsu-ios-unsigned.ipa`**, plus `workflow_dispatch` inputs (`target_tag`, `apple_only`) for targeted Apple rebuilds.
+- Added **`altstore-source.json`** for one-tap SideStore/AltStore installation & updates and updated macOS self-updater scripts to mount/install `.dmg` bundles automatically (`xattr -cr`).
+
 ## v1.5.0 — 2026-12-24
 
 ### 🔌 Verified Sources & Parser Engines (QuickNovel + Kotatsu-Redo)
