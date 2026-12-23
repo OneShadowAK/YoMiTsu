@@ -19,6 +19,16 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// Workaround for upstream AGP/Kotlin Lint crash (`NoSuchMethodError: JavaDocParser.parseDataItem`)
+// inside plugin `lintVitalAnalyzeRelease` tasks such as `:webview_flutter_android`.
+subprojects {
+    tasks.configureEach {
+        if (name.startsWith("lintVital")) {
+            enabled = false
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
