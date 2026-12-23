@@ -4,6 +4,8 @@ enum MediaType {
   donghua('donghua', 'Donghua', 'Donghua'),
   anime('anime', 'Anime', 'Anime'),
   comic('comic', 'Comic', 'Comics'),
+  drama('drama', 'Drama', 'Drama'),
+  video('video', 'Video', 'Video'),
   custom('custom', 'Custom', 'Custom');
 
   const MediaType(this.dbValue, this.label, this.pluralLabel);
@@ -16,7 +18,9 @@ enum MediaType {
     return switch (raw?.toLowerCase()) {
       'donghua' => MediaType.donghua,
       'anime' => MediaType.anime,
-      'comic' || 'manga' || 'manhwa' => MediaType.comic,
+      'comic' || 'manga' || 'manhwa' || 'manhua' => MediaType.comic,
+      'drama' => MediaType.drama,
+      'video' || 'audiobook' || 'membership' => MediaType.video,
       'custom' => MediaType.custom,
       _ => MediaType.novel,
     };

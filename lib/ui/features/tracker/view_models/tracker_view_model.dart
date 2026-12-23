@@ -7,11 +7,14 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../data/repositories/tracker_repository.dart';
 import '../../../../data/services/app_update_service.dart';
+import '../../../../data/services/catalogs/catalog_service.dart';
+import '../../../../data/services/catalogs/source_registry.dart';
 import '../../../../data/services/local_database_service.dart';
 import '../../../../domain/models/app_settings.dart';
 import '../../../../domain/models/chapter_release.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/novel.dart';
+import '../../../../domain/models/reading_history_entry.dart';
 import '../../../../domain/models/scrape_result.dart';
 
 enum LibrarySort {
@@ -113,8 +116,26 @@ class TrackerViewModel extends ChangeNotifier {
   String _releaseSearchQuery = '';
   String get releaseSearchQuery => _releaseSearchQuery;
 
-  String _appVersion = '1.2.0';
+  String _appVersion = '1.3.0';
   String get appVersion => _appVersion;
+
+  UpdateDownloadProgress _updateDownload = const UpdateDownloadProgress();
+  UpdateDownloadProgress get updateDownload => _updateDownload;
+
+  List<ReadingHistoryEntry> _history = const [];
+  List<ReadingHistoryEntry> get history => _history;
+
+  MediaType? _historyMediaFilter;
+  MediaType? get historyMediaFilter => _historyMediaFilter;
+
+  String _historySearchQuery = '';
+  String get historySearchQuery => _historySearchQuery;
+
+  int _dbSizeBytes = 0;
+  int get dbSizeBytes => _dbSizeBytes;
+
+  int _cacheSizeBytes = 0;
+  int get cacheSizeBytes => _cacheSizeBytes;
 
   bool get shouldShowWhatsNew =>
       _settings.lastSeenAppVersion != _appVersion;
@@ -148,7 +169,9 @@ class TrackerViewModel extends ChangeNotifier {
       _pinnedSourceIds = await _repository.getPinnedSourceIds();
       await reloadData();
       _restartDesktopTimerIfNeeded();
-      unawaited(checkForAppUpdate(force: false));
+      if (_settings.autoCheckUpdatesOnLaunch) {
+        unawaited(checkForAppUpdate(force: false));
+      }
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -176,7 +199,32 @@ class TrackerViewModel extends ChangeNotifier {
       novelId: _releaseNovelFilterId,
       search: _releaseSearchQuery,
     );
+    _history = await _repository.listHistory(
+      mediaTypeFilter: _historyMediaFilter,
+      search: _historySearchQuery,
+    );
+    _dbSizeBytes = await _repository.getDatabaseSizeBytes();
+    _cacheSizeBytes = await _computeCacheSizeBytes();
     notifyListeners();
+  }
+
+  Future<int> _computeCacheSizeBytes() async {
+    try {
+      final tmp = await getTemporaryDirectory();
+      var total = 0;
+      if (tmp.existsSync()) {
+        await for (final entity in tmp.list(recursive: true, followLinks: false)) {
+          if (entity is File) {
+            try {
+              total += await entity.length();
+            } catch (_) {}
+          }
+        }
+      }
+      return total;
+    } catch (_) {
+      return 0;
+    }
   }
 
   void toggleGridView() {
@@ -304,6 +352,189 @@ class TrackerViewModel extends ChangeNotifier {
         donghuaOnly: donghuaOnly,
         mediaType: mediaType,
       );
+
+  Future<CatalogResult> fetchCatalog({
+    required SourceDefinition source,
+    String query = '',
+    CatalogSort sort = CatalogSort.popular,
+    String? genre,
+  }) =>
+      _repository.fetchCatalog(
+        source: source,
+        query: query,
+        sort: sort,
+        genre: genre,
+      );
+
+  Future<NovelChapterContent> fetchNovelChapter(String url) =>
+      _repository.fetchNovelChapter(url);
+
+  Future<ComicChapterPages> fetchComicPages(String url, {String? chapterId}) =>
+      _repository.fetchComicPages(url, chapterId: chapterId);
+
+  Future<List<VideoStreamSource>> fetchVideoStreams(String url) =>
+      _repository.fetchVideoStreams(url);
+
+  Future<String?> translateTextToEnglish(String text) =>
+      _repository.translateTextToEnglish(text);
+
+  Future<void> setHistoryMediaFilter(MediaType? mediaType) async {
+    _historyMediaFilter = mediaType;
+    _history = await _repository.listHistory(
+      mediaTypeFilter: _historyMediaFilter,
+      search: _historySearchQuery,
+    );
+    notifyListeners();
+  }
+
+  void setHistorySearchQuery(String query) {
+    _historySearchQuery = query;
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 220), () async {
+      _history = await _repository.listHistory(
+        mediaTypeFilter: _historyMediaFilter,
+        search: _historySearchQuery,
+      );
+      notifyListeners();
+    });
+  }
+
+  Future<void> recordHistory({
+    required String seriesKey,
+    required String sourceId,
+    required MediaType mediaType,
+    required String seriesTitle,
+    String? translatedSeriesTitle,
+    String? coverUrl,
+    String? seriesUrl,
+    required String itemTitle,
+    String? translatedItemTitle,
+    required String itemUrl,
+    double progressPercent = 0.0,
+  }) async {
+    await _repository.upsertHistoryEntry(
+      seriesKey: seriesKey,
+      sourceId: sourceId,
+      mediaType: mediaType,
+      seriesTitle: seriesTitle,
+      translatedSeriesTitle: translatedSeriesTitle,
+      coverUrl: coverUrl,
+      seriesUrl: seriesUrl,
+      itemTitle: itemTitle,
+      translatedItemTitle: translatedItemTitle,
+      itemUrl: itemUrl,
+      progressPercent: progressPercent,
+    );
+    _history = await _repository.listHistory(
+      mediaTypeFilter: _historyMediaFilter,
+      search: _historySearchQuery,
+    );
+    notifyListeners();
+  }
+
+  Future<void> deleteHistoryEntry(int historyId) async {
+    await _repository.deleteHistoryEntry(historyId);
+    _history = await _repository.listHistory(
+      mediaTypeFilter: _historyMediaFilter,
+      search: _historySearchQuery,
+    );
+    notifyListeners();
+  }
+
+  Future<void> clearHistory() async {
+    await _repository.clearHistory();
+    _history = const [];
+    _dbSizeBytes = await _repository.getDatabaseSizeBytes();
+    notifyListeners();
+  }
+
+  Future<void> clearLocalCache() async {
+    try {
+      final tmp = await getTemporaryDirectory();
+      if (tmp.existsSync()) {
+        await for (final entity in tmp.list(followLinks: false)) {
+          if (entity.path.contains('universal_release_tracker_update')) continue;
+          try {
+            await entity.delete(recursive: true);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    _cacheSizeBytes = await _computeCacheSizeBytes();
+    notifyListeners();
+  }
+
+  Future<void> updateReaderAndUpdaterSettings({
+    bool? autoCheckUpdatesOnLaunch,
+    String? defaultNovelTheme,
+    double? defaultNovelFontSize,
+    bool? autoTranslateChinese,
+    String? defaultComicMode,
+    bool? autoPlayNextEpisode,
+  }) async {
+    _settings = _settings.copyWith(
+      autoCheckUpdatesOnLaunch:
+          autoCheckUpdatesOnLaunch ?? _settings.autoCheckUpdatesOnLaunch,
+      defaultNovelTheme: defaultNovelTheme ?? _settings.defaultNovelTheme,
+      defaultNovelFontSize: defaultNovelFontSize ?? _settings.defaultNovelFontSize,
+      autoTranslateChinese: autoTranslateChinese ?? _settings.autoTranslateChinese,
+      defaultComicMode: defaultComicMode ?? _settings.defaultComicMode,
+      autoPlayNextEpisode: autoPlayNextEpisode ?? _settings.autoPlayNextEpisode,
+    );
+    await _repository.saveSettings(_settings);
+    notifyListeners();
+  }
+
+  Future<UpdateDownloadProgress> startUpdateDownload() async {
+    final info = _availableUpdate;
+    if (info == null) {
+      return const UpdateDownloadProgress(
+        state: UpdateDownloadState.error,
+        errorMessage: 'No update info available.',
+      );
+    }
+    if (_updateDownload.state == UpdateDownloadState.downloading) {
+      return _updateDownload;
+    }
+    final res = await _repository.downloadUpdateAsset(
+      info,
+      onProgress: (progress) {
+        _updateDownload = progress;
+        notifyListeners();
+      },
+    );
+    _updateDownload = res;
+    notifyListeners();
+    return res;
+  }
+
+  Future<({bool ok, String? error})> installDownloadedUpdate() async {
+    final path = _updateDownload.filePath;
+    if (path == null || path.isEmpty) {
+      return (ok: false, error: 'Update file has not been downloaded yet.');
+    }
+    _updateDownload = UpdateDownloadProgress(
+      state: UpdateDownloadState.installing,
+      fraction: 1.0,
+      downloadedBytes: _updateDownload.downloadedBytes,
+      totalBytes: _updateDownload.totalBytes,
+      filePath: path,
+    );
+    notifyListeners();
+    final res = await _repository.installAndRestartUpdate(path);
+    if (!res.ok) {
+      _updateDownload = UpdateDownloadProgress(
+        state: UpdateDownloadState.error,
+        fraction: 1.0,
+        downloadedBytes: _updateDownload.downloadedBytes,
+        totalBytes: _updateDownload.totalBytes,
+        filePath: path,
+        errorMessage: res.error,
+      );
+      notifyListeners();
+    }
+    return res;
+  }
 
   Future<NovelCheckOutcome?> checkSingleNovel(int novelId) async {
     if (_isCheckingAll || _checkingNovelIds.contains(novelId)) return null;

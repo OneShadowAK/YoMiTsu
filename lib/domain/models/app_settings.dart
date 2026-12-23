@@ -25,6 +25,12 @@ class AppSettings {
     this.quietHoursEnabled = false,
     this.quietHoursStartHour = 23,
     this.quietHoursEndHour = 7,
+    this.autoCheckUpdatesOnLaunch = true,
+    this.defaultNovelTheme = 'midnight',
+    this.defaultNovelFontSize = 18.0,
+    this.autoTranslateChinese = true,
+    this.defaultComicMode = 'webtoon',
+    this.autoPlayNextEpisode = true,
     this.lastGlobalCheckAt,
     this.lastAppUpdateCheckAt,
     this.lastNotifiedAppVersion,
@@ -39,6 +45,12 @@ class AppSettings {
   final bool quietHoursEnabled;
   final int quietHoursStartHour;
   final int quietHoursEndHour;
+  final bool autoCheckUpdatesOnLaunch;
+  final String defaultNovelTheme; // midnight | amoled | sepia | light
+  final double defaultNovelFontSize; // 14..28
+  final bool autoTranslateChinese;
+  final String defaultComicMode; // webtoon | paged
+  final bool autoPlayNextEpisode;
   final String? lastGlobalCheckAt;
   final String? lastAppUpdateCheckAt;
   final String? lastNotifiedAppVersion;
@@ -67,6 +79,12 @@ class AppSettings {
     bool? quietHoursEnabled,
     int? quietHoursStartHour,
     int? quietHoursEndHour,
+    bool? autoCheckUpdatesOnLaunch,
+    String? defaultNovelTheme,
+    double? defaultNovelFontSize,
+    bool? autoTranslateChinese,
+    String? defaultComicMode,
+    bool? autoPlayNextEpisode,
     String? lastGlobalCheckAt,
     String? lastAppUpdateCheckAt,
     String? lastNotifiedAppVersion,
@@ -81,6 +99,13 @@ class AppSettings {
       quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
       quietHoursStartHour: quietHoursStartHour ?? this.quietHoursStartHour,
       quietHoursEndHour: quietHoursEndHour ?? this.quietHoursEndHour,
+      autoCheckUpdatesOnLaunch:
+          autoCheckUpdatesOnLaunch ?? this.autoCheckUpdatesOnLaunch,
+      defaultNovelTheme: defaultNovelTheme ?? this.defaultNovelTheme,
+      defaultNovelFontSize: defaultNovelFontSize ?? this.defaultNovelFontSize,
+      autoTranslateChinese: autoTranslateChinese ?? this.autoTranslateChinese,
+      defaultComicMode: defaultComicMode ?? this.defaultComicMode,
+      autoPlayNextEpisode: autoPlayNextEpisode ?? this.autoPlayNextEpisode,
       lastGlobalCheckAt: lastGlobalCheckAt ?? this.lastGlobalCheckAt,
       lastAppUpdateCheckAt: lastAppUpdateCheckAt ?? this.lastAppUpdateCheckAt,
       lastNotifiedAppVersion: lastNotifiedAppVersion ?? this.lastNotifiedAppVersion,

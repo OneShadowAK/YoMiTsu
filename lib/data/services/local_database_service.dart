@@ -9,6 +9,7 @@ import '../../domain/models/app_settings.dart';
 import '../../domain/models/chapter_release.dart';
 import '../../domain/models/media_type.dart';
 import '../../domain/models/novel.dart';
+import '../../domain/models/reading_history_entry.dart';
 import '../../domain/models/scrape_result.dart';
 import 'providers/series_identifier.dart';
 import 'qidian_parser.dart';
@@ -60,7 +61,7 @@ class LocalDatabaseService {
   });
 
   static const String _dbFileName = 'qidian_tracker.db';
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
 
   static const List<({String bookId, String aliasEn})> defaultSeedNovels = [
     (bookId: '1042108416', aliasEn: 'The Primordial Law'),
@@ -115,11 +116,13 @@ class LocalDatabaseService {
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) await _migrateV1ToV2(db);
           if (oldVersion < 3) await _migrateV2ToV3(db);
+          if (oldVersion < 4) await _migrateV3ToV4(db);
         },
         onOpen: (db) async {
           await _createSchemaV3(db);
           await _migrateV1ToV2(db);
           await _migrateV2ToV3(db);
+          await _migrateV3ToV4(db);
           await _seedDefaultsOnce(db);
         },
       ),
@@ -250,6 +253,34 @@ class LocalDatabaseService {
     await _ensureColumn(db, 'chapter_releases', 'translated_title', 'TEXT');
   }
 
+  Future<void> _migrateV3ToV4(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS reading_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        series_key TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        media_type TEXT NOT NULL DEFAULT 'novel',
+        series_title TEXT NOT NULL,
+        translated_series_title TEXT,
+        cover_url TEXT,
+        series_url TEXT,
+        item_title TEXT NOT NULL,
+        translated_item_title TEXT,
+        item_url TEXT NOT NULL,
+        progress_percent REAL NOT NULL DEFAULT 0,
+        last_opened_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_history_series_item
+        ON reading_history (series_key, item_url)
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_history_last_opened
+        ON reading_history (last_opened_at DESC)
+    ''');
+  }
+
   Future<void> _seedDefaultsOnce(Database db) async {
     final rows = await db.query(
       'app_meta',
@@ -310,6 +341,14 @@ class LocalDatabaseService {
       quietHoursEnabled: map['quiet_hours_enabled'] == '1',
       quietHoursStartHour: qStart.clamp(0, 23),
       quietHoursEndHour: qEnd.clamp(0, 23),
+      autoCheckUpdatesOnLaunch: map['auto_check_updates_on_launch'] != '0',
+      defaultNovelTheme: map['default_novel_theme'] ?? 'midnight',
+      defaultNovelFontSize:
+          (double.tryParse(map['default_novel_font_size'] ?? '') ?? 18.0)
+              .clamp(14.0, 28.0),
+      autoTranslateChinese: map['auto_translate_chinese'] != '0',
+      defaultComicMode: map['default_comic_mode'] ?? 'webtoon',
+      autoPlayNextEpisode: map['auto_play_next_episode'] != '0',
       lastGlobalCheckAt: map['last_global_check_at'],
       lastAppUpdateCheckAt: map['last_app_update_check_at'],
       lastNotifiedAppVersion: map['last_notified_app_version'],
@@ -336,6 +375,12 @@ class LocalDatabaseService {
       await put('quiet_hours_enabled', settings.quietHoursEnabled ? '1' : '0');
       await put('quiet_hours_start', settings.quietHoursStartHour.clamp(0, 23).toString());
       await put('quiet_hours_end', settings.quietHoursEndHour.clamp(0, 23).toString());
+      await put('auto_check_updates_on_launch', settings.autoCheckUpdatesOnLaunch ? '1' : '0');
+      await put('default_novel_theme', settings.defaultNovelTheme);
+      await put('default_novel_font_size', settings.defaultNovelFontSize.clamp(14.0, 28.0).toString());
+      await put('auto_translate_chinese', settings.autoTranslateChinese ? '1' : '0');
+      await put('default_comic_mode', settings.defaultComicMode);
+      await put('auto_play_next_episode', settings.autoPlayNextEpisode ? '1' : '0');
       if (settings.lastGlobalCheckAt != null) {
         await put('last_global_check_at', settings.lastGlobalCheckAt!);
       }
@@ -566,10 +611,13 @@ class LocalDatabaseService {
 
   Future<String> exportTrackedJson() async {
     final novels = await listNovels();
+    final history = await listHistory(limit: 500);
+    final pinned = await getPinnedSourceIds();
     final payload = {
       'schema': 'universal_release_tracker_backup',
       'version': schemaVersion,
       'exported_at': _nowIso(),
+      'pinned_sources': pinned.toList(),
       'series': novels.map((n) {
         return {
           'book_id': n.bookId,
@@ -583,6 +631,22 @@ class LocalDatabaseService {
           'source_site_name': n.sourceSiteName,
         };
       }).toList(),
+      'reading_history': history.map((h) {
+        return {
+          'series_key': h.seriesKey,
+          'source_id': h.sourceId,
+          'media_type': h.mediaType.dbValue,
+          'series_title': h.seriesTitle,
+          'translated_series_title': h.translatedSeriesTitle,
+          'cover_url': h.coverUrl,
+          'series_url': h.seriesUrl,
+          'item_title': h.itemTitle,
+          'translated_item_title': h.translatedItemTitle,
+          'item_url': h.itemUrl,
+          'progress_percent': h.progressPercent,
+          'last_opened_at': h.lastOpenedAt,
+        };
+      }).toList(),
     };
     return const JsonEncoder.withIndent('  ').convert(payload);
   }
@@ -590,8 +654,20 @@ class LocalDatabaseService {
   Future<ImportBackupSummary> importTrackedJson(String jsonString) async {
     final Object? decoded = jsonDecode(jsonString);
     final List<Object?> rawSeries;
+    List<Object?> rawHistory = const [];
     if (decoded is Map<String, Object?> && decoded['series'] is List<Object?>) {
       rawSeries = decoded['series']! as List<Object?>;
+      if (decoded['reading_history'] is List<Object?>) {
+        rawHistory = decoded['reading_history']! as List<Object?>;
+      }
+      if (decoded['pinned_sources'] is List<Object?>) {
+        final existingPinned = await getPinnedSourceIds();
+        final mergedPinned = {
+          ...existingPinned,
+          ...(decoded['pinned_sources']! as List<Object?>).whereType<String>(),
+        };
+        await savePinnedSourceIds(mergedPinned);
+      }
     } else if (decoded is List<Object?>) {
       rawSeries = decoded;
     } else {
@@ -636,6 +712,28 @@ class LocalDatabaseService {
         skipped++;
       }
     }
+
+    for (final h in rawHistory) {
+      if (h is! Map<String, Object?>) continue;
+      final seriesKey = (h['series_key'] as String?)?.trim() ?? '';
+      final itemUrl = (h['item_url'] as String?)?.trim() ?? '';
+      if (seriesKey.isEmpty || itemUrl.isEmpty) continue;
+      await upsertHistoryEntry(
+        seriesKey: seriesKey,
+        sourceId: (h['source_id'] as String?) ?? 'universal_web',
+        mediaType: MediaType.fromDb(h['media_type'] as String?),
+        seriesTitle: (h['series_title'] as String?) ?? seriesKey,
+        translatedSeriesTitle: h['translated_series_title'] as String?,
+        coverUrl: h['cover_url'] as String?,
+        seriesUrl: h['series_url'] as String?,
+        itemTitle: (h['item_title'] as String?) ?? 'Chapter',
+        translatedItemTitle: h['translated_item_title'] as String?,
+        itemUrl: itemUrl,
+        progressPercent: (h['progress_percent'] as num?)?.toDouble() ?? 0.0,
+        lastOpenedAt: h['last_opened_at'] as String?,
+      );
+    }
+
     return ImportBackupSummary(importedCount: imported, skippedCount: skipped);
   }
 
@@ -939,6 +1037,118 @@ class LocalDatabaseService {
       LIMIT 1
     ''', [releaseId]);
     return rows.isEmpty ? null : ChapterRelease.fromMap(rows.first);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Reading / Watching History (SQLite v4)
+  // ---------------------------------------------------------------------------
+
+  Future<void> upsertHistoryEntry({
+    required String seriesKey,
+    required String sourceId,
+    required MediaType mediaType,
+    required String seriesTitle,
+    String? translatedSeriesTitle,
+    String? coverUrl,
+    String? seriesUrl,
+    required String itemTitle,
+    String? translatedItemTitle,
+    required String itemUrl,
+    double progressPercent = 0.0,
+    String? lastOpenedAt,
+  }) async {
+    final db = await _getDb();
+    final now = (lastOpenedAt != null && lastOpenedAt.isNotEmpty)
+        ? lastOpenedAt
+        : _nowIso();
+    await db.execute('''
+      INSERT INTO reading_history (
+        series_key, source_id, media_type, series_title, translated_series_title,
+        cover_url, series_url, item_title, translated_item_title, item_url,
+        progress_percent, last_opened_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (series_key, item_url) DO UPDATE SET
+        source_id = excluded.source_id,
+        media_type = excluded.media_type,
+        series_title = excluded.series_title,
+        translated_series_title = COALESCE(excluded.translated_series_title, reading_history.translated_series_title),
+        cover_url = COALESCE(excluded.cover_url, reading_history.cover_url),
+        series_url = COALESCE(excluded.series_url, reading_history.series_url),
+        item_title = excluded.item_title,
+        translated_item_title = COALESCE(excluded.translated_item_title, reading_history.translated_item_title),
+        progress_percent = excluded.progress_percent,
+        last_opened_at = excluded.last_opened_at
+    ''', [
+      seriesKey,
+      sourceId,
+      mediaType.dbValue,
+      seriesTitle,
+      cleanText(translatedSeriesTitle),
+      cleanText(coverUrl),
+      cleanText(seriesUrl),
+      itemTitle,
+      cleanText(translatedItemTitle),
+      itemUrl,
+      progressPercent.clamp(0.0, 100.0),
+      now,
+    ]);
+  }
+
+  Future<List<ReadingHistoryEntry>> listHistory({
+    MediaType? mediaTypeFilter,
+    String? search,
+    int limit = 250,
+  }) async {
+    final db = await _getDb();
+    final clauses = <String>[];
+    final args = <Object?>[];
+    if (mediaTypeFilter != null) {
+      if (mediaTypeFilter == MediaType.donghua) {
+        clauses.add("media_type IN ('donghua', 'anime', 'drama')");
+      } else {
+        clauses.add('media_type = ?');
+        args.add(mediaTypeFilter.dbValue);
+      }
+    }
+    if (search != null && search.trim().isNotEmpty) {
+      final like = '%${search.trim()}%';
+      clauses.add(
+        '(series_title LIKE ? OR translated_series_title LIKE ? OR item_title LIKE ? OR translated_item_title LIKE ?)',
+      );
+      args.addAll([like, like, like, like]);
+    }
+    final where = clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
+    args.add(limit);
+    final rows = await db.rawQuery('''
+      SELECT * FROM reading_history
+      $where
+      ORDER BY last_opened_at DESC, id DESC
+      LIMIT ?
+    ''', args);
+    return rows.map(ReadingHistoryEntry.fromMap).toList();
+  }
+
+  Future<bool> deleteHistoryEntry(int historyId) async {
+    final db = await _getDb();
+    final removed = await db.delete(
+      'reading_history',
+      where: 'id = ?',
+      whereArgs: [historyId],
+    );
+    return removed > 0;
+  }
+
+  Future<void> clearHistory() async {
+    final db = await _getDb();
+    await db.delete('reading_history');
+  }
+
+  Future<int> getDatabaseSizeBytes() async {
+    final path = _resolvedPath;
+    if (path == null) return 0;
+    final f = File(path);
+    if (!f.existsSync()) return 0;
+    return f.length();
   }
 
   Future<void> close() async {

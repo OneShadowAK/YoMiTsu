@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:qidian_tracker_app/data/services/app_update_service.dart';
 
 void main() {
@@ -169,6 +172,59 @@ void main() {
       expect(parsed.first.publishedAt, equals('2026-12-23'));
       expect(parsed.first.fromLocalFallback, isFalse);
       expect(parsed.first.markdownBody, contains('Kotatsu UI'));
+    });
+
+    test('formats UpdateDownloadProgress labels and generates desktop updater scripts', () {
+      const p1 = UpdateDownloadProgress(
+        state: UpdateDownloadState.downloading,
+        fraction: 0.426,
+        downloadedBytes: 21 * 1024 * 1024,
+        totalBytes: 50 * 1024 * 1024,
+      );
+      expect(p1.percentLabel, equals('43%'));
+      expect(p1.sizeLabel, equals('21.0 / 50.0 MB'));
+
+      final linuxScript = buildDesktopUpdaterScript(
+        platform: UpdatePlatform.linux,
+        currentPid: 12345,
+        stagingDir: '/tmp/stage',
+        installDir: '/opt/tracker',
+        executablePath: '/opt/tracker/app',
+      );
+      expect(linuxScript, contains('kill -0 12345'));
+      expect(linuxScript, contains('/opt/tracker/app'));
+
+      final winScript = buildDesktopUpdaterScript(
+        platform: UpdatePlatform.windows,
+        currentPid: 999,
+        stagingDir: r'C:\Temp\stage',
+        installDir: r'C:\Apps\Tracker',
+        executablePath: r'C:\Apps\Tracker\app.exe',
+      );
+      expect(winScript, contains('tasklist'));
+      expect(winScript, contains('xcopy'));
+    });
+
+    test('extractUpdateArchive unpacks zip and blocks path traversal', () async {
+      final tmp = await Directory.systemTemp.createTemp('upd_extract_test_');
+      try {
+        final archive = Archive()
+          ..addFile(ArchiveFile('bundle/hello.txt', 5, utf8.encode('world')))
+          ..addFile(ArchiveFile('../escape.txt', 4, utf8.encode('nope')));
+        final zipBytes = ZipEncoder().encode(archive);
+        final zipFile = File(p.join(tmp.path, 'update.zip'));
+        await zipFile.writeAsBytes(zipBytes);
+
+        final stage = Directory(p.join(tmp.path, 'stage'));
+        final service = AppUpdateService();
+        await service.extractUpdateArchive(archiveFile: zipFile, stagingDir: stage);
+        service.close();
+
+        expect(File(p.join(stage.path, 'bundle/hello.txt')).readAsStringSync(), equals('world'));
+        expect(File(p.join(tmp.path, 'escape.txt')).existsSync(), isFalse);
+      } finally {
+        await tmp.delete(recursive: true);
+      }
     });
   });
 }

@@ -1,12 +1,16 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import '../../domain/models/app_settings.dart';
 import '../../domain/models/chapter_release.dart';
 import '../../domain/models/media_type.dart';
 import '../../domain/models/novel.dart';
+import '../../domain/models/reading_history_entry.dart';
 import '../../domain/models/scrape_result.dart';
 import '../services/app_update_service.dart';
+import '../services/catalogs/catalog_service.dart';
+import '../services/catalogs/source_registry.dart';
 import '../services/local_database_service.dart';
 import '../services/notification_service.dart';
 import '../services/providers/universal_scraper_service.dart';
@@ -21,17 +25,20 @@ class TrackerRepository {
     required NotificationService notificationService,
     AppUpdateService? updateService,
     TranslationService? translationService,
+    CatalogService? catalogService,
   })  : _db = databaseService,
         _scraper = scraperService,
         _notifications = notificationService,
         _updates = updateService ?? AppUpdateService(),
-        _translator = translationService ?? TranslationService();
+        _translator = translationService ?? TranslationService(),
+        _catalog = catalogService ?? CatalogService();
 
   final LocalDatabaseService _db;
   final UniversalScraperService _scraper;
   final NotificationService _notifications;
   final AppUpdateService _updates;
   final TranslationService _translator;
+  final CatalogService _catalog;
   final Random _random = Random();
 
   bool _isChecking = false;
@@ -138,6 +145,80 @@ class TrackerRepository {
         donghuaOnly: donghuaOnly,
         mediaType: mediaType,
       );
+
+  Future<CatalogResult> fetchCatalog({
+    required SourceDefinition source,
+    String query = '',
+    CatalogSort sort = CatalogSort.popular,
+    String? genre,
+  }) =>
+      _catalog.fetchCatalog(
+        source: source,
+        query: query,
+        sort: sort,
+        genre: genre,
+      );
+
+  Future<NovelChapterContent> fetchNovelChapter(String url) =>
+      _catalog.fetchNovelChapter(url);
+
+  Future<ComicChapterPages> fetchComicPages(String url, {String? chapterId}) =>
+      _catalog.fetchComicPages(url, chapterId: chapterId);
+
+  Future<List<VideoStreamSource>> fetchVideoStreams(String url) =>
+      _catalog.fetchVideoStreams(url);
+
+  Future<String?> translateTextToEnglish(String text) =>
+      _translator.translateToEnglish(text);
+
+  Future<List<ReadingHistoryEntry>> listHistory({
+    MediaType? mediaTypeFilter,
+    String? search,
+  }) =>
+      _db.listHistory(mediaTypeFilter: mediaTypeFilter, search: search);
+
+  Future<void> upsertHistoryEntry({
+    required String seriesKey,
+    required String sourceId,
+    required MediaType mediaType,
+    required String seriesTitle,
+    String? translatedSeriesTitle,
+    String? coverUrl,
+    String? seriesUrl,
+    required String itemTitle,
+    String? translatedItemTitle,
+    required String itemUrl,
+    double progressPercent = 0.0,
+  }) =>
+      _db.upsertHistoryEntry(
+        seriesKey: seriesKey,
+        sourceId: sourceId,
+        mediaType: mediaType,
+        seriesTitle: seriesTitle,
+        translatedSeriesTitle: translatedSeriesTitle,
+        coverUrl: coverUrl,
+        seriesUrl: seriesUrl,
+        itemTitle: itemTitle,
+        translatedItemTitle: translatedItemTitle,
+        itemUrl: itemUrl,
+        progressPercent: progressPercent,
+      );
+
+  Future<bool> deleteHistoryEntry(int historyId) =>
+      _db.deleteHistoryEntry(historyId);
+
+  Future<void> clearHistory() => _db.clearHistory();
+
+  Future<int> getDatabaseSizeBytes() => _db.getDatabaseSizeBytes();
+
+  Future<UpdateDownloadProgress> downloadUpdateAsset(
+    AppUpdateInfo info, {
+    void Function(UpdateDownloadProgress progress)? onProgress,
+  }) =>
+      _updates.downloadUpdateAsset(info, onProgress: onProgress);
+
+  Future<({bool ok, String? error})> installAndRestartUpdate(String filePath) =>
+      _updates.installAndRestart(downloadedFile: File(filePath));
 
   /// Translates CJK title, synopsis, and chapter titles for [novelId] and caches them in SQLite.
   Future<int> translateSeriesNow(int novelId, {bool force = false}) async {
@@ -353,6 +434,7 @@ class TrackerRepository {
     _scraper.close();
     _updates.close();
     _translator.close();
+    _catalog.close();
     await _db.close();
   }
 }

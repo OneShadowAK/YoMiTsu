@@ -44,4 +44,22 @@ abstract final class SystemBridge {
     await Clipboard.setData(ClipboardData(text: url));
     return false;
   }
+
+  /// Launches Android's system package installer for a downloaded APK via FileProvider.
+  static Future<({bool ok, String? error})> installApk(String filePath) async {
+    if (!Platform.isAndroid) {
+      return (ok: false, error: 'APK installation is only available on Android.');
+    }
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'installApk',
+        {'filePath': filePath},
+      );
+      return (ok: ok == true, error: ok == true ? null : 'Installer did not start.');
+    } on PlatformException catch (exc) {
+      return (ok: false, error: exc.message ?? exc.code);
+    } catch (exc) {
+      return (ok: false, error: '$exc');
+    }
+  }
 }

@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/github_config.dart';
+import '../../../../data/services/app_update_service.dart';
 import '../../../../data/services/system_bridge.dart';
 import '../../../../domain/models/app_settings.dart';
 import '../../../core/app_theme.dart';
 import '../view_models/tracker_view_model.dart';
+import 'onboarding_dialog.dart';
 import 'whats_new_dialog.dart';
 
 class SettingsTab extends StatelessWidget {
@@ -17,9 +19,21 @@ class SettingsTab extends StatelessWidget {
 
   final TrackerViewModel viewModel;
 
-  static const List<int> _intervals = [5, 10, 15, 30, 60];
+  static const List<({int minutes, String label})> _intervals = [
+    (minutes: 10, label: '10m'),
+    (minutes: 15, label: '15m'),
+    (minutes: 30, label: '30m'),
+    (minutes: 60, label: '1h'),
+    (minutes: 180, label: '3h'),
+  ];
 
   String _hourLabel(int hour) => '${hour.toString().padLeft(2, '0')}:00';
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+  }
 
   Future<void> _exportBackup(BuildContext context) async {
     try {
@@ -29,7 +43,7 @@ class SettingsTab extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Exported backup to:\n${result.filePath}\n(JSON also copied to clipboard)',
+            'Exported full backup (Library + History + Pinned Sources) to:\n${result.filePath}\n(JSON also copied to clipboard)',
           ),
           duration: const Duration(seconds: 5),
         ),
@@ -51,14 +65,14 @@ class SettingsTab extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Import Tracked List (.json)'),
+        title: const Text('Import Backup (.json)'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Paste backup JSON below or enter the full path to a .json backup file. Duplicates are skipped automatically.',
+                'Paste backup JSON or enter the path to a .json backup file. Series, history, and pinned sources merge safely without duplicates.',
               ),
               const SizedBox(height: 12),
               TextField(
@@ -74,7 +88,7 @@ class SettingsTab extends StatelessWidget {
                 maxLines: 6,
                 decoration: const InputDecoration(
                   labelText: 'Or paste JSON contents',
-                  hintText: '{"series": [...]}',
+                  hintText: '{"series": [...], "reading_history": [...]}',
                 ),
               ),
             ],
@@ -111,7 +125,7 @@ class SettingsTab extends StatelessWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Imported ${summary.importedCount} series (${summary.skippedCount} skipped as duplicates/invalid).',
+            'Imported ${summary.importedCount} series (${summary.skippedCount} skipped).',
           ),
         ),
       );
@@ -131,6 +145,7 @@ class SettingsTab extends StatelessWidget {
     final vm = viewModel;
     final settings = vm.settings;
     final theme = Theme.of(context);
+    final dl = vm.updateDownload;
     final isDesktop = Platform.isLinux || Platform.isWindows || Platform.isMacOS;
     final lastCheck = settings.lastGlobalCheckAt != null
         ? DateTime.tryParse(settings.lastGlobalCheckAt!)?.toLocal()
@@ -139,15 +154,191 @@ class SettingsTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // Appearance
+        // 1. App Updates & Changelog
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Appearance', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 12),
+                Text('App Updates & Changelog', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 6),
+                Text(
+                  'Installed version: v${vm.appVersion}',
+                  style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Auto-Check Updates on Launch'),
+                  subtitle: Text(
+                    'Checks ${GitHubConfig.owner}/${GitHubConfig.repo} every 6 hours.',
+                  ),
+                  value: settings.autoCheckUpdatesOnLaunch,
+                  onChanged: (v) => vm.updateReaderAndUpdaterSettings(
+                    autoCheckUpdatesOnLaunch: v,
+                  ),
+                ),
+                if (dl.state == UpdateDownloadState.downloading) ...[
+                  LinearProgressIndicator(value: dl.totalBytes > 0 ? dl.fraction : null),
+                  const SizedBox(height: 6),
+                  Text('Downloading update: ${dl.percentLabel} (${dl.sizeLabel})'),
+                  const SizedBox(height: 8),
+                ],
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: vm.isCheckingUpdate
+                          ? null
+                          : () async {
+                              final res = await vm.checkForAppUpdate(force: true);
+                              if (!context.mounted) return;
+                              final String msg;
+                              if (res.error != null) {
+                                msg = res.error!;
+                              } else if (res.info != null &&
+                                  res.info!.updateAvailable) {
+                                await vm.startUpdateDownload();
+                                return;
+                              } else {
+                                msg = 'You are up to date (v${vm.appVersion}).';
+                              }
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(msg)),
+                              );
+                            },
+                      icon: vm.isCheckingUpdate
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.system_update_alt),
+                      label: Text(
+                        vm.isCheckingUpdate ? 'Checking…' : 'Check for Updates',
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        showDialog<void>(
+                          context: context,
+                          builder: (_) => WhatsNewDialog(
+                            currentVersion: vm.appVersion,
+                            loadHistory: vm.loadChangelogHistory,
+                            isPostUpdateHighlight: false,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.article_outlined, size: 16),
+                      label: const Text('View Changelog'),
+                    ),
+                    if (dl.state == UpdateDownloadState.readyToInstall)
+                      FilledButton.icon(
+                        onPressed: () => vm.installDownloadedUpdate(),
+                        icon: const Icon(Icons.restart_alt),
+                        label: const Text('Upgrade & Restart Now'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+
+        // 2. Reader & Player Settings
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Reader & Player Settings', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 10),
+                Text('Default Novel Theme', style: theme.textTheme.labelLarge),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: const [
+                    ('midnight', 'Midnight'),
+                    ('amoled', 'AMOLED'),
+                    ('sepia', 'Sepia'),
+                    ('light', 'Light'),
+                  ].map((pair) {
+                    return ChoiceChip(
+                      label: Text(pair.$2),
+                      selected: settings.defaultNovelTheme == pair.$1,
+                      onSelected: (_) => vm.updateReaderAndUpdaterSettings(
+                        defaultNovelTheme: pair.$1,
+                      ),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Text('Default Font Size'),
+                    Expanded(
+                      child: Slider(
+                        min: 14,
+                        max: 28,
+                        divisions: 14,
+                        value: settings.defaultNovelFontSize.clamp(14.0, 28.0),
+                        label: '${settings.defaultNovelFontSize.round()}px',
+                        onChanged: (v) => vm.updateReaderAndUpdaterSettings(
+                          defaultNovelFontSize: v,
+                        ),
+                      ),
+                    ),
+                    Text('${settings.defaultNovelFontSize.round()}px'),
+                  ],
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Auto-Translate Chinese Novels (Qidian)'),
+                  subtitle: const Text(
+                    'Automatically translates CJK titles, synopses & chapters to English and caches them in SQLite.',
+                  ),
+                  value: settings.autoTranslateChinese,
+                  onChanged: (v) => vm.updateReaderAndUpdaterSettings(
+                    autoTranslateChinese: v,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text('Default Comic Reading Mode', style: theme.textTheme.labelLarge),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(
+                      value: 'webtoon',
+                      icon: Icon(Icons.view_day_outlined),
+                      label: Text('Webtoon Vertical'),
+                    ),
+                    ButtonSegment(
+                      value: 'paged',
+                      icon: Icon(Icons.menu_book_outlined),
+                      label: Text('Paged'),
+                    ),
+                  ],
+                  selected: {settings.defaultComicMode},
+                  onSelectionChanged: (sel) => vm.updateReaderAndUpdaterSettings(
+                    defaultComicMode: sel.first,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Auto-Play Next Episode'),
+                  value: settings.autoPlayNextEpisode,
+                  onChanged: (v) => vm.updateReaderAndUpdaterSettings(
+                    autoPlayNextEpisode: v,
+                  ),
+                ),
+                const Divider(),
+                Text('App Appearance', style: theme.textTheme.labelLarge),
+                const SizedBox(height: 8),
                 SegmentedButton<AppThemePreference>(
                   segments: const [
                     ButtonSegment(
@@ -175,23 +366,39 @@ class SettingsTab extends StatelessWidget {
         ),
         const SizedBox(height: 14),
 
-        // Notifications & Quiet Hours
+        // 3. Tracking & Notifications
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text('Tracking & Notifications', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
                 Text(
-                  'Notifications & Quiet Hours',
-                  style: theme.textTheme.titleMedium,
+                  isDesktop
+                      ? 'Background check interval'
+                      : 'Preferred check interval (Android WorkManager minimum is 15m)',
+                  style: theme.textTheme.labelLarge,
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: _intervals.map((item) {
+                    return ChoiceChip(
+                      label: Text(item.label),
+                      selected: settings.pollIntervalMinutes == item.minutes,
+                      onSelected: (_) => vm.updatePollInterval(item.minutes),
+                    );
+                  }).toList(),
                 ),
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Notify on initial baseline check'),
+                  title: const Text('Alert on Initial Baseline'),
                   subtitle: const Text(
-                    'When off, the first release stored for a new series is saved quietly as Baseline.',
+                    'When off, the first scraped chapter/episode is recorded quietly.',
                   ),
                   value: settings.notifyOnBaseline,
                   onChanged: vm.setNotifyOnBaseline,
@@ -201,14 +408,13 @@ class SettingsTab extends StatelessWidget {
                   title: const Text('Enable Quiet Hours'),
                   subtitle: Text(
                     settings.quietHoursEnabled
-                        ? 'Silences alerts from ${_hourLabel(settings.quietHoursStartHour)} to ${_hourLabel(settings.quietHoursEndHour)} (local time).'
+                        ? 'Silences alerts from ${_hourLabel(settings.quietHoursStartHour)} to ${_hourLabel(settings.quietHoursEndHour)}.'
                         : 'Receive notifications anytime.',
                   ),
                   value: settings.quietHoursEnabled,
                   onChanged: (v) => vm.updateQuietHours(enabled: v),
                 ),
                 if (settings.quietHoursEnabled) ...[
-                  const SizedBox(height: 6),
                   Row(
                     children: [
                       Expanded(
@@ -217,10 +423,7 @@ class SettingsTab extends StatelessWidget {
                           decoration: const InputDecoration(labelText: 'Start hour'),
                           items: List.generate(
                             24,
-                            (h) => DropdownMenuItem(
-                              value: h,
-                              child: Text(_hourLabel(h)),
-                            ),
+                            (h) => DropdownMenuItem(value: h, child: Text(_hourLabel(h))),
                           ),
                           onChanged: (v) {
                             if (v != null) vm.updateQuietHours(startHour: v);
@@ -234,10 +437,7 @@ class SettingsTab extends StatelessWidget {
                           decoration: const InputDecoration(labelText: 'End hour'),
                           items: List.generate(
                             24,
-                            (h) => DropdownMenuItem(
-                              value: h,
-                              child: Text(_hourLabel(h)),
-                            ),
+                            (h) => DropdownMenuItem(value: h, child: Text(_hourLabel(h))),
                           ),
                           onChanged: (v) {
                             if (v != null) vm.updateQuietHours(endHour: v);
@@ -246,132 +446,68 @@ class SettingsTab extends StatelessWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                 ],
-                const Divider(),
-                const SizedBox(height: 6),
-                Text(
-                  isDesktop
-                      ? 'Desktop auto-check interval'
-                      : 'Android background check schedule',
-                  style: theme.textTheme.titleSmall,
-                ),
-                const SizedBox(height: 8),
-                if (isDesktop) ...[
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _intervals.map((minutes) {
-                      final selected = settings.pollIntervalMinutes == minutes;
-                      return ChoiceChip(
-                        label: Text('$minutes min'),
-                        selected: selected,
-                        onSelected: (_) => vm.updatePollInterval(minutes),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Closing the window minimizes to the system tray so polling stays active. Use "Quit" in the tray menu to exit.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: () async {
+                        try {
+                          await vm.sendTestNotification();
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Test notification dispatched to OS.'),
+                            ),
+                          );
+                        } catch (exc) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Notification error: $exc')),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.notifications_active_outlined),
+                      label: const Text('Test Notification'),
                     ),
-                  ),
-                ] else
-                  Text(
-                    'WorkManager runs every 15 minutes when connected, even when the app is closed or swiped away.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: () async {
-                    try {
-                      await vm.sendTestNotification();
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Test notification dispatched to OS.'),
-                        ),
-                      );
-                    } catch (exc) {
-                      if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('Notification error: $exc')),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.notifications_active_outlined),
-                  label: const Text('Test Notification'),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        // Android Battery Optimization Tip
-        if (Platform.isAndroid) ...[
-          const SizedBox(height: 14),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.battery_saver_outlined,
-                        color: AppTheme.pendingAmber,
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Battery Optimization Tip',
-                        style: theme.textTheme.titleMedium,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'To avoid delayed background notifications from Android Doze, set this app to "Unrestricted" under Battery settings.',
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
+                    if (Platform.isAndroid)
                       FilledButton.tonalIcon(
                         onPressed: SystemBridge.openBatterySettings,
                         icon: const Icon(Icons.bolt),
                         label: const Text('Battery Settings'),
                       ),
+                    if (Platform.isAndroid)
                       OutlinedButton.icon(
                         onPressed: SystemBridge.openAppSettings,
                         icon: const Icon(Icons.settings_applications_outlined),
                         label: const Text('App Info'),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ],
-
+        ),
         const SizedBox(height: 14),
 
-        // Backup & Restore
+        // 4. Storage, Cache & Backup
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Backup & Share List', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 6),
+                Text('Storage, Cache & Backup', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
                 Text(
-                  'Export your tracked series to a portable .json file or import and merge a shared list without creating duplicates.',
+                  'SQLite DB (v4): ${_formatBytes(vm.dbSizeBytes)} • Temp/Cache: ${_formatBytes(vm.cacheSizeBytes)}',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Last full check: ${lastCheck != null ? DateFormat('yyyy-MM-dd HH:mm:ss').format(lastCheck) : 'Never'}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -384,14 +520,68 @@ class SettingsTab extends StatelessWidget {
                     FilledButton.tonalIcon(
                       onPressed: () => _exportBackup(context),
                       icon: const Icon(Icons.download_outlined),
-                      label: const Text('Export Tracked List (.json)'),
+                      label: const Text('Export Full Backup (.json)'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _importBackup(context),
                       icon: const Icon(Icons.upload_file_outlined),
-                      label: const Text('Import Tracked List (.json)'),
+                      label: const Text('Import Backup (.json)'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await vm.clearLocalCache();
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Cleared image/reader cache.')),
+                        );
+                      },
+                      icon: const Icon(Icons.cleaning_services_outlined),
+                      label: const Text('Clear Image/Reader Cache'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final ok = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Clear Reading History?'),
+                            content: const Text(
+                              'This removes all entries from the History tab without affecting your tracked Library.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx, false),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppTheme.errorRose,
+                                ),
+                                onPressed: () => Navigator.pop(ctx, true),
+                                child: const Text('Clear History'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (ok == true) {
+                          await vm.clearHistory();
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Reading history cleared.')),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.delete_sweep_outlined),
+                      label: const Text('Clear History'),
                     ),
                   ],
+                ),
+                const SizedBox(height: 8),
+                SelectableText(
+                  vm.databasePath ?? 'initializing…',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontFamily: 'monospace',
+                  ),
                 ),
               ],
             ),
@@ -399,26 +589,21 @@ class SettingsTab extends StatelessWidget {
         ),
         const SizedBox(height: 14),
 
-        // App Updates (GitHub Releases)
+        // 5. About & Guide
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('App Updates', style: theme.textTheme.titleMedium),
+                Text('About & Guide', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 6),
                 Text(
-                  'Current version: v${vm.appVersion}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Checks ${GitHubConfig.owner}/${GitHubConfig.repo} automatically every 6 hours.',
+                  'Universal Release Tracker v${vm.appVersion}\n'
+                  'Inspired by Kotatsu-Redo, QuickNovel, and EverythingMoe.',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
+                    height: 1.45,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -427,88 +612,28 @@ class SettingsTab extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     FilledButton.tonalIcon(
-                      onPressed: vm.isCheckingUpdate
-                          ? null
-                          : () async {
-                              final res = await vm.checkForAppUpdate(force: true);
-                              if (!context.mounted) return;
-                              final String msg;
-                              if (res.error != null) {
-                                msg = res.error!;
-                              } else if (res.info != null &&
-                                  res.info!.updateAvailable) {
-                                msg =
-                                    'Update available: ${res.info!.tagName}! Use the banner at the top to download.';
-                              } else {
-                                msg = 'You are up to date (v${vm.appVersion}).';
-                              }
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(msg)),
-                              );
-                            },
-                      icon: vm.isCheckingUpdate
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.system_update_alt),
-                      label: Text(
-                        vm.isCheckingUpdate
-                            ? 'Checking…'
-                            : 'Check for App Updates',
-                      ),
-                    ),
-                    OutlinedButton.icon(
                       onPressed: () {
                         showDialog<void>(
                           context: context,
-                          builder: (_) => WhatsNewDialog(
-                            currentVersion: vm.appVersion,
-                            loadHistory: vm.loadChangelogHistory,
-                            isPostUpdateHighlight: false,
+                          builder: (_) => OnboardingDialog(
+                            onComplete: () => vm.completeOnboarding(),
                           ),
                         );
                       },
-                      icon: const Icon(Icons.article_outlined, size: 16),
-                      label: const Text("What's New / Changelog"),
+                      icon: const Icon(Icons.help_outline),
+                      label: const Text('Open How-to-Use Guide'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () {
-                        final uri = Uri.parse(GitHubConfig.releasesPageUrl);
-                        launchUrl(uri, mode: LaunchMode.externalApplication);
+                        launchUrl(
+                          Uri.parse(GitHubConfig.repositoryUrl),
+                          mode: LaunchMode.externalApplication,
+                        );
                       },
                       icon: const Icon(Icons.open_in_new, size: 16),
-                      label: const Text('GitHub Releases'),
+                      label: const Text('GitHub Repository'),
                     ),
                   ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-
-        // Local Storage Info
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Local Storage & Status', style: theme.textTheme.titleMedium),
-                const SizedBox(height: 10),
-                Text(
-                  'Last full check: ${lastCheck != null ? DateFormat('yyyy-MM-dd HH:mm:ss').format(lastCheck) : 'Never'}',
-                  style: theme.textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 6),
-                SelectableText(
-                  'SQLite DB (v3): ${vm.databasePath ?? 'initializing…'}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontFamily: 'monospace',
-                  ),
                 ),
               ],
             ),

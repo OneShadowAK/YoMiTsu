@@ -37,10 +37,10 @@ void main() {
     }
   });
 
-  test('pre-seeds defaults at schema v3 and persists across reopen', () async {
+  test('pre-seeds defaults at schema v4 and persists across reopen', () async {
     final initial = await db.listNovels();
     expect(initial.map((n) => n.bookId).toSet(), equals({'1042108416', '1040765595'}));
-    expect(await db.getDbVersion(), equals(3));
+    expect(await db.getDbVersion(), equals(4));
 
     await db.deleteNovel(initial.firstWhere((n) => n.bookId == '1042108416').id);
     await db.close();
@@ -131,7 +131,7 @@ void main() {
       overrideFactory: databaseFactoryFfi,
     );
     await upgraded.init();
-    expect(await upgraded.getDbVersion(), equals(3));
+    expect(await upgraded.getDbVersion(), equals(4));
 
     final novel = (await upgraded.listNovels()).first;
     expect(novel.bookId, equals('1042108416'));
@@ -268,5 +268,61 @@ void main() {
     await reopened.init();
     expect((await reopened.loadSettings()).lastSeenAppVersion, equals('1.2.0'));
     await reopened.close();
+  });
+
+  test('migrates v3 -> v4, deduplicates reading_history, and persists reader/player settings', () async {
+    await db.upsertHistoryEntry(
+      seriesKey: '1042108416',
+      sourceId: 'qidian',
+      mediaType: MediaType.novel,
+      seriesTitle: '元始法则',
+      translatedSeriesTitle: 'The Primordial Law',
+      itemTitle: '第1章',
+      itemUrl: 'https://m.qidian.com/chapter/1042108416/1/',
+      progressPercent: 30,
+      lastOpenedAt: '2026-12-23T10:00:00Z',
+    );
+    await db.upsertHistoryEntry(
+      seriesKey: '1042108416',
+      sourceId: 'qidian',
+      mediaType: MediaType.novel,
+      seriesTitle: '元始法则',
+      itemTitle: '第1章',
+      itemUrl: 'https://m.qidian.com/chapter/1042108416/1/',
+      progressPercent: 85,
+      lastOpenedAt: '2026-12-23T12:00:00Z',
+    );
+
+    final history = await db.listHistory();
+    expect(history.length, equals(1));
+    expect(history.first.progressPercent, equals(85));
+    expect(history.first.displaySeriesTitle, equals('The Primordial Law'));
+
+    final backup = await db.exportTrackedJson();
+    expect(backup, contains('"reading_history"'));
+
+    await db.clearHistory();
+    expect(await db.listHistory(), isEmpty);
+
+    await db.importTrackedJson(backup);
+    final restored = await db.listHistory();
+    expect(restored.length, equals(1));
+
+    final prefs = (await db.loadSettings()).copyWith(
+      autoCheckUpdatesOnLaunch: false,
+      defaultNovelTheme: 'sepia',
+      defaultNovelFontSize: 22.0,
+      autoTranslateChinese: false,
+      defaultComicMode: 'paged',
+      autoPlayNextEpisode: false,
+    );
+    await db.saveSettings(prefs);
+    final loaded = await db.loadSettings();
+    expect(loaded.autoCheckUpdatesOnLaunch, isFalse);
+    expect(loaded.defaultNovelTheme, equals('sepia'));
+    expect(loaded.defaultNovelFontSize, equals(22.0));
+    expect(loaded.autoTranslateChinese, isFalse);
+    expect(loaded.defaultComicMode, equals('paged'));
+    expect(loaded.autoPlayNextEpisode, isFalse);
   });
 }

@@ -4,12 +4,14 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../data/services/catalogs/source_registry.dart';
 import '../../../../data/services/system_bridge.dart';
 import '../../../../domain/models/chapter_release.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/novel.dart';
 import '../../../core/app_theme.dart';
 import '../view_models/tracker_view_model.dart';
+import 'history_tab.dart';
 
 enum _LangView { english, bilingual, original }
 
@@ -354,6 +356,57 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      if (_chapters.isNotEmpty || novel.latestChapterUrl != null)
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.amberGlow,
+                            foregroundColor: const Color(0xFF141829),
+                          ),
+                          onPressed: () {
+                            final src = inferSourceForUrl(
+                              novel.pageUrl,
+                              mediaType: novel.mediaType,
+                            );
+                            final items = _chapters
+                                .map(
+                                  (c) => ViewerChapterItem(
+                                    title: c.chapterTitle,
+                                    translatedTitle: c.translatedTitle,
+                                    url: c.targetUrl,
+                                    chapterId: c.chapterId,
+                                  ),
+                                )
+                                .toList();
+                            final first = _chapters.isNotEmpty ? _chapters.first : null;
+                            openInBuiltInViewer(
+                              context: context,
+                              viewModel: widget.viewModel,
+                              mediaType: novel.mediaType,
+                              seriesKey: novel.bookId,
+                              sourceId: src.id,
+                              seriesTitle: enTitle,
+                              translatedSeriesTitle: novel.translatedTitle,
+                              coverUrl: novel.coverUrl,
+                              seriesUrl: novel.pageUrl,
+                              itemTitle: first?.chapterTitle ??
+                                  novel.latestChapterTitle ??
+                                  enTitle,
+                              translatedItemTitle: first?.translatedTitle,
+                              itemUrl: first?.targetUrl ??
+                                  novel.latestChapterUrl ??
+                                  novel.pageUrl,
+                              chapterId: first?.chapterId,
+                              chapterList: items,
+                            );
+                          },
+                          icon: const Icon(Icons.play_arrow, size: 18),
+                          label: Text(
+                            novel.mediaType == MediaType.novel ||
+                                    novel.mediaType == MediaType.comic
+                                ? 'Read Now'
+                                : 'Watch Now',
+                          ),
+                        ),
                       FilledButton.icon(
                         onPressed: isChecking
                             ? null
@@ -570,7 +623,38 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Card(
                     child: ListTile(
-                      onTap: () => _openUrl(ch.targetUrl),
+                      onTap: () {
+                        final src = inferSourceForUrl(
+                          novel.pageUrl,
+                          mediaType: novel.mediaType,
+                        );
+                        final items = _chapters
+                            .map(
+                              (c) => ViewerChapterItem(
+                                title: c.chapterTitle,
+                                translatedTitle: c.translatedTitle,
+                                url: c.targetUrl,
+                                chapterId: c.chapterId,
+                              ),
+                            )
+                            .toList();
+                        openInBuiltInViewer(
+                          context: context,
+                          viewModel: widget.viewModel,
+                          mediaType: novel.mediaType,
+                          seriesKey: novel.bookId,
+                          sourceId: src.id,
+                          seriesTitle: enTitle,
+                          translatedSeriesTitle: novel.translatedTitle,
+                          coverUrl: novel.coverUrl,
+                          seriesUrl: novel.pageUrl,
+                          itemTitle: ch.chapterTitle,
+                          translatedItemTitle: ch.translatedTitle,
+                          itemUrl: ch.targetUrl,
+                          chapterId: ch.chapterId,
+                          chapterList: items,
+                        );
+                      },
                       title: Text(
                         ch.bestChapterTitle,
                         style: const TextStyle(fontWeight: FontWeight.w600),

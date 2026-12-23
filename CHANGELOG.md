@@ -2,6 +2,28 @@
 
 All notable changes to **Universal Release Tracker** are documented in this file.
 
+## v1.3.0 — 2026-12-23
+
+### ✨ New Features
+- Added a true **in-app self-updater** with streaming HTTP download, live percentage progress (`0%`–`100%` + MB transferred), and one-tap **Upgrade & Restart Now**:
+  - Android: `REQUEST_INSTALL_PACKAGES` + `FileProvider` package installer handoff over the existing signed APK.
+  - Linux / Windows / macOS: safe archive extraction (`.tar.gz` / `.zip` with zip-slip protection) and detached `.sh`/`.bat` updater script that waits for the current PID, swaps bundle files, and relaunches automatically.
+- Upgraded SQLite schema from `v3` to `v4` with the new **`reading_history`** table (`UNIQUE (series_key, item_url)`), full backups including Library + History + Pinned Sources, and expanded Settings persistence.
+- Added the new **`History`** primary tab (before **`Library`**): chronologically grouped (`Today`, `Yesterday`, `Earlier This Week`, `Older`) with cover thumbnails, progress %, category filter chips (`All`, `Novels`, `Comics`, `Donghua`, `Video`), search, delete, and one-tap resume inside the built-in reader/player.
+- Added a built-in **Novel Reader** (inspired by `QuickNovel`) with CN→EN auto-translation, Bilingual mode, font size/family/line height controls, 4 themes (`Midnight`, `AMOLED`, `Sepia`, `Daylight`), chapter drawer, and scroll-progress history tracking.
+- Added a built-in **Comic Reader** (inspired by `Kotatsu-Redo`) with Vertical Webtoon Scroll and Paged modes, pinch-to-zoom, MangaDex at-home support, and chapter navigation.
+- Added a built-in **Donghua / Drama / Video & Audiobook Player** with direct MP4/HLS (`.m3u8`) playback, embedded WebView player support on mobile, server switcher, episode drawer, and Auto-Play Next.
+- Expanded **Settings** with 5 sections: App Updates & Changelog, Reader & Player defaults, Tracking & Notifications (`10m`–`3h`), Storage/Cache/Backup controls, and About & Guide.
+
+### 🎨 UI & Design
+- Reordered navigation to **5 tabs**: `History` → `Library` → `Sources` → `Updates` → `Settings`.
+- Generated **29 bespoke `800×250` dark-slate manga/halftone illustrated source banners** (`assets/source_banners/`) with slanted uppercase condensed titles and glowing accent underline bars.
+- Added app showcase screenshots (`docs/screenshots/`) and redesigned `README.md`.
+
+### 🔌 Sources & Scrapers
+- Organized **Sources** into **5 distinct categories** with collapsible sections and pinned favorites: **Novels** (`Qidian`, `WTR-Lab`, `Royal Road`, `NovelBuddy`, `NovelHall`, `FreeWebNovel`, `ScribbleHub`), **Comics** (`AsuraScans`, `MangaDex`, `MangaFire`, `Weeb Central`, `MangaKatana`, `Manhwatop`), **Donghua & Anime** (`AnimeXin`, `DonghuaStream`, `DonghuaWorld`, `AnimeKhor`, `AniList Donghua`, `AniList Anime`), **Drama** (`KissKH`, `MyAsianTV`, `iQIYI`, `WeTV`), and **Video & Membership** (`YouTube`, `Dailymotion`, `Bilibili`, `Patreon`, `Buy Me a Coffee`, `Ko-fi`).
+- Upgraded `SourceCatalogPage` with **Popular / Latest** tabs, live search, genre filter chips, cover-poster grids, and an interactive **In-App WebView** fallback with `+ Track Current Page`.
+
 ## v1.2.0 — 2026-12-23
 
 ### ✨ New Features

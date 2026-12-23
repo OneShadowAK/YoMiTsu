@@ -1,15 +1,58 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:pub_semver/pub_semver.dart';
 
 import '../../core/github_config.dart';
+import 'system_bridge.dart';
 
 enum UpdatePlatform { android, linux, windows, macos, ios }
+
+enum UpdateDownloadState {
+  idle,
+  downloading,
+  readyToInstall,
+  installing,
+  error,
+}
+
+@immutable
+class UpdateDownloadProgress {
+  const UpdateDownloadProgress({
+    this.state = UpdateDownloadState.idle,
+    this.fraction = 0.0,
+    this.downloadedBytes = 0,
+    this.totalBytes = 0,
+    this.filePath,
+    this.errorMessage,
+  });
+
+  final UpdateDownloadState state;
+  final double fraction;
+  final int downloadedBytes;
+  final int totalBytes;
+  final String? filePath;
+  final String? errorMessage;
+
+  int get percent => (fraction.clamp(0.0, 1.0) * 100).round();
+  String get percentLabel => '$percent%';
+
+  String get sizeLabel {
+    final dlMb = (downloadedBytes / (1024 * 1024)).toStringAsFixed(1);
+    if (totalBytes > 0) {
+      final totMb = (totalBytes / (1024 * 1024)).toStringAsFixed(1);
+      return '$dlMb / $totMb MB';
+    }
+    return '$dlMb MB';
+  }
+}
 
 @immutable
 class AppUpdateInfo {
@@ -261,9 +304,9 @@ class AppUpdateService {
   Future<String> getCurrentVersion() async {
     try {
       final info = await PackageInfo.fromPlatform();
-      return info.version.isNotEmpty ? info.version : '1.2.0';
+      return info.version.isNotEmpty ? info.version : '1.3.0';
     } catch (_) {
-      return '1.2.0';
+      return '1.3.0';
     }
   }
 
@@ -373,9 +416,293 @@ class AppUpdateService {
     }
   }
 
+  /// Streams the platform release binary into a temporary directory while reporting
+  /// live download fraction, percentage, and downloaded/total bytes.
+  Future<UpdateDownloadProgress> downloadUpdateAsset(
+    AppUpdateInfo info, {
+    void Function(UpdateDownloadProgress progress)? onProgress,
+    Directory? targetDirectory,
+  }) async {
+    final uri = Uri.tryParse(info.downloadUrl);
+    if (uri == null || !uri.hasScheme) {
+      const err = UpdateDownloadProgress(
+        state: UpdateDownloadState.error,
+        errorMessage: 'Invalid update download URL.',
+      );
+      onProgress?.call(err);
+      return err;
+    }
+
+    IOSink? sink;
+    try {
+      final baseDir = targetDirectory ?? await getTemporaryDirectory();
+      final updatesDir = Directory(p.join(baseDir.path, 'universal_release_tracker_update'));
+      await updatesDir.create(recursive: true);
+
+      final rawName = uri.pathSegments.isNotEmpty
+          ? uri.pathSegments.last
+          : 'universal-release-tracker-${info.latestVersion}';
+      final safeName = rawName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+      final destFile = File(p.join(updatesDir.path, safeName));
+      if (destFile.existsSync()) {
+        await destFile.delete();
+      }
+
+      final req = http.Request('GET', uri)
+        ..headers[HttpHeaders.userAgentHeader] =
+            'UniversalReleaseTracker/${info.currentVersion} (${GitHubConfig.repositoryUrl})';
+      final response = await _client.send(req).timeout(const Duration(minutes: 2));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final fail = UpdateDownloadProgress(
+          state: UpdateDownloadState.error,
+          errorMessage: 'Download failed (HTTP ${response.statusCode}).',
+        );
+        onProgress?.call(fail);
+        return fail;
+      }
+
+      final total = response.contentLength ?? 0;
+      var received = 0;
+      var lastEmitMs = 0;
+      sink = destFile.openWrite();
+
+      onProgress?.call(
+        UpdateDownloadProgress(
+          state: UpdateDownloadState.downloading,
+          fraction: 0.0,
+          downloadedBytes: 0,
+          totalBytes: total,
+        ),
+      );
+
+      await for (final chunk in response.stream) {
+        sink.add(chunk);
+        received += chunk.length;
+        final nowMs = DateTime.now().millisecondsSinceEpoch;
+        if (nowMs - lastEmitMs >= 80 || (total > 0 && received >= total)) {
+          lastEmitMs = nowMs;
+          final frac = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
+          onProgress?.call(
+            UpdateDownloadProgress(
+              state: UpdateDownloadState.downloading,
+              fraction: frac,
+              downloadedBytes: received,
+              totalBytes: total,
+            ),
+          );
+        }
+      }
+
+      await sink.flush();
+      await sink.close();
+      sink = null;
+
+      final done = UpdateDownloadProgress(
+        state: UpdateDownloadState.readyToInstall,
+        fraction: 1.0,
+        downloadedBytes: received,
+        totalBytes: total > 0 ? total : received,
+        filePath: destFile.path,
+      );
+      onProgress?.call(done);
+      return done;
+    } catch (exc) {
+      await sink?.close();
+      final err = UpdateDownloadProgress(
+        state: UpdateDownloadState.error,
+        errorMessage: 'Download failed: $exc',
+      );
+      onProgress?.call(err);
+      return err;
+    }
+  }
+
+  /// Extracts a downloaded `.tar.gz` or `.zip` archive into [stagingDir],
+  /// guarding against path traversal entries.
+  Future<Directory> extractUpdateArchive({
+    required File archiveFile,
+    required Directory stagingDir,
+  }) async {
+    if (stagingDir.existsSync()) {
+      await stagingDir.delete(recursive: true);
+    }
+    await stagingDir.create(recursive: true);
+
+    final bytes = await archiveFile.readAsBytes();
+    final lower = archiveFile.path.toLowerCase();
+    final Archive archive;
+    if (lower.endsWith('.tar.gz') || lower.endsWith('.tgz')) {
+      final tarBytes = GZipDecoder().decodeBytes(bytes);
+      archive = TarDecoder().decodeBytes(tarBytes);
+    } else if (lower.endsWith('.zip')) {
+      archive = ZipDecoder().decodeBytes(bytes);
+    } else {
+      throw FormatException('Unsupported update archive format: ${archiveFile.path}');
+    }
+
+    final rootNorm = p.normalize(stagingDir.absolute.path);
+    for (final entry in archive) {
+      final targetPath = p.normalize(p.join(rootNorm, entry.name));
+      if (!p.isWithin(rootNorm, targetPath) && targetPath != rootNorm) {
+        continue; // ignore zip-slip path traversal entries
+      }
+      if (entry.isFile) {
+        final outFile = File(targetPath);
+        await outFile.parent.create(recursive: true);
+        final content = entry.content as List<int>;
+        await outFile.writeAsBytes(content, flush: true);
+      } else {
+        await Directory(targetPath).create(recursive: true);
+      }
+    }
+    return stagingDir;
+  }
+
+  /// Triggers OS-native install/restart after a package finishes downloading.
+  /// Returns `(ok: true, error: null)` on success. On desktop platforms, exits
+  /// cleanly after spawning the detached updater script when [exitAfterLaunch] is true.
+  Future<({bool ok, String? error})> installAndRestart({
+    required File downloadedFile,
+    UpdatePlatform? platform,
+    bool exitAfterLaunch = true,
+  }) async {
+    final target = platform ?? currentUpdatePlatform();
+    if (target == UpdatePlatform.android) {
+      return SystemBridge.installApk(downloadedFile.path);
+    }
+    if (target == UpdatePlatform.ios) {
+      return (
+        ok: false,
+        error: 'iOS unsigned IPAs must be installed via AltStore/SideStore/Sideloadly.',
+      );
+    }
+    if (target == null) {
+      return (ok: false, error: 'Unsupported platform for self-update.');
+    }
+
+    try {
+      final tempDir = await getTemporaryDirectory();
+      final stagingDir = Directory(p.join(tempDir.path, 'universal_release_tracker_stage'));
+      await extractUpdateArchive(archiveFile: downloadedFile, stagingDir: stagingDir);
+
+      // Linux tarball wraps files in `bundle/` — locate inner root if present.
+      var payloadDir = stagingDir;
+      final nestedBundle = Directory(p.join(stagingDir.path, 'bundle'));
+      if (nestedBundle.existsSync()) {
+        payloadDir = nestedBundle;
+      } else if (target == UpdatePlatform.macos) {
+        final appDir = stagingDir
+            .listSync()
+            .whereType<Directory>()
+            .where((d) => d.path.endsWith('.app'))
+            .toList();
+        if (appDir.isNotEmpty) payloadDir = appDir.first;
+      }
+
+      final executablePath = Platform.resolvedExecutable;
+      final installDir = target == UpdatePlatform.macos
+          ? File(executablePath).parent.parent.parent.path
+          : File(executablePath).parent.path;
+
+      final scriptExt = target == UpdatePlatform.windows ? 'bat' : 'sh';
+      final scriptFile = File(
+        p.join(tempDir.path, 'universal_release_tracker_apply_update.$scriptExt'),
+      );
+      final scriptContent = buildDesktopUpdaterScript(
+        platform: target,
+        currentPid: pid,
+        stagingDir: payloadDir.path,
+        installDir: installDir,
+        executablePath: executablePath,
+      );
+      await scriptFile.writeAsString(scriptContent, flush: true);
+
+      if (target == UpdatePlatform.windows) {
+        await Process.start(
+          'cmd',
+          ['/c', scriptFile.path],
+          mode: ProcessStartMode.detached,
+        );
+      } else {
+        await Process.run('chmod', ['+x', scriptFile.path]);
+        await Process.start(
+          'sh',
+          [scriptFile.path],
+          mode: ProcessStartMode.detached,
+        );
+      }
+
+      if (exitAfterLaunch) {
+        // Give the detached shell/batch script a beat to start before terminating.
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+        exit(0);
+      }
+      return (ok: true, error: null);
+    } catch (exc) {
+      return (ok: false, error: 'Failed to apply update: $exc');
+    }
+  }
+
   void close() {
     if (_ownsClient) {
       _client.close();
     }
   }
+}
+
+/// Generates a detached `.sh` (Linux/macOS) or `.bat` (Windows) self-update script
+/// that waits for [currentPid] to exit, replaces files in [installDir] with
+/// [stagingDir], and relaunches [executablePath].
+String buildDesktopUpdaterScript({
+  required UpdatePlatform platform,
+  required int currentPid,
+  required String stagingDir,
+  required String installDir,
+  required String executablePath,
+}) {
+  if (platform == UpdatePlatform.windows) {
+    final escStage = stagingDir.replaceAll('"', '');
+    final escInstall = installDir.replaceAll('"', '');
+    final escExe = executablePath.replaceAll('"', '');
+    return '''@echo off
+setlocal
+:waitloop
+tasklist /FI "PID eq $currentPid" 2>NUL | find "$currentPid" >NUL
+if "%ERRORLEVEL%"=="0" (
+  timeout /t 1 /nobreak >NUL
+  goto waitloop
+)
+xcopy /E /Y /I "$escStage\\*" "$escInstall\\" >NUL
+start "" "$escExe"
+rmdir /S /Q "$escStage" >NUL 2>&1
+del "%~f0" >NUL 2>&1
+''';
+  }
+
+  String shQuote(String s) => "'${s.replaceAll("'", "'\\''")}'";
+  final qStage = shQuote(stagingDir);
+  final qInstall = shQuote(installDir);
+  final qExe = shQuote(executablePath);
+
+  if (platform == UpdatePlatform.macos) {
+    return '''#!/bin/sh
+set -e
+while kill -0 $currentPid 2>/dev/null; do sleep 0.3; done
+rm -rf $qInstall
+cp -R $qStage $qInstall
+open -n $qInstall || (nohup $qExe >/dev/null 2>&1 &)
+rm -rf $qStage
+rm -f "\$0"
+''';
+  }
+
+  return '''#!/bin/sh
+set -e
+while kill -0 $currentPid 2>/dev/null; do sleep 0.3; done
+cp -Rf $qStage/. $qInstall/
+chmod +x $qExe || true
+nohup $qExe >/dev/null 2>&1 &
+rm -rf $qStage
+rm -f "\$0"
+''';
 }

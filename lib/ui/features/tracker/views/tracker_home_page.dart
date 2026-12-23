@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../data/services/app_update_service.dart';
 import '../view_models/tracker_view_model.dart';
+import 'history_tab.dart';
 import 'library_tab.dart';
 import 'onboarding_dialog.dart';
 import 'releases_tab.dart';
@@ -20,7 +20,8 @@ class TrackerHomePage extends StatefulWidget {
 }
 
 class _TrackerHomePageState extends State<TrackerHomePage> {
-  int _selectedIndex = 0;
+  // Primary 5-tab order: History -> Library -> Sources -> Updates -> Settings
+  int _selectedIndex = 1; // Default to Library if History is empty on first open, History is tab 0
   bool _startupPromptsChecked = false;
   bool _startupDialogOpen = false;
 
@@ -93,41 +94,145 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
   void _showUpdateDialog(AppUpdateInfo info) {
     showDialog<void>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Update Available: ${info.tagName}'),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Installed: v${info.currentVersion} → Latest: ${info.tagName}',
-                style: Theme.of(context).textTheme.labelLarge,
+      barrierDismissible: false,
+      builder: (context) => ListenableBuilder(
+        listenable: widget.viewModel,
+        builder: (context, _) {
+          final dl = widget.viewModel.updateDownload;
+          final isDownloading = dl.state == UpdateDownloadState.downloading;
+          final isReady = dl.state == UpdateDownloadState.readyToInstall;
+          final isInstalling = dl.state == UpdateDownloadState.installing;
+
+          return AlertDialog(
+            title: Text('Update Available: ${info.tagName}'),
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Installed: v${info.currentVersion} → Latest: ${info.tagName}',
+                    style: Theme.of(context).textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  SimpleMarkdownBody(markdown: info.releaseNotes),
+                  if (isDownloading || isReady || isInstalling || dl.state == UpdateDownloadState.error) ...[
+                    const SizedBox(height: 16),
+                    LinearProgressIndicator(
+                      value: isDownloading && dl.totalBytes > 0
+                          ? dl.fraction
+                          : (isReady || isInstalling ? 1.0 : null),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      switch (dl.state) {
+                        UpdateDownloadState.downloading =>
+                          'Downloading… ${dl.percentLabel} (${dl.sizeLabel})',
+                        UpdateDownloadState.readyToInstall =>
+                          'Download complete (100% • ${dl.sizeLabel}). Ready to upgrade & restart.',
+                        UpdateDownloadState.installing =>
+                          'Installing update & restarting app…',
+                        UpdateDownloadState.error =>
+                          dl.errorMessage ?? 'Update download failed.',
+                        UpdateDownloadState.idle => '',
+                      },
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(height: 12),
-              SimpleMarkdownBody(markdown: info.releaseNotes),
+            ),
+            actions: [
+              if (!isDownloading && !isInstalling)
+                TextButton(
+                  onPressed: () {
+                    if (!isReady) {
+                      widget.viewModel.dismissAvailableUpdate();
+                    }
+                    Navigator.pop(context);
+                  },
+                  child: Text(isReady ? 'Later' : 'Dismiss'),
+                ),
+              if (isReady)
+                FilledButton.icon(
+                  onPressed: () async {
+                    final res = await widget.viewModel.installDownloadedUpdate();
+                    if (!context.mounted) return;
+                    if (!res.ok) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(res.error ?? 'Upgrade failed.')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.restart_alt),
+                  label: const Text('Upgrade & Restart Now'),
+                )
+              else
+                FilledButton.icon(
+                  onPressed: isDownloading || isInstalling
+                      ? null
+                      : () => widget.viewModel.startUpdateDownload(),
+                  icon: const Icon(Icons.download),
+                  label: Text(
+                    isDownloading
+                        ? 'Downloading ${dl.percentLabel}'
+                        : 'Download & Upgrade',
+                  ),
+                ),
             ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildUpdateBanner(BuildContext context, AppUpdateInfo info) {
+    final vm = widget.viewModel;
+    final dl = vm.updateDownload;
+    final isDownloading = dl.state == UpdateDownloadState.downloading;
+    final isReady = dl.state == UpdateDownloadState.readyToInstall;
+
+    return MaterialBanner(
+      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+      leading: const Icon(Icons.system_update_alt),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            isReady
+                ? 'Update ${info.tagName} ready (100% • ${dl.sizeLabel})'
+                : isDownloading
+                    ? 'Downloading ${info.tagName}: ${dl.percentLabel} (${dl.sizeLabel})'
+                    : 'New version ${info.tagName} available (installed: v${info.currentVersion}).',
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              widget.viewModel.dismissAvailableUpdate();
-              Navigator.pop(context);
-            },
-            child: const Text('Dismiss'),
-          ),
-          FilledButton.icon(
-            onPressed: () {
-              final uri = Uri.parse(info.downloadUrl);
-              launchUrl(uri, mode: LaunchMode.externalApplication);
-              Navigator.pop(context);
-            },
-            icon: const Icon(Icons.download),
-            label: const Text('Download Update'),
-          ),
+          if (isDownloading) ...[
+            const SizedBox(height: 6),
+            LinearProgressIndicator(value: dl.totalBytes > 0 ? dl.fraction : null),
+          ],
         ],
       ),
+      actions: [
+        if (!isDownloading)
+          TextButton(
+            onPressed: () => vm.dismissAvailableUpdate(),
+            child: const Text('Dismiss'),
+          ),
+        TextButton(
+          onPressed: () => _showUpdateDialog(info),
+          child: const Text('Details'),
+        ),
+        if (isReady)
+          FilledButton(
+            onPressed: () => vm.installDownloadedUpdate(),
+            child: const Text('Upgrade & Restart Now'),
+          )
+        else
+          FilledButton(
+            onPressed: isDownloading ? null : () => vm.startUpdateDownload(),
+            child: Text(isDownloading ? dl.percentLabel : 'Download & Upgrade'),
+          ),
+      ],
     );
   }
 
@@ -138,6 +243,7 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
       builder: (context, _) {
         final vm = widget.viewModel;
         final pages = [
+          HistoryTab(viewModel: vm),
           LibraryTab(viewModel: vm),
           SourcesTab(viewModel: vm),
           ReleasesTab(viewModel: vm),
@@ -153,24 +259,7 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
         final updateInfo = vm.availableUpdate;
         final bodyColumn = Column(
           children: [
-            if (updateInfo != null)
-              MaterialBanner(
-                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                leading: const Icon(Icons.system_update_alt),
-                content: Text(
-                  'New version ${updateInfo.tagName} is available (installed: v${updateInfo.currentVersion}).',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => vm.dismissAvailableUpdate(),
-                    child: const Text('Dismiss'),
-                  ),
-                  FilledButton(
-                    onPressed: () => _showUpdateDialog(updateInfo),
-                    child: const Text('View / Download'),
-                  ),
-                ],
-              ),
+            if (updateInfo != null) _buildUpdateBanner(context, updateInfo),
             Expanded(child: pages[_selectedIndex]),
           ],
         );
@@ -249,6 +338,11 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                               labelType: NavigationRailLabelType.all,
                               destinations: [
                                 const NavigationRailDestination(
+                                  icon: Icon(Icons.history_outlined),
+                                  selectedIcon: Icon(Icons.history),
+                                  label: Text('History'),
+                                ),
+                                const NavigationRailDestination(
                                   icon: Icon(Icons.collections_bookmark_outlined),
                                   selectedIcon: Icon(Icons.collections_bookmark),
                                   label: Text('Library'),
@@ -290,6 +384,11 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                       onDestinationSelected: (idx) =>
                           setState(() => _selectedIndex = idx),
                       destinations: [
+                        const NavigationDestination(
+                          icon: Icon(Icons.history_outlined),
+                          selectedIcon: Icon(Icons.history),
+                          label: 'History',
+                        ),
                         const NavigationDestination(
                           icon: Icon(Icons.collections_bookmark_outlined),
                           selectedIcon: Icon(Icons.collections_bookmark),
