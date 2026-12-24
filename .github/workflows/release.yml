@@ -190,6 +190,14 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Patch flutter_inappwebview_macos SwiftPM minimum to macOS 12.0
+        run: |
+          PKG="$(find "${PUB_CACHE:-$HOME/.pub-cache}" -path '*flutter_inappwebview_macos*/Package.swift' | head -n1)"
+          if [ -n "$PKG" ]; then
+            sed -i '' 's/\.macOS("10\.14")/.macOS("12.0")/g' "$PKG"
+            echo "Patched $PKG"
+          fi
+
       - name: Build macOS release bundle
         run: flutter build macos --release
 
@@ -300,12 +308,16 @@ jobs:
           echo "name=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Download macOS DMG artifact
+        id: dl_mac
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: macos-dmg-bundle
           path: apple-assets
 
       - name: Download iOS IPA artifact
+        id: dl_ios
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           name: ios-unsigned-ipa
@@ -317,8 +329,12 @@ jobs:
           REPO: ${{ github.repository }}
           TAG: ${{ steps.tag.outputs.name }}
         run: |
-          ls -lh apple-assets
-          gh release upload "${TAG}" \
-            apple-assets/yomitsu-macos.dmg \
-            apple-assets/yomitsu-ios-unsigned.ipa \
-            -R "${REPO}" --clobber
+          FILES=()
+          [ -f apple-assets/yomitsu-macos.dmg ] && FILES+=("apple-assets/yomitsu-macos.dmg")
+          [ -f apple-assets/yomitsu-ios-unsigned.ipa ] && FILES+=("apple-assets/yomitsu-ios-unsigned.ipa")
+          if [ "${#FILES[@]}" -eq 0 ]; then
+            echo "No Apple artifacts produced in this run; skipping upload."
+            exit 0
+          fi
+          ls -lh "${FILES[@]}"
+          gh release upload "${TAG}" "${FILES[@]}" -R "${REPO}" --clobber
