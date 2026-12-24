@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -57,6 +60,48 @@ bool isCloudflareChallengeResponse({
     return true;
   }
   return false;
+}
+
+/// Pure-Dart decoder for Sucuri CloudProxy base64 JS cookie challenges (`S='...'`).
+/// Returns a `name=value` cookie pair when detected, or `null` otherwise.
+String? tryDecodeSucuriChallenge(String html) {
+  final m = RegExp(
+    r"S\s*=\s*'([A-Za-z0-9+/=]{16,})'",
+  ).firstMatch(html);
+  if (m == null) return null;
+  if (!html.toLowerCase().contains('sucuri_cloudproxy') &&
+      !html.toLowerCase().contains('document.cookie')) {
+    return null;
+  }
+  try {
+    final decoded = utf8.decode(base64.decode(m.group(1)!), allowMalformed: true);
+    // Pattern inside decoded Sucuri script: `sucuri_cloudproxy_uuid_...='...'` or `name=value;path=/`
+    final direct = RegExp(
+      r'''(sucuri_cloudproxy_[a-zA-Z0-9_]+)\s*=\s*['"]?([a-zA-Z0-9_-]+)''',
+    ).firstMatch(decoded);
+    if (direct != null) {
+      return '${direct.group(1)}=${direct.group(2)}';
+    }
+    final assigned = RegExp(
+      r"document\.cookie\s*=\s*'([^'=]+)=([^';]+)",
+    ).firstMatch(decoded);
+    if (assigned != null) {
+      return '${assigned.group(1)}=${assigned.group(2)}';
+    }
+  } catch (_) {}
+  return null;
+}
+
+/// Detects whether an HTML body presents an explicit human-only interactive
+/// CAPTCHA widget (Turnstile checkbox / reCAPTCHA / hCaptcha) that must be
+/// surfaced to the user via `VerificationWebViewDialog`.
+bool requiresInteractiveHumanVerification(String html) {
+  final lower = html.toLowerCase();
+  return lower.contains('cf-turnstile') ||
+      lower.contains('g-recaptcha') ||
+      lower.contains('h-captcha') ||
+      lower.contains('tcaptcha.js') ||
+      lower.contains('verify you are human');
 }
 
 /// Centralized HTTP client with persistent per-domain cookies (`cf_clearance`),
@@ -226,9 +271,10 @@ class AntiBotHttpClient {
     String? referer,
     Map<String, String>? extraHeaders,
     Duration timeout = const Duration(seconds: 18),
+    bool autoSolveJsChallenges = true,
   }) async {
     await ensureLoaded();
-    final resp = await _client
+    var resp = await _client
         .get(
           uri,
           headers: buildHeaders(
@@ -239,7 +285,127 @@ class AntiBotHttpClient {
         )
         .timeout(timeout);
     _captureSetCookie(uri.toString(), resp.headers);
+
+    if (autoSolveJsChallenges) {
+      // 1. Pure-Dart Sucuri CloudProxy cookie challenge retry.
+      final sucuriCookie = tryDecodeSucuriChallenge(resp.body);
+      if (sucuriCookie != null) {
+        await saveVerifiedSession(
+          urlOrDomain: uri.toString(),
+          cookieHeader: sucuriCookie,
+        );
+        resp = await _client
+            .get(
+              uri,
+              headers: buildHeaders(
+                uri.toString(),
+                referer: referer,
+                extra: extraHeaders,
+              ),
+            )
+            .timeout(timeout);
+        _captureSetCookie(uri.toString(), resp.headers);
+      } else if (isCloudflareChallengeResponse(
+            statusCode: resp.statusCode,
+            body: resp.body,
+            headers: resp.headers,
+          ) &&
+          !requiresInteractiveHumanVerification(resp.body)) {
+        // 2. Non-interactive JS cookie pass via background HeadlessInAppWebView (up to 8s).
+        final ok = await tryHeadlessJsChallenge(uri.toString());
+        if (ok) {
+          resp = await _client
+              .get(
+                uri,
+                headers: buildHeaders(
+                  uri.toString(),
+                  referer: referer,
+                  extra: extraHeaders,
+                ),
+              )
+              .timeout(timeout);
+          _captureSetCookie(uri.toString(), resp.headers);
+        }
+      }
+    }
     return resp;
+  }
+
+  /// Runs a hidden `HeadlessInAppWebView` (up to 8s) on Android/iOS/macOS/Windows
+  /// to let non-interactive JS cookies settle automatically without interrupting
+  /// the user. Never solves or bypasses interactive human CAPTCHAs/Turnstile.
+  Future<bool> tryHeadlessJsChallenge(
+    String url, {
+    Duration maxWait = const Duration(seconds: 8),
+  }) async {
+    if (!(Platform.isAndroid ||
+        Platform.isIOS ||
+        Platform.isMacOS ||
+        Platform.isWindows)) {
+      return false;
+    }
+    HeadlessInAppWebView? headless;
+    final completer = Completer<bool>();
+    Timer? timeoutTimer;
+    try {
+      headless = HeadlessInAppWebView(
+        initialUrlRequest: URLRequest(url: WebUri(url)),
+        initialSettings: InAppWebViewSettings(
+          javaScriptEnabled: true,
+          domStorageEnabled: true,
+          useShouldOverrideUrlLoading: false,
+          mediaPlaybackRequiresUserGesture: true,
+        ),
+        onLoadStop: (ctrl, _) async {
+          if (completer.isCompleted) return;
+          try {
+            final htmlRaw = await ctrl.evaluateJavascript(
+              source: 'document.documentElement ? document.documentElement.outerHTML : ""',
+            );
+            final htmlStr = htmlRaw is String ? htmlRaw : '';
+            if (isCloudflareChallengeResponse(statusCode: 200, body: htmlStr) ||
+                requiresInteractiveHumanVerification(htmlStr)) {
+              return;
+            }
+            final cookieList = await CookieManager.instance().getCookies(
+              url: WebUri(url),
+            );
+            final uaRaw = await ctrl.evaluateJavascript(
+              source: 'navigator.userAgent || ""',
+            );
+            final docCookieRaw = await ctrl.evaluateJavascript(
+              source: 'document.cookie || ""',
+            );
+            final merged = <String>[
+              for (final c in cookieList) '${c.name}=${c.value}',
+              if (docCookieRaw is String && docCookieRaw.trim().isNotEmpty)
+                docCookieRaw.trim(),
+            ].join('; ');
+            if (merged.isNotEmpty) {
+              await saveVerifiedSession(
+                urlOrDomain: url,
+                cookieHeader: merged,
+                userAgent: uaRaw is String ? uaRaw : null,
+              );
+              if (!completer.isCompleted) completer.complete(true);
+            }
+          } catch (_) {}
+        },
+      );
+
+      timeoutTimer = Timer(maxWait, () {
+        if (!completer.isCompleted) completer.complete(false);
+      });
+      await headless.run();
+      return await completer.future;
+    } catch (_) {
+      return false;
+    } finally {
+      timeoutTimer?.cancel();
+      try {
+        await headless?.dispose();
+      } catch (_) {}
+    }
   }
 
   Future<http.Response> post(

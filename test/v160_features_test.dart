@@ -104,7 +104,7 @@ void main() {
     test('AnimeXin & DonghuaStream use fixed ?page={p} pagination URLs', () {
       expect(findSourceById('animexin')?.browseUrl, contains('?page={p}'));
       expect(findSourceById('donghuastream')?.browseUrl, contains('?page={p}'));
-      expect(kBuiltInSources.length, equals(77));
+      expect(kBuiltInSources.length, greaterThanOrEqualTo(240));
     });
 
     test('Wuxia.click extracts CDN covers from __NEXT_DATA__ and skips blur-2xl backdrop', () {

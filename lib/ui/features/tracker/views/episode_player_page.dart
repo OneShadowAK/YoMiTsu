@@ -502,6 +502,23 @@ iframe{border:0;width:100%;height:100%}</style></head>
         contentBlockers: adBlock.buildContentBlockers(),
       ),
       initialUserScripts: adBlock.buildInitialUserScripts(),
+      onWebViewCreated: (ctrl) {
+        ctrl.addJavaScriptHandler(
+          handlerName: 'yomitsuAdBlocked',
+          callback: (List<dynamic> args) {
+            final first = args.isNotEmpty ? args.first : null;
+            final count = first is num ? first.toInt() : 1;
+            adBlock.recordBlocked(count > 0 ? count : 1);
+            return true;
+          },
+        );
+      },
+      onLoadResource: (_, resource) {
+        final u = resource.url?.toString() ?? '';
+        if (adEnabled && AdBlockService.isAdUrl(u)) {
+          adBlock.recordBlocked();
+        }
+      },
       onCreateWindow: (_, _) async {
         // Layer 2: deny every popup / target="_blank" window.
         adBlock.recordBlocked();

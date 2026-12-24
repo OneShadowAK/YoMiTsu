@@ -1,18 +1,21 @@
 /// Supported media categories shown as filter chips and badges.
 enum MediaType {
-  novel('novel', 'Novel', 'Novels'),
-  donghua('donghua', 'Donghua', 'Donghua'),
-  anime('anime', 'Anime', 'Anime'),
-  comic('comic', 'Comic', 'Comics'),
-  drama('drama', 'Drama', 'Drama'),
-  video('video', 'Video', 'Video'),
-  custom('custom', 'Custom', 'Custom');
+  novel('novel', 'Novel', 'Novels', false),
+  donghua('donghua', 'Donghua', 'Donghua', false),
+  anime('anime', 'Anime', 'Anime', false),
+  comic('comic', 'Comic', 'Comics', false),
+  drama('drama', 'Drama', 'Drama', false),
+  video('video', 'Video', 'Video', false),
+  hentaiReading('hentai_reading', 'Hentai', 'Hentai Reading', true),
+  hentaiStreaming('hentai_streaming', 'H-Anime', 'Hentai Streaming', true),
+  custom('custom', 'Custom', 'Custom', false);
 
-  const MediaType(this.dbValue, this.label, this.pluralLabel);
+  const MediaType(this.dbValue, this.label, this.pluralLabel, this.isAdult);
 
   final String dbValue;
   final String label;
   final String pluralLabel;
+  final bool isAdult;
 
   static MediaType fromDb(String? raw) {
     return switch (raw?.toLowerCase()) {
@@ -21,6 +24,8 @@ enum MediaType {
       'comic' || 'manga' || 'manhwa' || 'manhua' => MediaType.comic,
       'drama' => MediaType.drama,
       'video' || 'audiobook' || 'membership' => MediaType.video,
+      'hentai_reading' || 'hentai' || 'doujin' => MediaType.hentaiReading,
+      'hentai_streaming' || 'hanime' || 'h-anime' => MediaType.hentaiStreaming,
       'custom' => MediaType.custom,
       _ => MediaType.novel,
     };

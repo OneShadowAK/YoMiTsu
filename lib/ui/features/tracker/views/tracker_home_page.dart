@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../data/services/app_update_service.dart';
 import '../../../core/formatted_markdown_view.dart';
@@ -20,21 +24,32 @@ class TrackerHomePage extends StatefulWidget {
   State<TrackerHomePage> createState() => _TrackerHomePageState();
 }
 
-class _TrackerHomePageState extends State<TrackerHomePage> {
-  // Primary 5-tab order: History -> Library -> Sources -> Updates -> Settings
-  int _selectedIndex = 1; // Default to Library if History is empty on first open, History is tab 0
+class _TrackerHomePageState extends State<TrackerHomePage>
+    with WidgetsBindingObserver {
+  // Primary 5-tab order: History (default!) -> Library -> Sources -> Updates -> Settings
+  int _selectedIndex = 0;
   bool _startupPromptsChecked = false;
   bool _startupDialogOpen = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.viewModel.addListener(_onViewModelChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _maybeShowStartupDialogs());
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(widget.viewModel.checkForAppUpdate(force: true));
+      unawaited(widget.viewModel.refreshIfDue());
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     widget.viewModel.removeListener(_onViewModelChanged);
     super.dispose();
   }
@@ -105,7 +120,54 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
           final isInstalling = dl.state == UpdateDownloadState.installing;
 
           return AlertDialog(
-            title: Text('Update Available: ${info.tagName}'),
+            clipBehavior: Clip.antiAlias,
+            titlePadding: EdgeInsets.zero,
+            title: Container(
+              height: 84,
+              decoration: const BoxDecoration(
+                color: Color(0xFF0E1324),
+                image: DecorationImage(
+                  image: AssetImage('assets/ui_backgrounds/update_banner_bg.png'),
+                  fit: BoxFit.cover,
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(20, 14, 16, 14),
+              alignment: Alignment.centerLeft,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF00E5FF).withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: const Color(0xFF00E5FF).withValues(alpha: 0.6),
+                      ),
+                    ),
+                    child: const Text(
+                      'NEW RELEASE',
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.0,
+                        color: Color(0xFF00E5FF),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    'YoMiTsu ${info.tagName}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 19,
+                    ),
+                  ),
+                ],
+              ),
+            ),
             content: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -162,7 +224,25 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                   },
                   child: Text(isReady ? 'Later' : 'Dismiss'),
                 ),
-              if (isReady)
+              if (Platform.isIOS) ...[
+                TextButton(
+                  onPressed: () {
+                    widget.viewModel.dismissAvailableUpdate();
+                    Navigator.pop(context);
+                  },
+                  child: const Text('Later'),
+                ),
+                FilledButton.icon(
+                  onPressed: () async {
+                    final uri = Uri.tryParse(info.releasePageUrl);
+                    if (uri != null) {
+                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                    }
+                  },
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('Get .IPA / SideStore'),
+                ),
+              ] else if (isReady)
                 FilledButton.icon(
                   onPressed: () async {
                     final res = await widget.viewModel.installDownloadedUpdate();
@@ -369,6 +449,53 @@ class _TrackerHomePageState extends State<TrackerHomePage> {
                   ],
                 ),
                 actions: [
+                  if (updateInfo != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: () => _showUpdateDialog(updateInfo),
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isNarrowMobile ? 8 : 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF00B4D8), Color(0xFF7C3AED)],
+                            ),
+                            borderRadius: BorderRadius.circular(999),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
+                                blurRadius: 8,
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.system_update_alt,
+                                size: 14,
+                                color: Colors.white,
+                              ),
+                              if (!isNarrowMobile) ...[
+                                const SizedBox(width: 4),
+                                Text(
+                                  'Update',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   IconButton(
                     tooltip: 'Help & Guide',
                     onPressed: _openOnboarding,

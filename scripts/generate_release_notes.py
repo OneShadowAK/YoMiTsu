@@ -11,6 +11,8 @@ Categories:
 from __future__ import annotations
 
 import argparse
+import datetime
+import json
 import os
 import re
 import subprocess
@@ -241,6 +243,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", default="RELEASE_NOTES.md", help="Output markdown path")
     parser.add_argument("--changelog", default="CHANGELOG.md", help="Input CHANGELOG.md path")
     parser.add_argument("--repo-root", default=".", help="Git repository root")
+    parser.add_argument(
+        "--update-altstore",
+        action="store_true",
+        help="Also update altstore-source.json with the new version/date/notes",
+    )
+    parser.add_argument("--ipa-size", type=int, default=0, help="Optional iOS .ipa byte size")
     args = parser.parse_args(argv)
 
     repo_root = Path(args.repo_root).resolve()
@@ -260,6 +268,40 @@ def main(argv: list[str] | None = None) -> int:
         out_path = repo_root / out_path
     out_path.write_text(notes, encoding="utf-8")
     print(f"Wrote {out_path} for {version} (prev_tag={prev_tag or 'none'}, commits={len(commits)})")
+
+    if args.update_altstore:
+        alt_path = repo_root / "altstore-source.json"
+        if alt_path.is_file():
+            data = json.loads(alt_path.read_text(encoding="utf-8"))
+            bare = version.lstrip("vV")
+            pubspec = repo_root / "pubspec.yaml"
+            build_ver = "9"
+            if pubspec.is_file():
+                bm = re.search(r"^version:\s*[^\s+]+\+(\d+)", pubspec.read_text(encoding="utf-8"), re.M)
+                if bm:
+                    build_ver = bm.group(1)
+            today = datetime.date.today().isoformat()
+            dl_url = f"https://github.com/OneShadowAK/YoMiTsu/releases/download/{version}/yomitsu-ios-unsigned.ipa"
+            summary = re.sub(r"[#*_`]+", "", notes).strip()[:320]
+            apps = data.get("apps", [])
+            if apps:
+                versions = apps[0].setdefault("versions", [])
+                versions = [v for v in versions if v.get("version") != bare]
+                versions.insert(
+                    0,
+                    {
+                        "version": bare,
+                        "buildVersion": build_ver,
+                        "date": today,
+                        "localizedDescription": summary,
+                        "downloadURL": dl_url,
+                        "size": args.ipa_size,
+                        "minOSVersion": "13.0",
+                    },
+                )
+                apps[0]["versions"] = versions[:10]
+            alt_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+            print(f"Updated {alt_path} for {version}")
     return 0
 
 

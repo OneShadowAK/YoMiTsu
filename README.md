@@ -10,7 +10,7 @@
       <img src="https://img.shields.io/github/v/release/OneShadowAK/YoMiTsu?style=flat-square&color=00E5FF" alt="Latest Release" />
     </a>
     <img src="https://img.shields.io/badge/Platforms-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20iOS-FFB300?style=flat-square" alt="Platforms" />
-    <img src="https://img.shields.io/badge/Verified%20Sources-77%20Active-10B981?style=flat-square" alt="77 Active Sources" />
+    <img src="https://img.shields.io/badge/Sources-243%20Configured%20(232%20DNS%20Live)-10B981?style=flat-square" alt="243 Sources" />
   </p>
 </div>
 
@@ -28,7 +28,18 @@
   <img src="docs/branding/yomitsu_launch_storyboard.png" width="820" alt="YoMiTsu (ヨミツ) 6-Step Launch Animation Storyboard" />
 </p>
 
-> **Upgrade Friendly:** Package ID (`applicationId`), permanent Android release signing keystore, and local SQLite database filename (`qidian_tracker.db`) remain untouched so installing `v1.5.0` updates smoothly over previous releases with zero data loss.
+> **Upgrade Friendly:** Package ID (`applicationId`), permanent Android release signing keystore, and local SQLite database filename (`qidian_tracker.db`) remain untouched so installing `v2.0.0` updates smoothly over previous releases with zero data loss.
+
+### New in v2.0.0 (Highlights)
+- **Zero-Lag Isolate Parsing** + virtualized `itemExtent` lists + `cacheWidth: 420` thumbnail memory cap.
+- **Default `History` tab** + instant zero-cooldown GitHub **Update** badge right beside `?`.
+- **Qidian `_csrfToken` majax API & full TOC**, **KissKH 3-mirror failover**, and automatic live fetch on open (eliminates static "Pending check").
+- **Automatic Headless Challenge Solver** (Sucuri pure-Dart decoder + 8s background `HeadlessInAppWebView`) and **upgraded 3-Layer Video Ad Blocker** (140+ domains, VAST/preroll regex, `MutationObserver` shield).
+- **243 Sources across 7 Category Hubs** (`Novels: 29`, `Comics: 87`, `Donghua & Anime: 17`, `Drama: 17`, `Video & Creators: 6`, `Hentai Reading: 36`, `Hentai Streaming: 51`) with mirror failover, cross-source search, and **Hide Adult (18+) Sources** toggle.
+- **Seamless Comic Auto-Next Chapter** + **Offline `.epub` & `.cbz` Downloader**.
+- **Kotatsu-Style Grouped Settings**, **Appearance Themes (`AMOLED Black`, 5 Accents, Card Styles)**, and **Game-Like Statistics & 2026 Reading Wrap** (PNG export!).
+- **macOS `.dmg` (`xattr -cr /Applications/YoMiTsu.app`)** & **iOS AltStore/SideStore Feed:** `https://raw.githubusercontent.com/OneShadowAK/YoMiTsu/main/altstore-source.json`
+- Community & Security files: [SECURITY.md](SECURITY.md) • [CONTRIBUTING.md](CONTRIBUTING.md) • [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 ---
 

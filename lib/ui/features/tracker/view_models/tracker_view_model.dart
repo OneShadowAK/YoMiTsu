@@ -10,12 +10,14 @@ import '../../../../data/services/app_update_service.dart';
 import '../../../../data/services/catalogs/catalog_service.dart';
 import '../../../../data/services/catalogs/source_registry.dart';
 import '../../../../data/services/local_database_service.dart';
+import '../../../../data/services/offline_download_service.dart';
 import '../../../../data/services/parsers/verified_parsers.dart';
 import '../../../../domain/models/app_settings.dart';
 import '../../../../domain/models/chapter_release.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/novel.dart';
 import '../../../../domain/models/reading_history_entry.dart';
+import '../../../../domain/models/reading_stats.dart';
 import '../../../../domain/models/scrape_result.dart';
 
 enum LibrarySort {
@@ -61,6 +63,16 @@ class TrackerViewModel extends ChangeNotifier {
 
   Set<String> _pinnedSourceIds = {'qidian', 'asurascans'};
   Set<String> get pinnedSourceIds => _pinnedSourceIds;
+
+  Set<String> _disabledSourceIds = <String>{};
+  Set<String> get disabledSourceIds => _disabledSourceIds;
+
+  OfflineDownloadService get offlineDownloads => _repository.downloads;
+
+  List<SourceDefinition> get enabledSources => visibleSources(
+        hideAdultSources: _settings.hideAdultSources,
+        disabledSourceIds: _disabledSourceIds,
+      );
 
   MediaType? _libraryMediaFilter;
   MediaType? get libraryMediaFilter => _libraryMediaFilter;
@@ -117,7 +129,7 @@ class TrackerViewModel extends ChangeNotifier {
   String _releaseSearchQuery = '';
   String get releaseSearchQuery => _releaseSearchQuery;
 
-  String _appVersion = '1.4.1';
+  String _appVersion = '2.0.0';
   String get appVersion => _appVersion;
 
   UpdateDownloadProgress _updateDownload = const UpdateDownloadProgress();
@@ -168,10 +180,11 @@ class TrackerViewModel extends ChangeNotifier {
       await _repository.init();
       _appVersion = await _repository.getCurrentAppVersion();
       _pinnedSourceIds = await _repository.getPinnedSourceIds();
+      _disabledSourceIds = await _repository.getDisabledSourceIds();
       await reloadData();
       _restartDesktopTimerIfNeeded();
       if (_settings.autoCheckUpdatesOnLaunch) {
-        unawaited(checkForAppUpdate(force: false));
+        unawaited(checkForAppUpdate(force: true));
       }
     } finally {
       _isLoading = false;
@@ -669,6 +682,76 @@ class TrackerViewModel extends ChangeNotifier {
     _settings = _settings.copyWith(themePreference: pref);
     await _repository.saveSettings(_settings);
     notifyListeners();
+  }
+
+  Future<void> updateAppearanceSettings({
+    AppThemePreference? themePreference,
+    AppAccentPreset? accentPreset,
+    AppCardStyle? cardStyle,
+    double? uiFontScale,
+    bool? hideAdultSources,
+    bool? seamlessComicNextChapter,
+  }) async {
+    _settings = _settings.copyWith(
+      themePreference: themePreference ?? _settings.themePreference,
+      accentPreset: accentPreset ?? _settings.accentPreset,
+      cardStyle: cardStyle ?? _settings.cardStyle,
+      uiFontScale: uiFontScale ?? _settings.uiFontScale,
+      hideAdultSources: hideAdultSources ?? _settings.hideAdultSources,
+      seamlessComicNextChapter:
+          seamlessComicNextChapter ?? _settings.seamlessComicNextChapter,
+    );
+    await _repository.saveSettings(_settings);
+    notifyListeners();
+  }
+
+  Future<void> toggleSourceEnabled(String sourceId) async {
+    final next = Set<String>.from(_disabledSourceIds);
+    if (!next.remove(sourceId)) {
+      next.add(sourceId);
+    }
+    _disabledSourceIds = next;
+    await _repository.setDisabledSourceIds(next);
+    notifyListeners();
+  }
+
+  Future<void> recordReadingSession(ReadingSessionRecord session) =>
+      _repository.recordReadingSession(session);
+
+  Future<ReadingStatisticsSnapshot> loadStatistics(
+    StatsPeriod period, {
+    Set<MediaType>? filterTypes,
+  }) =>
+      _repository.computeStatistics(period, filterTypes: filterTypes);
+
+  Future<List<({SourceDefinition source, List<CatalogEntry> entries})>>
+      searchAcrossCategorySources({
+    required String category,
+    required String query,
+    int maxSources = 8,
+  }) {
+    final sources = enabledSources
+        .where((s) => s.category == category)
+        .toList();
+    return _repository.searchAcrossSources(
+      sources: sources,
+      query: query,
+      maxSources: maxSources,
+    );
+  }
+
+  /// Automatically checks tracked series if `pollIntervalMinutes` elapsed since last run.
+  Future<void> refreshIfDue() async {
+    final lastIso = _settings.lastGlobalCheckAt;
+    if (lastIso != null && lastIso.isNotEmpty) {
+      final last = DateTime.tryParse(lastIso);
+      if (last != null &&
+          DateTime.now().toUtc().difference(last.toUtc()) <
+              Duration(minutes: _settings.pollIntervalMinutes)) {
+        return;
+      }
+    }
+    await checkAllActiveNovels();
   }
 
   Future<void> updateQuietHours({

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/models/media_type.dart';
+import 'extra_sources_v2.dart';
 
 abstract final class SourceCategories {
   static const String all = 'All';
@@ -8,7 +9,9 @@ abstract final class SourceCategories {
   static const String comics = 'Comics';
   static const String donghuaAnime = 'Donghua & Anime';
   static const String drama = 'Drama';
-  static const String videoMembership = 'Video & Membership';
+  static const String videoMembership = 'Video & Creators';
+  static const String hentaiReading = 'Hentai Reading';
+  static const String hentaiStreaming = 'Hentai Streaming';
 
   static const List<String> tabs = [
     all,
@@ -17,6 +20,8 @@ abstract final class SourceCategories {
     donghuaAnime,
     drama,
     videoMembership,
+    hentaiReading,
+    hentaiStreaming,
   ];
 
   static const List<String> orderedSections = [
@@ -25,7 +30,23 @@ abstract final class SourceCategories {
     donghuaAnime,
     drama,
     videoMembership,
+    hentaiReading,
+    hentaiStreaming,
   ];
+
+  static String hubAssetFor(String category) => switch (category) {
+        novels => 'assets/ui_backgrounds/hub_novels.png',
+        comics => 'assets/ui_backgrounds/hub_comics.png',
+        donghuaAnime => 'assets/ui_backgrounds/hub_donghua.png',
+        drama => 'assets/ui_backgrounds/hub_drama.png',
+        videoMembership => 'assets/ui_backgrounds/hub_video.png',
+        hentaiReading => 'assets/ui_backgrounds/hub_hentai_read.png',
+        hentaiStreaming => 'assets/ui_backgrounds/hub_hentai_stream.png',
+        _ => 'assets/ui_backgrounds/hub_novels.png',
+      };
+
+  static bool isAdultCategory(String category) =>
+      category == hentaiReading || category == hentaiStreaming;
 }
 
 /// Definition of a built-in YoMiTsu source rendered as an illustrated halftone banner card.
@@ -43,9 +64,11 @@ class SourceDefinition {
     this.latestUrl,
     this.subgroup,
     this.searchUrlTemplate,
+    this.mirrors = const [],
     this.engine = 'generic',
     this.supportsLiveCatalog = true,
     this.isDonghua = false,
+    this.isAdult = false,
     this.requiresWebViewVerify = false,
   });
 
@@ -61,17 +84,46 @@ class SourceDefinition {
   final String browseUrl;
   final String? latestUrl;
   final String? searchUrlTemplate;
+  final List<String> mirrors;
   final String engine;
   final bool supportsLiveCatalog;
   final bool isDonghua;
+  final bool isAdult;
   final bool requiresWebViewVerify;
 
   String get bannerAsset => 'assets/source_banners/$id.png';
+
+  /// Returns the primary origin followed by configured mirror origins for failover.
+  List<String> get allBaseUrls {
+    final out = <String>[browseUrl];
+    for (final m in mirrors) {
+      if (m.trim().isNotEmpty && !out.contains(m.trim())) {
+        out.add(m.trim());
+      }
+    }
+    return out;
+  }
 }
 
-/// Complete registry of YoMiTsu v1.6.0 active sources (verified HTTP + WebView-verifiable).
-/// Only completely dead/404 domains (e.g., `goplay.su`) are excluded.
+/// Complete registry of YoMiTsu v2.0 active sources (base 77 + v2.0 Comics/Drama/18+ hubs).
 const List<SourceDefinition> kBuiltInSources = [
+  ..._kCoreSourcesV160,
+  ...kExtraSourcesV2,
+];
+
+/// Returns enabled sources respecting `hideAdultSources` and individual disabled source IDs.
+List<SourceDefinition> visibleSources({
+  required bool hideAdultSources,
+  Set<String> disabledSourceIds = const {},
+}) {
+  return kBuiltInSources.where((s) {
+    if (hideAdultSources && (s.isAdult || s.mediaType.isAdult)) return false;
+    if (disabledSourceIds.contains(s.id)) return false;
+    return true;
+  }).toList();
+}
+
+const List<SourceDefinition> _kCoreSourcesV160 = [
   // =========================================================================
   // 1. NOVEL SOURCES (29)
   // =========================================================================
@@ -1198,6 +1250,8 @@ SourceDefinition inferSourceForUrl(String url, {MediaType? mediaType}) {
     MediaType.anime => findSourceById('anilist_anime')!,
     MediaType.drama => findSourceById('kisskh')!,
     MediaType.video => findSourceById('youtube')!,
+    MediaType.hentaiReading => findSourceById('nhentai')!,
+    MediaType.hentaiStreaming => findSourceById('hanimetv')!,
     _ => findSourceById('qidian')!,
   };
 }

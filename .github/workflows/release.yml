@@ -16,6 +16,11 @@ on:
         required: false
         default: false
         type: boolean
+      macos_runner:
+        description: 'macOS runner label (macos-latest, macos-15, or macos-15-intel)'
+        required: false
+        default: 'macos-latest'
+        type: string
 
 permissions:
   contents: write
@@ -166,7 +171,7 @@ jobs:
 
   build-apple:
     name: Build macOS DMG & iOS IPA
-    runs-on: macos-latest
+    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
     timeout-minutes: 45
     continue-on-error: true
     steps:

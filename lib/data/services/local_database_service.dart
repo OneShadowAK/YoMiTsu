@@ -10,6 +10,7 @@ import '../../domain/models/chapter_release.dart';
 import '../../domain/models/media_type.dart';
 import '../../domain/models/novel.dart';
 import '../../domain/models/reading_history_entry.dart';
+import '../../domain/models/reading_stats.dart';
 import '../../domain/models/scrape_result.dart';
 import 'providers/series_identifier.dart';
 import 'qidian_parser.dart';
@@ -61,7 +62,7 @@ class LocalDatabaseService {
   });
 
   static const String _dbFileName = 'qidian_tracker.db';
-  static const int schemaVersion = 4;
+  static const int schemaVersion = 5;
 
   static const List<({String bookId, String aliasEn})> defaultSeedNovels = [
     (bookId: '1042108416', aliasEn: 'The Primordial Law'),
@@ -117,12 +118,14 @@ class LocalDatabaseService {
           if (oldVersion < 2) await _migrateV1ToV2(db);
           if (oldVersion < 3) await _migrateV2ToV3(db);
           if (oldVersion < 4) await _migrateV3ToV4(db);
+          if (oldVersion < 5) await _migrateV4ToV5(db);
         },
         onOpen: (db) async {
           await _createSchemaV3(db);
           await _migrateV1ToV2(db);
           await _migrateV2ToV3(db);
           await _migrateV3ToV4(db);
+          await _migrateV4ToV5(db);
           await _seedDefaultsOnce(db);
         },
       ),
@@ -281,6 +284,28 @@ class LocalDatabaseService {
     ''');
   }
 
+  Future<void> _migrateV4ToV5(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS reading_sessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        series_key TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        media_type TEXT NOT NULL DEFAULT 'novel',
+        series_title TEXT NOT NULL,
+        cover_url TEXT,
+        chapters_count INTEGER NOT NULL DEFAULT 1,
+        pages_count INTEGER NOT NULL DEFAULT 0,
+        duration_seconds INTEGER NOT NULL DEFAULT 0,
+        started_at TEXT NOT NULL,
+        day_key TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS idx_sessions_day_key
+        ON reading_sessions (day_key DESC)
+    ''');
+  }
+
   Future<void> _seedDefaultsOnce(Database db) async {
     final rows = await db.query(
       'app_meta',
@@ -337,6 +362,12 @@ class LocalDatabaseService {
       pollIntervalMinutes: interval < 5 ? 5 : interval,
       notifyOnBaseline: map['notify_on_baseline'] == '1',
       themePreference: AppThemePreference.fromDb(map['theme_preference']),
+      accentPreset: AppAccentPreset.fromDb(map['accent_preset']),
+      cardStyle: AppCardStyle.fromDb(map['card_style']),
+      uiFontScale:
+          (double.tryParse(map['ui_font_scale'] ?? '') ?? 1.0).clamp(0.85, 1.25),
+      hideAdultSources: map['hide_adult_sources'] == '1',
+      seamlessComicNextChapter: map['seamless_comic_next_chapter'] != '0',
       onboardingCompleted: map['onboarding_completed'] == '1',
       quietHoursEnabled: map['quiet_hours_enabled'] == '1',
       quietHoursStartHour: qStart.clamp(0, 23),
@@ -372,6 +403,14 @@ class LocalDatabaseService {
       await put('poll_interval_minutes', settings.pollIntervalMinutes.toString());
       await put('notify_on_baseline', settings.notifyOnBaseline ? '1' : '0');
       await put('theme_preference', settings.themePreference.name);
+      await put('accent_preset', settings.accentPreset.dbValue);
+      await put('card_style', settings.cardStyle.dbValue);
+      await put('ui_font_scale', settings.uiFontScale.clamp(0.85, 1.25).toString());
+      await put('hide_adult_sources', settings.hideAdultSources ? '1' : '0');
+      await put(
+        'seamless_comic_next_chapter',
+        settings.seamlessComicNextChapter ? '1' : '0',
+      );
       await put('onboarding_completed', settings.onboardingCompleted ? '1' : '0');
       await put('quiet_hours_enabled', settings.quietHoursEnabled ? '1' : '0');
       await put('quiet_hours_start', settings.quietHoursStartHour.clamp(0, 23).toString());
@@ -1151,6 +1190,271 @@ class LocalDatabaseService {
     final f = File(path);
     if (!f.existsSync()) return 0;
     return f.length();
+  }
+
+  Future<Set<String>> getDisabledSourceIds() async {
+    final raw = await getMetaValue('disabled_source_ids');
+    if (raw == null || raw.trim().isEmpty) return <String>{};
+    try {
+      final list = (jsonDecode(raw) as List<Object?>).whereType<String>().toSet();
+      return list;
+    } catch (_) {
+      return <String>{};
+    }
+  }
+
+  Future<void> setDisabledSourceIds(Set<String> ids) =>
+      setMetaValue('disabled_source_ids', jsonEncode(ids.toList()));
+
+  Future<void> recordReadingSession(ReadingSessionRecord session) async {
+    final db = await _getDb();
+    await db.insert('reading_sessions', {
+      'series_key': session.seriesKey,
+      'source_id': session.sourceId,
+      'media_type': session.mediaType.dbValue,
+      'series_title': session.seriesTitle,
+      'cover_url': cleanText(session.coverUrl),
+      'chapters_count': session.chaptersCount,
+      'pages_count': session.pagesCount,
+      'duration_seconds': session.durationSeconds,
+      'started_at': session.startedAt,
+      'day_key': session.dayKey,
+    });
+  }
+
+  /// Aggregates game-like Statistics & Reading Wrap data across `reading_sessions`
+  /// (falling back seamlessly to `reading_history` when sessions are sparse).
+  Future<ReadingStatisticsSnapshot> computeStatistics(
+    StatsPeriod period, {
+    Set<MediaType>? filterTypes,
+  }) async {
+    final db = await _getDb();
+    final now = DateTime.now();
+    String fmtDay(DateTime d) =>
+        '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+    final DateTime? startDay = switch (period) {
+      StatsPeriod.day => DateTime(now.year, now.month, now.day),
+      StatsPeriod.week => DateTime(now.year, now.month, now.day).subtract(const Duration(days: 6)),
+      StatsPeriod.month => DateTime(now.year, now.month, now.day).subtract(const Duration(days: 29)),
+      StatsPeriod.year => DateTime(now.year, 1, 1),
+      StatsPeriod.allTime => null,
+    };
+    final DateTime? prevStart = switch (period) {
+      StatsPeriod.day => startDay!.subtract(const Duration(days: 1)),
+      StatsPeriod.week => startDay!.subtract(const Duration(days: 7)),
+      StatsPeriod.month => startDay!.subtract(const Duration(days: 30)),
+      StatsPeriod.year => DateTime(now.year - 1, 1, 1),
+      StatsPeriod.allTime => null,
+    };
+
+    var rows = await db.query('reading_sessions', orderBy: 'started_at DESC');
+    if (rows.isEmpty) {
+      // Seed virtual session views from reading_history so fresh upgrades display rich stats immediately.
+      final hist = await db.query('reading_history', orderBy: 'last_opened_at DESC');
+      rows = hist.map((h) {
+        final dt = DateTime.tryParse(h['last_opened_at'] as String? ?? '')?.toLocal() ?? now;
+        final mt = MediaType.fromDb(h['media_type'] as String?);
+        final isVid = mt == MediaType.donghua ||
+            mt == MediaType.anime ||
+            mt == MediaType.drama ||
+            mt == MediaType.video ||
+            mt == MediaType.hentaiStreaming;
+        return <String, Object?>{
+          'series_key': h['series_key'],
+          'source_id': h['source_id'],
+          'media_type': h['media_type'],
+          'series_title': h['translated_series_title'] ?? h['series_title'],
+          'cover_url': h['cover_url'],
+          'chapters_count': 1,
+          'pages_count': isVid ? 0 : 18,
+          'duration_seconds': isVid ? 1320 : 480,
+          'started_at': h['last_opened_at'],
+          'day_key': fmtDay(dt),
+        };
+      }).toList();
+    }
+
+    final activeDaysAll = <String>{};
+    final dailyMinutes = <String, int>{};
+    var totalSeconds = 0;
+    var prevSeconds = 0;
+    var totalPages = 0;
+    var totalChapters = 0;
+    var totalEpisodes = 0;
+    var sessionCount = 0;
+    final seriesKeys = <String>{};
+    final sourceIds = <String>{};
+    final breakdown = <MediaType, int>{};
+    final perSeries = <String, TopSeriesStat>{};
+
+    for (final r in rows) {
+      final mt = MediaType.fromDb(r['media_type'] as String?);
+      if (filterTypes != null && filterTypes.isNotEmpty && !filterTypes.contains(mt)) {
+        continue;
+      }
+      final dayKey = (r['day_key'] as String?) ?? fmtDay(now);
+      activeDaysAll.add(dayKey);
+      final dayDt = DateTime.tryParse(dayKey) ?? now;
+      final dur = (r['duration_seconds'] as num?)?.toInt() ?? 0;
+      final chs = (r['chapters_count'] as num?)?.toInt() ?? 1;
+      final pgs = (r['pages_count'] as num?)?.toInt() ?? 0;
+
+      dailyMinutes[dayKey] = (dailyMinutes[dayKey] ?? 0) + (dur / 60).round();
+
+      final inPeriod = startDay == null || !dayDt.isBefore(startDay);
+      final inPrev = !inPeriod &&
+          prevStart != null &&
+          !dayDt.isBefore(prevStart) &&
+          dayDt.isBefore(startDay);
+
+      if (inPrev) {
+        prevSeconds += dur;
+        continue;
+      }
+      if (!inPeriod) continue;
+
+      totalSeconds += dur;
+      totalPages += pgs;
+      sessionCount++;
+      final isVideo = mt == MediaType.donghua ||
+          mt == MediaType.anime ||
+          mt == MediaType.drama ||
+          mt == MediaType.video ||
+          mt == MediaType.hentaiStreaming;
+      if (isVideo) {
+        totalEpisodes += chs;
+      } else {
+        totalChapters += chs;
+      }
+      final sk = (r['series_key'] as String?) ?? '';
+      final sid = (r['source_id'] as String?) ?? '';
+      if (sk.isNotEmpty) seriesKeys.add(sk);
+      if (sid.isNotEmpty) sourceIds.add(sid);
+      breakdown[mt] = (breakdown[mt] ?? 0) + chs;
+
+      if (sk.isNotEmpty) {
+        final existing = perSeries[sk];
+        if (existing == null) {
+          perSeries[sk] = TopSeriesStat(
+            seriesKey: sk,
+            sourceId: sid,
+            seriesTitle: (r['series_title'] as String?) ?? 'Untitled',
+            mediaType: mt,
+            coverUrl: r['cover_url'] as String?,
+            chaptersCount: chs,
+            pagesCount: pgs,
+            durationSeconds: dur,
+            progressPercent: 100.0,
+          );
+        } else {
+          perSeries[sk] = TopSeriesStat(
+            seriesKey: sk,
+            sourceId: sid,
+            seriesTitle: existing.seriesTitle,
+            mediaType: mt,
+            coverUrl: existing.coverUrl ?? (r['cover_url'] as String?),
+            chaptersCount: existing.chaptersCount + chs,
+            pagesCount: existing.pagesCount + pgs,
+            durationSeconds: existing.durationSeconds + dur,
+            progressPercent: existing.progressPercent,
+          );
+        }
+      }
+    }
+
+    // Current & best streaks from activeDaysAll
+    var currentStreak = 0;
+    for (var i = 0; i < 365; i++) {
+      final k = fmtDay(DateTime(now.year, now.month, now.day).subtract(Duration(days: i)));
+      if (activeDaysAll.contains(k)) {
+        currentStreak++;
+      } else if (i > 0) {
+        break;
+      }
+    }
+
+    final sortedDays = activeDaysAll.toList()..sort();
+    var bestStreak = 0;
+    var run = 0;
+    DateTime? prevD;
+    for (final k in sortedDays) {
+      final d = DateTime.tryParse(k);
+      if (d == null) continue;
+      if (prevD != null && d.difference(prevD).inDays == 1) {
+        run++;
+      } else {
+        run = 1;
+      }
+      if (run > bestStreak) bestStreak = run;
+      prevD = d;
+    }
+
+    const dayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final last7Raw = <({String key, String letter, String name, int mins})>[];
+    var peakMins = -1;
+    var peakDay = '—';
+    for (var i = 6; i >= 0; i--) {
+      final d = DateTime(now.year, now.month, now.day).subtract(Duration(days: i));
+      final k = fmtDay(d);
+      final mins = dailyMinutes[k] ?? 0;
+      if (mins > peakMins && mins > 0) {
+        peakMins = mins;
+        peakDay = dayNames[d.weekday - 1];
+      }
+      last7Raw.add((
+        key: k,
+        letter: dayLetters[d.weekday - 1],
+        name: dayNames[d.weekday - 1],
+        mins: mins,
+      ));
+    }
+
+    final last7 = last7Raw
+        .map(
+          (p) => DailyActivityPoint(
+            dayKey: p.key,
+            label: p.letter,
+            minutes: p.mins,
+            isPeak: peakMins > 0 && p.mins == peakMins,
+          ),
+        )
+        .toList();
+    final streakMask = last7Raw.map((p) => activeDaysAll.contains(p.key)).toList();
+
+    final topList = perSeries.values.toList()
+      ..sort((a, b) => b.durationSeconds.compareTo(a.durationSeconds));
+
+    final rank = computeReaderRank(
+      totalChapters: totalChapters,
+      totalEpisodes: totalEpisodes,
+      totalSeconds: totalSeconds,
+      breakdown: breakdown,
+    );
+
+    return ReadingStatisticsSnapshot(
+      period: period,
+      totalSeconds: totalSeconds,
+      previousPeriodSeconds: prevSeconds,
+      totalPages: totalPages,
+      totalChapters: totalChapters,
+      totalEpisodes: totalEpisodes,
+      uniqueSeriesCount: seriesKeys.length,
+      uniqueSourcesCount: sourceIds.length,
+      sessionCount: sessionCount,
+      currentStreakDays: currentStreak,
+      bestStreakDays: bestStreak,
+      last7DaysStreakMask: streakMask,
+      last7Days: last7,
+      peakDayLabel: peakDay,
+      topSeries: topList.take(10).toList(),
+      mediaBreakdown: breakdown,
+      rankTitle: rank.title,
+      rankLevel: rank.level,
+      xpProgress: rank.xpProgress,
+      readerType: rank.archetype,
+    );
   }
 
   Future<void> close() async {

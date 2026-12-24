@@ -82,7 +82,12 @@ class RefererAwareNetworkImage extends StatelessWidget {
     this.borderRadius,
     this.fallbackWidget,
     this.loadingBuilder,
+    this.cacheWidth = defaultMemCacheWidth,
   });
+
+  /// Caps decoded thumbnail RAM on Android/iOS so grids & history stay lag-free.
+  /// Pass `cacheWidth: null` for full-resolution comic pages.
+  static const int defaultMemCacheWidth = 420;
 
   final String? url;
   final String title;
@@ -96,6 +101,7 @@ class RefererAwareNetworkImage extends StatelessWidget {
   final BorderRadius? borderRadius;
   final Widget? fallbackWidget;
   final ImageLoadingBuilder? loadingBuilder;
+  final int? cacheWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +135,7 @@ class RefererAwareNetworkImage extends StatelessWidget {
             width: width,
             height: height,
             fit: fit,
+            cacheWidth: cacheWidth,
             gaplessPlayback: true,
             headers: headers,
             loadingBuilder: loadingBuilder,

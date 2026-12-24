@@ -295,7 +295,7 @@ class AppUpdateService {
   AppUpdateService({
     http.Client? client,
     this.timeout = const Duration(seconds: 15),
-    this.throttleDuration = const Duration(hours: 6),
+    this.throttleDuration = Duration.zero,
   })  : _client = client ?? http.Client(),
         _ownsClient = client == null;
 
@@ -307,9 +307,9 @@ class AppUpdateService {
   Future<String> getCurrentVersion() async {
     try {
       final info = await PackageInfo.fromPlatform();
-      return info.version.isNotEmpty ? info.version : '1.5.0';
+      return info.version.isNotEmpty ? info.version : '2.0.0';
     } catch (_) {
-      return '1.5.0';
+      return '2.0.0';
     }
   }
 
@@ -332,8 +332,9 @@ class AppUpdateService {
             Uri.parse(GitHubConfig.latestReleaseApiUrl),
             headers: {
               HttpHeaders.acceptHeader: 'application/vnd.github+json',
+              HttpHeaders.cacheControlHeader: 'no-cache',
               HttpHeaders.userAgentHeader:
-                  'UniversalReleaseTracker/$currentVersion (${GitHubConfig.repositoryUrl})',
+                  'YoMiTsu/$currentVersion (${GitHubConfig.repositoryUrl})',
             },
           )
           .timeout(timeout);
@@ -391,8 +392,9 @@ class AppUpdateService {
             Uri.parse(GitHubConfig.releasesListApiUrl),
             headers: {
               HttpHeaders.acceptHeader: 'application/vnd.github+json',
+              HttpHeaders.cacheControlHeader: 'no-cache',
               HttpHeaders.userAgentHeader:
-                  'UniversalReleaseTracker/$currentVersion (${GitHubConfig.repositoryUrl})',
+                  'YoMiTsu/$currentVersion (${GitHubConfig.repositoryUrl})',
             },
           )
           .timeout(timeout);

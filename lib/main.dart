@@ -237,8 +237,10 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
     return ListenableBuilder(
       listenable: widget.viewModel,
       builder: (context, _) {
-        final mode = switch (widget.viewModel.settings.themePreference) {
-          AppThemePreference.dark => ThemeMode.dark,
+        final s = widget.viewModel.settings;
+        final isAmoled = s.themePreference == AppThemePreference.amoled;
+        final mode = switch (s.themePreference) {
+          AppThemePreference.dark || AppThemePreference.amoled => ThemeMode.dark,
           AppThemePreference.light => ThemeMode.light,
           AppThemePreference.system => ThemeMode.system,
         };
@@ -246,11 +248,27 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
         return MaterialApp(
           title: 'YoMiTsu (ヨミツ)',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
+          theme: AppTheme.light(
+            accent: s.accentPreset,
+            cardStyle: s.cardStyle,
+          ),
+          darkTheme: AppTheme.dark(
+            accent: s.accentPreset,
+            cardStyle: s.cardStyle,
+            amoled: isAmoled,
+          ),
           themeMode: mode,
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            return MediaQuery(
+              data: mq.copyWith(
+                textScaler: TextScaler.linear(s.uiFontScale.clamp(0.85, 1.25)),
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: YoMiTsuLaunchScreen(
-            fastMode: widget.viewModel.settings.fastLaunchAnimation,
+            fastMode: s.fastLaunchAnimation,
             nextChild: TrackerHomePage(viewModel: widget.viewModel),
           ),
         );

@@ -100,8 +100,8 @@ void main() {
       expect(upToDate.downloadUrl, equals(upToDate.releasePageUrl));
     });
 
-    test('throttles automatic update checks to every 6 hours', () {
-      final service = AppUpdateService();
+    test('throttles automatic update checks when explicit throttleDuration is set', () {
+      final service = AppUpdateService(throttleDuration: const Duration(hours: 6));
       final now = DateTime.utc(2026, 12, 23, 12, 0, 0);
       expect(
         service.isCheckThrottled(

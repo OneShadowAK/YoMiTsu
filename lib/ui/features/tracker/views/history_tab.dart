@@ -43,7 +43,7 @@ void openInBuiltInViewer({
   List<ViewerChapterItem> chapterList = const [],
 }) {
   final Widget page = switch (mediaType) {
-    MediaType.comic => ComicReaderPage(
+    MediaType.comic || MediaType.hentaiReading => ComicReaderPage(
         viewModel: viewModel,
         seriesKey: seriesKey,
         sourceId: sourceId,
@@ -59,7 +59,8 @@ void openInBuiltInViewer({
     MediaType.donghua ||
     MediaType.anime ||
     MediaType.drama ||
-    MediaType.video =>
+    MediaType.video ||
+    MediaType.hentaiStreaming =>
       EpisodePlayerPage(
         viewModel: viewModel,
         seriesKey: seriesKey,
@@ -201,7 +202,8 @@ class _HistoryTabState extends State<HistoryTab> {
       t == MediaType.donghua ||
       t == MediaType.anime ||
       t == MediaType.drama ||
-      t == MediaType.video;
+      t == MediaType.video ||
+      t == MediaType.hentaiStreaming;
 
   void _resume(ReadingHistoryEntry entry) {
     openInBuiltInViewer(
@@ -702,7 +704,7 @@ class _HistoryViewToggleBar extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
             onTap: () => onChanged(mode),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
                 color: active ? scheme.primary : Colors.transparent,
                 borderRadius: BorderRadius.circular(999),

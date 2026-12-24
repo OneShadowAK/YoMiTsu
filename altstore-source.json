@@ -1,22 +1,31 @@
 {
   "name": "YoMiTsu",
   "identifier": "com.oneshadowak.yomitsu.source",
-  "subtitle": "Read • Watch • Track",
-  "description": "Official AltStore & SideStore source for YoMiTsu (ヨミツ) — cross-platform tracker, catalog browser, and built-in reader & ad-blocked player for Novels, Comics, Donghua, Anime, Drama & Creator Feeds.",
+  "subtitle": "Read \u2022 Watch \u2022 Track",
+  "description": "Official AltStore & SideStore source for YoMiTsu (\u30e8\u30df\u30c4) \u2014 cross-platform tracker, catalog browser, and built-in reader & ad-blocked player for Novels, Comics, Donghua, Anime, Drama & Creator Feeds.",
   "iconURL": "https://raw.githubusercontent.com/OneShadowAK/YoMiTsu/main/assets/app_icon.png",
   "website": "https://github.com/OneShadowAK/YoMiTsu",
   "tintColor": "#00E5FF",
   "apps": [
     {
-      "name": "YoMiTsu (ヨミツ)",
+      "name": "YoMiTsu (\u30e8\u30df\u30c4)",
       "bundleIdentifier": "com.qidiantracker.qidianTrackerApp",
       "developerName": "OneShadowAK",
-      "subtitle": "Read • Watch • Track",
-      "localizedDescription": "Track releases and read/watch Novels, Comics, Donghua, Anime & Drama with built-in 3-layer ad blocking, Kotatsu-style reader settings, and Qidian CN→EN auto-translation.",
+      "subtitle": "Read \u2022 Watch \u2022 Track",
+      "localizedDescription": "Track releases and read/watch Novels, Comics, Donghua, Anime & Drama with built-in 3-layer ad blocking, Kotatsu-style reader settings, and Qidian CN\u2192EN auto-translation.",
       "iconURL": "https://raw.githubusercontent.com/OneShadowAK/YoMiTsu/main/assets/app_icon.png",
       "tintColor": "#00E5FF",
       "category": "entertainment",
       "versions": [
+        {
+          "version": "2.0.0",
+          "buildVersion": "9",
+          "date": "2026-12-24",
+          "localizedDescription": "YoMiTsu (\u30e8\u30df\u30c4) v2.0.0 \u2014 Read \u2022 Watch \u2022 Track\n\nChanges since v1.5.0\n\n \ud83c\udfa8 Branding & Animation\n- Kotatsu-Style Grouped Settings & Appearance Engine: Clean grouped Settings (Reading, Finding series, Your data, App) with live search, dedicated sub-pages, 4 Theme Modes (System, Light, Dark, AMOLED Black), 5 Accent Presets (Cr",
+          "downloadURL": "https://github.com/OneShadowAK/YoMiTsu/releases/download/v2.0.0/yomitsu-ios-unsigned.ipa",
+          "size": 0,
+          "minOSVersion": "13.0"
+        },
         {
           "version": "1.6.0",
           "buildVersion": "8",

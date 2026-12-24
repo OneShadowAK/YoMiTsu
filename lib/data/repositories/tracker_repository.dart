@@ -7,9 +7,11 @@ import '../../domain/models/chapter_release.dart';
 import '../../domain/models/media_type.dart';
 import '../../domain/models/novel.dart';
 import '../../domain/models/reading_history_entry.dart';
+import '../../domain/models/reading_stats.dart';
 import '../../domain/models/scrape_result.dart';
 import '../services/app_update_service.dart';
 import '../services/catalogs/catalog_service.dart';
+import '../services/offline_download_service.dart';
 import '../services/parsers/verified_parsers.dart';
 import '../services/catalogs/source_registry.dart';
 import '../services/local_database_service.dart';
@@ -27,12 +29,14 @@ class TrackerRepository {
     AppUpdateService? updateService,
     TranslationService? translationService,
     CatalogService? catalogService,
+    OfflineDownloadService? offlineDownloadService,
   })  : _db = databaseService,
         _scraper = scraperService,
         _notifications = notificationService,
         _updates = updateService ?? AppUpdateService(),
         _translator = translationService ?? TranslationService(),
-        _catalog = catalogService ?? CatalogService();
+        _catalog = catalogService ?? CatalogService(),
+        _downloads = offlineDownloadService ?? OfflineDownloadService();
 
   final LocalDatabaseService _db;
   final UniversalScraperService _scraper;
@@ -40,7 +44,10 @@ class TrackerRepository {
   final AppUpdateService _updates;
   final TranslationService _translator;
   final CatalogService _catalog;
+  final OfflineDownloadService _downloads;
   final Random _random = Random();
+
+  OfflineDownloadService get downloads => _downloads;
 
   bool _isChecking = false;
   bool get isChecking => _isChecking;
@@ -58,6 +65,31 @@ class TrackerRepository {
   Future<Set<String>> getPinnedSourceIds() => _db.getPinnedSourceIds();
 
   Future<void> savePinnedSourceIds(Set<String> ids) => _db.savePinnedSourceIds(ids);
+
+  Future<Set<String>> getDisabledSourceIds() => _db.getDisabledSourceIds();
+
+  Future<void> setDisabledSourceIds(Set<String> ids) => _db.setDisabledSourceIds(ids);
+
+  Future<void> recordReadingSession(ReadingSessionRecord session) =>
+      _db.recordReadingSession(session);
+
+  Future<ReadingStatisticsSnapshot> computeStatistics(
+    StatsPeriod period, {
+    Set<MediaType>? filterTypes,
+  }) =>
+      _db.computeStatistics(period, filterTypes: filterTypes);
+
+  Future<List<({SourceDefinition source, List<CatalogEntry> entries})>>
+      searchAcrossSources({
+    required List<SourceDefinition> sources,
+    required String query,
+    int maxSources = 8,
+  }) =>
+      _catalog.searchAcrossSources(
+        sources: sources,
+        query: query,
+        maxSources: maxSources,
+      );
 
   Future<String> getCurrentAppVersion() => _updates.getCurrentVersion();
 

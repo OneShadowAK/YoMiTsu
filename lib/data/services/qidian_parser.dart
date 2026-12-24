@@ -411,7 +411,7 @@ ParsedNovelData parseQidianMobileHtml(String html, String bookId) {
     bookId: bookId,
     titleCn: ssr.titleCn ?? meta.titleCn ?? ld.titleCn,
     author: ssr.author ?? meta.author ?? ld.author,
-    coverUrl: ld.coverUrl ?? ssr.coverUrl ?? meta.coverUrl,
+    coverUrl: ld.coverUrl ?? ssr.coverUrl ?? meta.coverUrl ?? buildQidianYuewenCoverUrl(bookId),
     description: ssr.description ?? meta.description ?? ld.description,
     genres: ssr.genres.isNotEmpty ? ssr.genres : meta.genres,
     statusText: ssr.statusText ?? meta.statusText,
@@ -426,4 +426,169 @@ ParsedNovelData parseQidianMobileHtml(String html, String bookId) {
     sourceSiteName: 'Qidian',
     recentChapters: chapters,
   );
+}
+
+/// Builds a high-res Yuewen CDN cover URL directly from a Qidian Book ID.
+String buildQidianYuewenCoverUrl(String bookId, {int size = 600}) =>
+    'https://bookcover.yuewen.com/qdbimg/349573/$bookId/$size';
+
+/// Parses `_csrfToken=...` from a `Set-Cookie` header string.
+String? extractQidianCsrfToken(Map<String, String> headers) {
+  final raw = headers['set-cookie'] ?? headers['Set-Cookie'] ?? '';
+  final m = RegExp(r'_csrfToken=([^;\s,]+)').firstMatch(raw);
+  return m?.group(1);
+}
+
+/// Dedicated parser for Qidian mobile JSON endpoints (`/majax/rank/hotsales`,
+/// `/majax/category/list`, `/majax/search/list`, `/majax/book/category`) and
+/// mobile chapter prose pages.
+abstract final class QidianApiAndSsrParser {
+  static String rankCatalogUrl(int page, String csrfToken) =>
+      'https://m.qidian.com/majax/rank/hotsales?pageNum=$page&_csrfToken=$csrfToken';
+
+  static String categoryListUrl(int page, String csrfToken) =>
+      'https://m.qidian.com/majax/category/list?pageNum=$page&_csrfToken=$csrfToken';
+
+  static String searchUrl(String query, int page, String csrfToken) =>
+      'https://m.qidian.com/majax/search/list?kw=${Uri.encodeQueryComponent(query)}&pageNum=$page&_csrfToken=$csrfToken';
+
+  static String bookCategoryUrl(String bookId, String csrfToken) =>
+      'https://m.qidian.com/majax/book/category?bookId=$bookId&_csrfToken=$csrfToken';
+
+  /// Parses Qidian `/majax/rank/*`, `/majax/category/list`, or `/majax/search/list` JSON.
+  static List<CatalogEntry> parseMajaxCatalogJson(String jsonBody) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(jsonBody);
+    } on FormatException {
+      return const [];
+    }
+    if (decoded is! Map<String, Object?>) return const [];
+    final data = decoded['data'];
+    if (data is! Map<String, Object?>) return const [];
+
+    final rawList = data['records'] ??
+        (data['bookInfo'] is Map ? (data['bookInfo'] as Map)['records'] : null) ??
+        data['list'] ??
+        const <Object?>[];
+    if (rawList is! List<Object?>) return const [];
+
+    final out = <CatalogEntry>[];
+    final seen = <String>{};
+    for (final item in rawList) {
+      if (item is! Map<String, Object?>) continue;
+      final bid = cleanText(item['bid'] ?? item['bookId'] ?? item['id']);
+      final title = cleanText(item['bName'] ?? item['bookName'] ?? item['name']);
+      if (bid == null || title == null || !seen.add(bid)) continue;
+      final author = cleanText(item['bAuth'] ?? item['authorName']);
+      final cat = cleanText(item['cat'] ?? item['subCateName']);
+      final latest = cleanText(item['updChapterName'] ?? item['lastChapter']);
+      final sub = [
+        ?author,
+        ?cat,
+        ?latest,
+      ].join(' • ');
+      out.add(
+        CatalogEntry(
+          urlOrId: 'https://m.qidian.com/book/$bid/',
+          canonicalId: bid,
+          title: title,
+          subtitle: sub.isNotEmpty ? sub : 'Qidian',
+          coverUrl: buildQidianYuewenCoverUrl(bid, size: 300),
+          mediaType: MediaType.novel,
+          providerType: ProviderType.qidian,
+          siteName: 'Qidian',
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// Parses Qidian `/majax/book/category` complete volume/chapter JSON into TOC items.
+  static List<({String chapterId, String title, String url, String? updatedAt})>
+      parseMajaxCategoryChapters(String jsonBody, String bookId) {
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(jsonBody);
+    } on FormatException {
+      return const [];
+    }
+    if (decoded is! Map<String, Object?>) return const [];
+    final data = decoded['data'];
+    if (data is! Map<String, Object?>) return const [];
+    final volumes = data['vs'];
+    if (volumes is! List<Object?>) return const [];
+
+    final out = <({String chapterId, String title, String url, String? updatedAt})>[];
+    final seen = <String>{};
+    for (final vol in volumes) {
+      if (vol is! Map<String, Object?>) continue;
+      final cs = vol['cs'];
+      if (cs is! List<Object?>) continue;
+      for (final ch in cs) {
+        if (ch is! Map<String, Object?>) continue;
+        final cid = cleanText(ch['id']);
+        final title = cleanText(ch['cN']);
+        if (cid == null || title == null || !seen.add(cid)) continue;
+        final updatedAt = cleanText(ch['uT']);
+        out.add((
+          chapterId: cid,
+          title: title,
+          url: 'https://m.qidian.com/chapter/$bookId/$cid/',
+          updatedAt: updatedAt,
+        ));
+      }
+    }
+    return out;
+  }
+
+  /// Extracts clean readable chapter prose paragraphs from Qidian mobile/desktop HTML.
+  static List<String> extractChapterParagraphs(String htmlBody) {
+    final doc = html_parser.parse(htmlBody);
+    final paragraphs = <String>[];
+
+    // Layer 1: SSR JSON content field (`chapterInfo.content`)
+    final ssrText = doc.getElementById('vite-plugin-ssr_pageContext')?.text.trim();
+    if (ssrText != null && ssrText.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(ssrText);
+        if (decoded is Map<String, Object?>) {
+          final info = (((decoded['pageContext'] as Map?)?['pageProps'] as Map?)?['pageData']
+              as Map?)?['chapterInfo'] as Map?;
+          final rawContent = info?['content']?.toString() ?? '';
+          if (rawContent.trim().isNotEmpty) {
+            final cleanHtml = rawContent
+                .replaceAll(RegExp(r'<p[^>]*>', caseSensitive: false), '\n')
+                .replaceAll(RegExp(r'</p>|<br\s*/?>', caseSensitive: false), '\n')
+                .replaceAll(RegExp(r'<[^>]+>'), '');
+            for (final line in cleanHtml.split(RegExp(r'[\r\n]+'))) {
+              final t = line.replaceAll('\u3000', ' ').trim();
+              if (t.isNotEmpty) paragraphs.add(t);
+            }
+            if (paragraphs.isNotEmpty) return paragraphs;
+          }
+        }
+      } on FormatException {
+        // Fall through to DOM selectors.
+      }
+    }
+
+    // Layer 2: DOM prose containers
+    for (final sel in [
+      '.read-content p',
+      'main .content p',
+      'article p',
+      '.chapter-content p',
+      '.content-wrap p',
+    ]) {
+      final els = doc.querySelectorAll(sel);
+      if (els.isEmpty) continue;
+      for (final el in els) {
+        final t = el.text.replaceAll('\u3000', ' ').trim();
+        if (t.isNotEmpty) paragraphs.add(t);
+      }
+      if (paragraphs.isNotEmpty) return paragraphs;
+    }
+    return paragraphs;
+  }
 }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../data/services/catalogs/source_registry.dart';
+import '../../../../data/services/offline_download_service.dart';
 import '../../../../data/services/system_bridge.dart';
 import '../../../../domain/models/chapter_release.dart';
 import '../../../../domain/models/media_type.dart';
@@ -45,7 +46,9 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
     _load();
   }
 
-  Future<void> _load() async {
+  bool _autoFetching = false;
+
+  Future<void> _load({bool allowAutoFetch = true}) async {
     final novel = await widget.viewModel.getFreshNovel(widget.novelId);
     final chapters = await widget.viewModel.loadReleasesForSeries(
       widget.novelId,
@@ -57,6 +60,138 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
       _chapters = chapters;
       _loading = false;
     });
+
+    // Eliminate static "Pending check": trigger live fetch automatically when empty or never checked.
+    if (allowAutoFetch &&
+        !_autoFetching &&
+        novel != null &&
+        (chapters.isEmpty || novel.lastStatus == 'never')) {
+      _autoFetching = true;
+      await widget.viewModel.checkSingleNovel(novel.id);
+      if (mounted) {
+        await _load(allowAutoFetch: false);
+      }
+      _autoFetching = false;
+    }
+  }
+
+  Future<void> _showDownloadSheet(Novel novel, String title) async {
+    if (_chapters.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No chapters available yet to download.')),
+      );
+      return;
+    }
+    final isComic = novel.mediaType == MediaType.comic ||
+        novel.mediaType == MediaType.hentaiReading;
+    final scope = await showModalBottomSheet<OfflineDownloadScope>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isComic ? 'Download Offline (.cbz)' : 'Download Offline (.epub)',
+                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+              ),
+              const SizedBox(height: 10),
+              for (final s in OfflineDownloadScope.values)
+                ListTile(
+                  leading: const Icon(Icons.download_outlined),
+                  title: Text(s.label),
+                  onTap: () => Navigator.pop(ctx, s),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (scope == null || !mounted) return;
+
+    final ordered = _chapters.reversed.toList(); // oldest -> newest
+    final targets = switch (scope) {
+      OfflineDownloadScope.single => [ordered.last],
+      OfflineDownloadScope.nextTen => ordered.take(10).toList(),
+      OfflineDownloadScope.unread =>
+        ordered.where((c) => c.status == ReleaseStatus.pending).toList(),
+      OfflineDownloadScope.all => ordered,
+    };
+    if (targets.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No matching chapters for selected scope.')),
+      );
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Downloading ${targets.length} chapter(s) as ${isComic ? '.cbz' : '.epub'}…',
+        ),
+      ),
+    );
+
+    try {
+      if (isComic) {
+        String? lastPath;
+        for (final ch in targets) {
+          final pages = await widget.viewModel
+              .fetchComicPages(ch.targetUrl, chapterId: ch.chapterId);
+          if (pages.imageUrls.isEmpty) continue;
+          final res = await widget.viewModel.offlineDownloads.downloadComicChapter(
+            seriesKey: 'tracked:${novel.id}',
+            seriesTitle: title,
+            chapterId: ch.chapterId ?? '${ch.id}',
+            chapterTitle: ch.bestChapterTitle,
+            imageUrls: pages.imageUrls,
+            headers: pages.headers,
+          );
+          lastPath = res.cbzFile?.path ?? res.cacheDir.path;
+        }
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Offline comic saved: ${lastPath ?? "cache"}')),
+        );
+      } else {
+        final epubChaps = <EpubChapterPayload>[];
+        for (final ch in targets) {
+          final content = await widget.viewModel.fetchNovelChapter(ch.targetUrl);
+          if (content.paragraphs.isNotEmpty) {
+            epubChaps.add(
+              EpubChapterPayload(
+                title: ch.bestChapterTitle,
+                paragraphs: content.paragraphs,
+              ),
+            );
+          }
+        }
+        final file = await widget.viewModel.offlineDownloads.exportNovelEpub(
+          title: title,
+          author: novel.author ?? 'Unknown',
+          description: novel.translatedDescription ?? novel.description,
+          coverUrl: novel.coverUrl,
+          chapters: epubChaps,
+        );
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Saved EPUB (${epubChaps.length} ch):\n${file.path}'),
+            duration: const Duration(seconds: 5),
+          ),
+        );
+      }
+    } catch (exc) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Download failed: $exc')),
+      );
+    }
   }
 
   Future<void> _openUrl(String url) async {
@@ -304,6 +439,11 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
       onShare: () => SystemBridge.shareOrCopyLink(url: novel.pageUrl, title: enTitle),
       onTrackToggle: () => _showEditDialog(novel),
       onCategoryPick: () => _showEditDialog(novel),
+      onDownloadBatch: (novel.mediaType == MediaType.novel ||
+              novel.mediaType == MediaType.comic ||
+              novel.mediaType == MediaType.hentaiReading)
+          ? () => _showDownloadSheet(novel, enTitle)
+          : null,
       topExtraWidget: hasSeparateDesc
           ? SegmentedButton<_LangView>(
               segments: const [

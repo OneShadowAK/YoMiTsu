@@ -2,6 +2,26 @@
 
 All notable changes to **YoMiTsu (ヨミツ)** (*Read • Watch • Track*) are documented in this file.
 
+## v2.0.0 — 2026-12-24
+
+### ✨ New Features & Performance Overhaul
+- **Zero-Lag Isolate Parsing (`IsolateParserRunner`) & Virtualized Lists:** Offloads heavy HTML/JSON parsing (`>= 24 KB`) to background isolates (`Isolate.run`), tunes `ChapterEpisodeListView` with `itemExtent: 64` + `cacheExtent: 600`, and caps thumbnail decode widths (`cacheWidth: 420`) in `RefererAwareNetworkImage` to prevent mobile RAM spikes and ANRs.
+- **Default `History` Tab & Instant GitHub Update Badge:** Cold start always opens `History`, removes the 6-hour update check cooldown (`Cache-Control: no-cache`), checks on launch & `AppLifecycleState.resumed`, and displays a glowing **`Update` badge button beside `?`** opening the AI-textured Update Dialog (with iOS SideStore/AltStore/Releases sheet).
+- **Fixed Qidian & Drama Sources + Eliminated "Pending Check":** Added `QidianApiAndSsrParser` (`_csrfToken` handshake, `/majax/rank/hotsales`, `/majax/category/list`, `/majax/search/list`, `/majax/book/category`, `bookcover.yuewen.com`), `KissKH` mirror failover (`kisskh.co` / `kisskh.is` / `kisskh.org`), `DramaCool`/`AsianLoad`/`GoPlay` mirror hubs, and automatic live fetch on opening any unchecked series.
+- **Automatic Headless Challenge Solver (`AntiBotHttpClient`):** Pure-Dart `Sucuri` base64 cookie decoder + hidden `HeadlessInAppWebView` (up to 8s) for non-interactive JS cookies before ever surfacing `VerificationWebViewDialog` for interactive human checks.
+- **Upgraded 3-Layer Video Ad Blocker (`AdBlockService`):** Expanded to **140+ ad/pop-under/VAST/preroll/tracker domains**, regex URL filters, `onLoadResource` + `yomitsuAdBlocked` live counter, and continuous DOM `MutationObserver` shield injected at `AT_DOCUMENT_START` & `AT_DOCUMENT_END`.
+- **243 Active Sources & Category Hub Drill-Down:** Added `SourceCategories.hentaiReading` (36 hubs) and `SourceCategories.hentaiStreaming` (51 hubs) alongside **87+ Comics**, **29 Novels**, **17 Donghua & Anime**, **17 Drama**, and **6 Video & Creators** hubs with mirror failover, **`CategorySourcesPage`** cross-source search, and a one-tap **Hide Adult (18+) Sources** toggle + **Manage Sources** manager.
+- **Seamless Comic Auto-Next Chapter & Offline EPUB/CBZ Downloader (`OfflineDownloadService`):** Webtoon mode seamlessly preloads and appends the next chapter with an inline divider (`End of Ch. X • Continuing to Ch. X+1`), and `SeriesDetailPage` exports valid uncompressed-`mimetype` `.epub` eBooks (Novels) and offline image caches / `.cbz` archives (Comics).
+
+### 🎨 Branding & Animation
+- **Kotatsu-Style Grouped Settings & Appearance Engine:** Clean grouped `Settings` (`Reading`, `Finding series`, `Your data`, `App`) with live search, dedicated sub-pages, 4 Theme Modes (`System`, `Light`, `Dark`, **`AMOLED Black`**), 5 Accent Presets (`Crimson Fox`, `Cyber Cyan`, `Royal Violet`, `Emerald Jade`, `Amber Gold`), Card Styles (`Rounded`, `Sharp`, `Glass`), and UI Font Scale (`85%–125%`).
+- **Game-Like Statistics & 2026 Reading Wrap (`StatisticsWrappedPage`):** SQLite `v5` (`reading_sessions` table), `Day | Week | Month | Year | All time` switcher, vibrant bento KPI tiles, 7-day bar chart with `Peak` pill, RPG Rank/Level card backed by AI artwork (`assets/ui_backgrounds/stats_bg.png`), and full-screen story-style **2026 Reading Wrap** with **Download Card (PNG)**.
+- **Upgraded `Updates` Tab & AI UI Textures:** Added `Cards | Grid | Compact` modes + rich release detail sheet, plus AI-generated backdrops for Stats, Update banner, Changelog banner, and Welcome guide.
+
+### 📚 Documentation & Repository
+- Configured macOS sandbox entitlements (`files.user-selected.read-write`, `NSAllowsArbitraryLoads`) and iOS `Info.plist` (`UIFileSharingEnabled`, `UIBackgroundModes: [fetch]`).
+- Added `--update-altstore` auto-sync to `scripts/generate_release_notes.py`, optional `macos_runner` dispatch input in `.github/workflows/release.yml`, and full GitHub community files (`SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, Issue & PR templates).
+
 ## v1.6.0 — 2026-12-24
 
 ### ✨ New Features & Source Expansion (77 Total Active Sources)

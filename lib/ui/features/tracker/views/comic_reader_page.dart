@@ -83,6 +83,10 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   bool _invertColors = false;
   bool _hudVisible = true;
   bool _bookmarked = false;
+  bool _seamlessNextChapter = true;
+  bool _appendingNext = false;
+  final List<({String title, String url, String? chapterId, List<String> urls, Map<String, String> headers})>
+      _webtoonSegments = [];
 
   Timer? _autoScrollTimer;
   ComicChapterPages _pages = const ComicChapterPages(imageUrls: []);
@@ -100,6 +104,8 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     _readMode = widget.viewModel.settings.defaultComicMode == 'paged'
         ? ComicReadMode.standard
         : ComicReadMode.webtoon;
+    _seamlessNextChapter = widget.viewModel.settings.seamlessComicNextChapter;
+    _webtoonScrollCtrl.addListener(_onWebtoonScroll);
     unawaited(_restoreSeriesPrefs());
     _loadPages(_currentUrl, _currentTitle, _currentChapterId);
   }
@@ -214,6 +220,15 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     setState(() {
       _pages = loaded;
       _loading = false;
+      _webtoonSegments
+        ..clear()
+        ..add((
+          title: title,
+          url: url,
+          chapterId: chapterId,
+          urls: loaded.imageUrls,
+          headers: loaded.headers,
+        ));
     });
     unawaited(
       widget.viewModel.recordHistory(
@@ -397,6 +412,19 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                           DeviceOrientation.values,
                         );
                       }
+                    },
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.auto_stories_outlined),
+                    title: const Text('Seamless next chapter'),
+                    subtitle: const Text('Auto-preload & append next chapter while scrolling'),
+                    value: _seamlessNextChapter,
+                    onChanged: (v) {
+                      apply(() => _seamlessNextChapter = v);
+                      widget.viewModel.updateAppearanceSettings(
+                        seamlessComicNextChapter: v,
+                      );
                     },
                   ),
                   // Automatic scroll
@@ -708,29 +736,94 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
 
   Widget _buildReaderCanvas({required bool useTwoPages}) {
     if (_readMode == ComicReadMode.webtoon) {
+      final flat = <({bool isDivider, String text, String? url, String? srcUrl, Map<String, String> headers})>[];
+      final segs = _webtoonSegments.isNotEmpty
+          ? _webtoonSegments
+          : [
+              (
+                title: _currentTitle,
+                url: _currentUrl,
+                chapterId: _currentChapterId,
+                urls: _pages.imageUrls,
+                headers: _pages.headers,
+              ),
+            ];
+      for (var sIdx = 0; sIdx < segs.length; sIdx++) {
+        final seg = segs[sIdx];
+        if (sIdx > 0) {
+          flat.add((
+            isDivider: true,
+            text: 'End of ${segs[sIdx - 1].title} • Continuing to ${seg.title}',
+            url: null,
+            srcUrl: seg.url,
+            headers: const {},
+          ));
+        }
+        for (final u in seg.urls) {
+          flat.add((
+            isDivider: false,
+            text: '',
+            url: u,
+            srcUrl: seg.url,
+            headers: seg.headers,
+          ));
+        }
+      }
+
       return InteractiveViewer(
         minScale: 1.0,
         maxScale: 3.5,
         child: ListView.builder(
           controller: _webtoonScrollCtrl,
-          itemCount: _pages.imageUrls.length,
-          itemBuilder: (context, i) => RefererAwareNetworkImage(
-            url: _pages.imageUrls[i],
-            sourceUrl: _currentUrl,
-            extraHeaders: _pages.headers,
-            fit: BoxFit.fitWidth,
-            loadingBuilder: (_, child, progress) {
-              if (progress == null) return child;
-              return const SizedBox(
-                height: 260,
+          itemCount: flat.length + (_appendingNext ? 1 : 0),
+          itemBuilder: (context, i) {
+            if (i >= flat.length) {
+              return const Padding(
+                padding: EdgeInsets.symmetric(vertical: 28),
                 child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
               );
-            },
-            fallbackWidget: const SizedBox(
-              height: 140,
-              child: Center(child: Icon(Icons.broken_image, color: Colors.white38)),
-            ),
-          ),
+            }
+            final item = flat[i];
+            if (item.isDivider) {
+              return Container(
+                margin: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF1E2230),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.white12),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  item.text,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              );
+            }
+            return RefererAwareNetworkImage(
+              url: item.url,
+              sourceUrl: item.srcUrl,
+              extraHeaders: item.headers,
+              fit: BoxFit.fitWidth,
+              cacheWidth: null,
+              loadingBuilder: (_, child, progress) {
+                if (progress == null) return child;
+                return const SizedBox(
+                  height: 260,
+                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                );
+              },
+              fallbackWidget: const SizedBox(
+                height: 140,
+                child: Center(child: Icon(Icons.broken_image, color: Colors.white38)),
+              ),
+            );
+          },
         ),
       );
     }
@@ -810,6 +903,48 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
         );
       },
     );
+  }
+
+  void _onWebtoonScroll() {
+    if (!_seamlessNextChapter || _appendingNext || _loading) return;
+    if (_readMode != ComicReadMode.webtoon || !_webtoonScrollCtrl.hasClients) return;
+    final pos = _webtoonScrollCtrl.position;
+    if (pos.maxScrollExtent > 0 && pos.pixels >= pos.maxScrollExtent * 0.85) {
+      unawaited(_appendNextWebtoonChapter());
+    }
+  }
+
+  Future<void> _appendNextWebtoonChapter() async {
+    if (_appendingNext || widget.chapters.isEmpty) return;
+    final lastUrl = _webtoonSegments.isNotEmpty ? _webtoonSegments.last.url : _currentUrl;
+    final idx = widget.chapters.indexWhere((c) => c.url == lastUrl);
+    if (idx < 0 || idx + 1 >= widget.chapters.length) return;
+    final next = widget.chapters[idx + 1];
+    if (_webtoonSegments.any((s) => s.url == next.url)) return;
+    _appendingNext = true;
+    setState(() {});
+    try {
+      final loaded = await widget.viewModel.fetchComicPages(
+        next.url,
+        chapterId: next.chapterId,
+      );
+      if (!mounted || loaded.imageUrls.isEmpty) return;
+      setState(() {
+        _webtoonSegments.add((
+          title: next.title,
+          url: next.url,
+          chapterId: next.chapterId,
+          urls: loaded.imageUrls,
+          headers: loaded.headers,
+        ));
+        _currentUrl = next.url;
+        _currentTitle = next.title;
+        _currentChapterId = next.chapterId;
+      });
+    } finally {
+      _appendingNext = false;
+      if (mounted) setState(() {});
+    }
   }
 
   Widget _emptyState() {

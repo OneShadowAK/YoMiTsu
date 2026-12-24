@@ -79,45 +79,56 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
     return Dialog(
       insetPadding: const EdgeInsets.all(20),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 500),
-        child: Padding(
-          padding: const EdgeInsets.all(22),
+        constraints: const BoxConstraints(maxWidth: 520, maxHeight: 540),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(24),
           child: Column(
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: Image.asset(
-                      'assets/app_icon.png',
-                      width: 80,
-                      height: 80,
-                      fit: BoxFit.cover,
-                    ),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: const BoxDecoration(
+                  color: Color(0xFF0E1324),
+                  image: DecorationImage(
+                    image: AssetImage('assets/ui_backgrounds/welcome_guide_bg.png'),
+                    fit: BoxFit.cover,
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'YoMiTsu (ヨミツ)',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Welcome (${_page + 1}/${_steps.length})',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: scheme.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Image.asset(
+                        'assets/app_icon.png',
+                        width: 68,
+                        height: 68,
+                        fit: BoxFit.cover,
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'YoMiTsu (ヨミツ)',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 19,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Read • Watch • Track (${_page + 1}/${_steps.length})',
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: const Color(0xFF00E5FF),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   IconButton(
                     tooltip: 'Close guide',
                     onPressed: () {
@@ -127,10 +138,13 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                     icon: const Icon(Icons.close),
                   ),
                 ],
+                ),
               ),
               const SizedBox(height: 12),
               Expanded(
-                child: PageView.builder(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: PageView.builder(
                   controller: _controller,
                   itemCount: _steps.length,
                   onPageChanged: (idx) => setState(() => _page = idx),
@@ -195,9 +209,12 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                     );
                   },
                 ),
+                ),
               ),
               const SizedBox(height: 12),
-              Row(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+                child: Row(
                 children: [
                   Row(
                     children: List.generate(_steps.length, (idx) {
@@ -229,6 +246,7 @@ class _OnboardingDialogState extends State<OnboardingDialog> {
                     child: Text(_page == _steps.length - 1 ? 'Get Started' : 'Next'),
                   ),
                 ],
+              ),
               ),
             ],
           ),

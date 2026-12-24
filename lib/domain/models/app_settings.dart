@@ -3,14 +3,60 @@ import 'package:flutter/foundation.dart';
 enum AppThemePreference {
   system,
   dark,
-  light;
+  light,
+  amoled;
 
   static AppThemePreference fromDb(String? raw) {
     return switch (raw) {
       'dark' => AppThemePreference.dark,
       'light' => AppThemePreference.light,
+      'amoled' => AppThemePreference.amoled,
       _ => AppThemePreference.system,
     };
+  }
+
+  String get label => switch (this) {
+        AppThemePreference.system => 'System',
+        AppThemePreference.light => 'Light',
+        AppThemePreference.dark => 'Dark',
+        AppThemePreference.amoled => 'AMOLED Black',
+      };
+}
+
+enum AppAccentPreset {
+  crimson('crimson', 'Crimson Fox', 0xFFF43F5E),
+  cyan('cyan', 'Cyber Cyan', 0xFF00E5FF),
+  violet('violet', 'Royal Violet', 0xFF8B5CF6),
+  emerald('emerald', 'Emerald Jade', 0xFF10B981),
+  amber('amber', 'Amber Gold', 0xFFF59E0B);
+
+  const AppAccentPreset(this.dbValue, this.label, this.argb);
+  final String dbValue;
+  final String label;
+  final int argb;
+
+  static AppAccentPreset fromDb(String? raw) {
+    return AppAccentPreset.values.firstWhere(
+      (e) => e.dbValue == raw,
+      orElse: () => AppAccentPreset.violet,
+    );
+  }
+}
+
+enum AppCardStyle {
+  rounded('rounded', 'Rounded'),
+  sharp('sharp', 'Sharp'),
+  glass('glass', 'Glass');
+
+  const AppCardStyle(this.dbValue, this.label);
+  final String dbValue;
+  final String label;
+
+  static AppCardStyle fromDb(String? raw) {
+    return AppCardStyle.values.firstWhere(
+      (e) => e.dbValue == raw,
+      orElse: () => AppCardStyle.rounded,
+    );
   }
 }
 
@@ -21,6 +67,11 @@ class AppSettings {
     this.pollIntervalMinutes = 10,
     this.notifyOnBaseline = false,
     this.themePreference = AppThemePreference.dark,
+    this.accentPreset = AppAccentPreset.violet,
+    this.cardStyle = AppCardStyle.rounded,
+    this.uiFontScale = 1.0,
+    this.hideAdultSources = false,
+    this.seamlessComicNextChapter = true,
     this.onboardingCompleted = false,
     this.quietHoursEnabled = false,
     this.quietHoursStartHour = 23,
@@ -42,6 +93,11 @@ class AppSettings {
   final int pollIntervalMinutes;
   final bool notifyOnBaseline;
   final AppThemePreference themePreference;
+  final AppAccentPreset accentPreset;
+  final AppCardStyle cardStyle;
+  final double uiFontScale;
+  final bool hideAdultSources;
+  final bool seamlessComicNextChapter;
   final bool onboardingCompleted;
   final bool quietHoursEnabled;
   final int quietHoursStartHour;
@@ -77,6 +133,11 @@ class AppSettings {
     int? pollIntervalMinutes,
     bool? notifyOnBaseline,
     AppThemePreference? themePreference,
+    AppAccentPreset? accentPreset,
+    AppCardStyle? cardStyle,
+    double? uiFontScale,
+    bool? hideAdultSources,
+    bool? seamlessComicNextChapter,
     bool? onboardingCompleted,
     bool? quietHoursEnabled,
     int? quietHoursStartHour,
@@ -98,6 +159,12 @@ class AppSettings {
       pollIntervalMinutes: pollIntervalMinutes ?? this.pollIntervalMinutes,
       notifyOnBaseline: notifyOnBaseline ?? this.notifyOnBaseline,
       themePreference: themePreference ?? this.themePreference,
+      accentPreset: accentPreset ?? this.accentPreset,
+      cardStyle: cardStyle ?? this.cardStyle,
+      uiFontScale: uiFontScale ?? this.uiFontScale,
+      hideAdultSources: hideAdultSources ?? this.hideAdultSources,
+      seamlessComicNextChapter:
+          seamlessComicNextChapter ?? this.seamlessComicNextChapter,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
       quietHoursStartHour: quietHoursStartHour ?? this.quietHoursStartHour,

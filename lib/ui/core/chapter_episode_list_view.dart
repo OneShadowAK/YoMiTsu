@@ -419,15 +419,17 @@ class _ChapterEpisodeListViewState extends State<ChapterEpisodeListView> {
                 );
               }
 
-              // Default List Mode
-              return ListView.separated(
+              // Default List Mode (tuned itemExtent for zero-lag 2,000+ chapter lists)
+              return ListView.builder(
                 shrinkWrap: widget.shrinkWrap,
                 physics: widget.physics ?? const NeverScrollableScrollPhysics(),
+                itemExtent: 64,
                 itemCount: filtered.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 6),
                 itemBuilder: (_, i) {
                   final item = filtered[i];
-                  return Card(
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Card(
                     margin: EdgeInsets.zero,
                     color: item.isCompleted
                         ? AppTheme.completedGreen.withValues(alpha: 0.08)
@@ -480,6 +482,7 @@ class _ChapterEpisodeListViewState extends State<ChapterEpisodeListView> {
                             )
                           : const Icon(Icons.chevron_right, size: 18),
                       onTap: () => widget.onItemTap(item),
+                    ),
                     ),
                   );
                 },

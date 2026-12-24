@@ -11,6 +11,7 @@ import '../../../domain/models/media_type.dart';
 import '../../../domain/models/scrape_result.dart';
 import '../anti_bot_http_client.dart';
 import '../html_image_extractor.dart';
+import '../isolate_parser_runner.dart';
 import '../parsers/verified_parsers.dart';
 import '../providers/anilist_provider.dart';
 import '../providers/mangadex_provider.dart';
@@ -521,6 +522,49 @@ class CatalogService {
     final cleanQ = query.trim();
 
     try {
+      // 0. Qidian `_csrfToken` mobile JSON API with HTML fallback
+      if (source.id == 'qidian') {
+        try {
+          final homeResp = await _client
+              .get(Uri.parse('https://m.qidian.com/'), headers: _headersFor('https://m.qidian.com/'))
+              .timeout(const Duration(seconds: 12));
+          final csrf = extractQidianCsrfToken(homeResp.headers) ?? '';
+          if (csrf.isNotEmpty) {
+            final apiUrl = cleanQ.isNotEmpty
+                ? QidianApiAndSsrParser.searchUrl(cleanQ, page, csrf)
+                : (sort == CatalogSort.latest
+                    ? QidianApiAndSsrParser.categoryListUrl(page, csrf)
+                    : QidianApiAndSsrParser.rankCatalogUrl(page, csrf));
+            final apiResp = await _client
+                .get(
+                  Uri.parse(apiUrl),
+                  headers: {
+                    ..._headersFor('https://m.qidian.com/'),
+                    'Cookie': '_csrfToken=$csrf',
+                    'Accept': 'application/json',
+                  },
+                )
+                .timeout(const Duration(seconds: 14));
+            if (apiResp.statusCode == 200) {
+              final items = await IsolateParserRunner.parse(
+                apiResp.body,
+                QidianApiAndSsrParser.parseMajaxCatalogJson,
+              );
+              if (items.isNotEmpty) {
+                return CatalogResult(
+                  entries: items,
+                  hasMore: items.length >= 10,
+                  page: page,
+                  sourceUrl: apiUrl,
+                );
+              }
+            }
+          }
+        } catch (_) {
+          // Fall through cleanly to SSR/HTML extractor below.
+        }
+      }
+
       // 1. AsuraScans JSON API (Cloudflare-free!)
       if (source.engine == 'asurascans_api') {
         final offset = (page - 1) * 24;
@@ -578,42 +622,51 @@ class CatalogService {
         );
       }
 
-      // 3. KissKH JSON API (`kisskh.is`)
+      // 3. KissKH JSON API with mirror failover (`kisskh.co`, `kisskh.is`, `kisskh.org`)
       if (source.engine == 'kisskh_api') {
         final order = sort == CatalogSort.latest ? '2' : '1';
-        final uri = cleanQ.isNotEmpty
-            ? Uri.https('kisskh.is', '/api/DramaList/Search', {
-                'q': cleanQ,
-                'type': '0',
-              })
-            : Uri.https('kisskh.is', '/api/DramaList/List', {
-                'page': '$page',
-                'type': '0',
-                'sub': '0',
-                'country': '0',
-                'status': '0',
-                'order': order,
-                'pageSize': '24',
-              });
-        final resp = await _client
-            .get(uri, headers: _headersFor('https://kisskh.is/'))
-            .timeout(const Duration(seconds: 15));
-        if (resp.statusCode == 200) {
-          final body = resp.body.trim();
-          final entries = body.startsWith('[')
-              ? parseKissKhListJson('{"data":$body}')
-              : parseKissKhListJson(body);
-          return CatalogResult(
-            entries: entries,
-            hasMore: cleanQ.isEmpty && entries.length >= 20,
-            page: page,
-            sourceUrl: uri.toString(),
-          );
+        for (final host in const ['kisskh.co', 'kisskh.is', 'kisskh.org']) {
+          try {
+            final uri = cleanQ.isNotEmpty
+                ? Uri.https(host, '/api/DramaList/Search', {
+                    'q': cleanQ,
+                    'type': '0',
+                  })
+                : Uri.https(host, '/api/DramaList/List', {
+                    'page': '$page',
+                    'type': '0',
+                    'sub': '0',
+                    'country': '0',
+                    'status': '0',
+                    'order': order,
+                    'pageSize': '24',
+                  });
+            final resp = await _client
+                .get(uri, headers: _headersFor('https://$host/'))
+                .timeout(const Duration(seconds: 12));
+            if (resp.statusCode == 200) {
+              final body = resp.body.trim();
+              final entries = await IsolateParserRunner.parse(
+                body.startsWith('[') ? '{"data":$body}' : body,
+                parseKissKhListJson,
+              );
+              if (entries.isNotEmpty) {
+                return CatalogResult(
+                  entries: entries,
+                  hasMore: cleanQ.isEmpty && entries.length >= 18,
+                  page: page,
+                  sourceUrl: uri.toString(),
+                );
+              }
+            }
+          } catch (_) {
+            // Try next KissKH mirror.
+          }
         }
         return CatalogResult(
           entries: const [],
           page: page,
-          errorMessage: 'KissKH API returned HTTP ${resp.statusCode}.',
+          errorMessage: 'Could not reach KissKH mirrors (kisskh.co / kisskh.is / kisskh.org).',
           sourceUrl: source.browseUrl,
         );
       }
@@ -912,42 +965,46 @@ class CatalogService {
         }
       }
 
-      // KissKH API detail + episodes
+      // KissKH API detail + episodes with mirror failover
       if (source.engine == 'kisskh_api') {
         final id = RegExp(r'[?&]id=(\d+)').firstMatch(entry.urlOrId)?.group(1);
         if (id != null) {
-          final resp = await _client
-              .get(
-                Uri.parse('https://kisskh.is/api/DramaList/Drama/$id?isq=false'),
-                headers: _headersFor('https://kisskh.is/'),
-              )
-              .timeout(const Duration(seconds: 15));
-          if (resp.statusCode == 200) {
-            final json = jsonDecode(resp.body) as Map<String, Object?>;
-            final eps = (json['episodes'] as List<Object?>?) ?? const [];
-            final chapters = <SeriesTocChapter>[];
-            for (final ep in eps) {
-              if (ep is! Map<String, Object?>) continue;
-              final epId = ep['id']?.toString() ?? '';
-              final num = ep['number']?.toString() ?? '';
-              if (epId.isEmpty) continue;
-              chapters.add(
-                SeriesTocChapter(
-                  title: 'Episode $num',
-                  url: 'https://kisskh.is/Drama/Episode-$num?id=$id&ep=$epId',
-                  chapterId: epId,
-                ),
-              );
-            }
-            return SeriesDetailPayload(
-              title: entry.title,
-              url: entry.urlOrId,
-              mediaType: MediaType.drama,
-              status: json['status'] as String?,
-              description: json['description'] as String?,
-              coverUrl: (json['thumbnail'] as String?) ?? entry.coverUrl,
-              chapters: chapters,
-            );
+          for (final host in const ['kisskh.co', 'kisskh.is', 'kisskh.org']) {
+            try {
+              final resp = await _client
+                  .get(
+                    Uri.parse('https://$host/api/DramaList/Drama/$id?isq=false'),
+                    headers: _headersFor('https://$host/'),
+                  )
+                  .timeout(const Duration(seconds: 12));
+              if (resp.statusCode == 200) {
+                final json = jsonDecode(resp.body) as Map<String, Object?>;
+                final eps = (json['episodes'] as List<Object?>?) ?? const [];
+                final chapters = <SeriesTocChapter>[];
+                for (final ep in eps) {
+                  if (ep is! Map<String, Object?>) continue;
+                  final epId = ep['id']?.toString() ?? '';
+                  final num = ep['number']?.toString() ?? '';
+                  if (epId.isEmpty) continue;
+                  chapters.add(
+                    SeriesTocChapter(
+                      title: 'Episode $num',
+                      url: 'https://$host/Drama/Episode-$num?id=$id&ep=$epId',
+                      chapterId: epId,
+                    ),
+                  );
+                }
+                return SeriesDetailPayload(
+                  title: entry.title,
+                  url: entry.urlOrId,
+                  mediaType: MediaType.drama,
+                  status: json['status'] as String?,
+                  description: json['description'] as String?,
+                  coverUrl: (json['thumbnail'] as String?) ?? entry.coverUrl,
+                  chapters: chapters,
+                );
+              }
+            } catch (_) {}
           }
         }
       }
@@ -1217,13 +1274,14 @@ class CatalogService {
       }
       final parsed = parseNovelChapterHtml(resp.body, url);
       if (parsed.paragraphs.length == 1 && url.contains('qidian.com')) {
+        final qParas = QidianApiAndSsrParser.extractChapterParagraphs(resp.body);
         final ssrTitle = cleanText(
           RegExp(r'"chapterName"\s*:\s*"([^"]+)"').firstMatch(resp.body)?.group(1),
         );
-        if (ssrTitle != null) {
+        if (qParas.isNotEmpty || ssrTitle != null) {
           return NovelChapterContent(
-            title: ssrTitle,
-            paragraphs: parsed.paragraphs,
+            title: ssrTitle ?? parsed.title,
+            paragraphs: qParas.isNotEmpty ? qParas : parsed.paragraphs,
             prevUrl: parsed.prevUrl,
             nextUrl: parsed.nextUrl,
             sourceUrl: url,
@@ -1420,6 +1478,27 @@ class CatalogService {
         isDirectStream: false,
       ),
     ];
+  }
+
+  /// Searches up to [maxSources] sources concurrently for the Category Hub's
+  /// "Search Across All `<Category>` Sources" bar.
+  Future<List<({SourceDefinition source, List<CatalogEntry> entries})>>
+      searchAcrossSources({
+    required List<SourceDefinition> sources,
+    required String query,
+    int maxSources = 8,
+  }) async {
+    final targets = sources.take(maxSources).toList();
+    final futures = targets.map((s) async {
+      try {
+        final res = await fetchCatalog(source: s, query: query, page: 1);
+        return (source: s, entries: res.entries.take(10).toList());
+      } catch (_) {
+        return (source: s, entries: const <CatalogEntry>[]);
+      }
+    });
+    final results = await Future.wait(futures);
+    return results.where((r) => r.entries.isNotEmpty).toList();
   }
 
   /// Searches working AnimeStream providers to link playable multi-server episodes
