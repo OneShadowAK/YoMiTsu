@@ -173,7 +173,6 @@ jobs:
     name: Build macOS DMG & iOS IPA
     runs-on: ${{ inputs.macos_runner || 'macos-15' }}
     timeout-minutes: 45
-    continue-on-error: true
     steps:
       - name: Checkout repository (with tags)
         uses: actions/checkout@v4
@@ -197,6 +196,68 @@ jobs:
             sed -i '' 's/\.macOS("10\.14")/.macOS("12.0")/g' "$PKG"
             echo "Patched $PKG"
           fi
+
+      - name: Patch workmanager_apple for Xcode 16.4 (guard iOS 26 BGContinuedProcessingTask)
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, sys
+
+          cache = pathlib.Path(os.environ.get("PUB_CACHE") or (pathlib.Path.home() / ".pub-cache"))
+          wm_dirs = sorted(cache.glob("hosted/pub.dev/workmanager_apple-*"))
+          if not wm_dirs:
+              sys.exit("ERROR: workmanager_apple not found in PUB_CACHE")
+
+          old_branch = (
+              "            } else if #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask {\n"
+              "                handleBGContinuedProcessingTask(identifier: identifier, task: task)\n"
+          )
+          patched = 0
+          for wm in wm_dirs:
+              for rel in ("ios", "macos"):
+                  base = wm / rel / "workmanager_apple/Sources/workmanager_apple"
+                  plugin = base / "WorkmanagerPlugin.swift"
+                  sched = base / "BGContinuedProcessingTaskScheduler.swift"
+                  if plugin.exists():
+                      txt = plugin.read_text()
+                      if old_branch in txt:
+                          plugin.write_text(txt.replace(old_branch, "", 1))
+                          print(f"Patched {plugin}")
+                          patched += 1
+                      elif "BGContinuedProcessingTask" in txt:
+                          sys.exit(f"ERROR: Unexpected BGContinuedProcessingTask layout in {plugin}")
+                  if sched.exists():
+                      txt = sched.read_text()
+                      if "BGContinuedProcessingTask" in txt and "compiler(>=6.2)" not in txt:
+                          s1 = "    #if os(iOS)\n    func registerContinuedProcessingTask("
+                          r1 = "    #if os(iOS) && compiler(>=6.2)\n    func registerContinuedProcessingTask("
+                          s2 = "    #elseif os(macOS)\n    func registerContinuedProcessingTask("
+                          r2 = "    #else\n    func registerContinuedProcessingTask("
+                          s3 = "    #if os(iOS)\n    /// Registers a continued processing task with iOS BGTaskScheduler."
+                          r3 = (
+                              "    #if os(iOS) && compiler(>=6.2)\n"
+                              "    /// Registers a continued processing task with iOS BGTaskScheduler."
+                          )
+                          s4 = "        operationQueue.addOperation(operation)\n    }\n    #endif\n}"
+                          r4 = (
+                              "        operationQueue.addOperation(operation)\n"
+                              "    }\n"
+                              "    #elseif os(iOS)\n"
+                              "    @objc\n"
+                              "    public static func registerBGContinuedProcessingTask(withIdentifier identifier: String) {}\n"
+                              "    #endif\n"
+                              "}"
+                          )
+                          for label, old, new in [("s1", s1, r1), ("s2", s2, r2), ("s3", s3, r3), ("s4", s4, r4)]:
+                              if txt.count(old) != 1:
+                                  sys.exit(f"ERROR: Pattern {label} matched {txt.count(old)} times in {sched}")
+                              txt = txt.replace(old, new, 1)
+                          sched.write_text(txt)
+                          print(f"Patched {sched}")
+                          patched += 1
+
+          if patched == 0:
+              sys.exit("ERROR: No workmanager_apple Swift files patched")
+          PY
 
       - name: Build macOS release bundle
         run: flutter build macos --release
