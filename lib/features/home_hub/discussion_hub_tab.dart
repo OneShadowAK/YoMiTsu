@@ -16,6 +16,11 @@ class DiscussionMessage {
     required this.body,
     required this.timestamp,
     this.embeddedCardTitle,
+    this.upvotes = 0,
+    this.downvotes = 0,
+    this.reactions = const {},
+    this.replies = const [],
+    this.edited = false,
   });
 
   final String id;
@@ -25,6 +30,34 @@ class DiscussionMessage {
   final String body;
   final String timestamp;
   final String? embeddedCardTitle;
+  final int upvotes;
+  final int downvotes;
+  final Map<String, int> reactions;
+  final List<DiscussionMessage> replies;
+  final bool edited;
+
+  DiscussionMessage copyWith({
+    String? body,
+    int? upvotes,
+    int? downvotes,
+    Map<String, int>? reactions,
+    List<DiscussionMessage>? replies,
+    bool? edited,
+  }) =>
+      DiscussionMessage(
+        id: id,
+        channel: channel,
+        author: author,
+        badge: badge,
+        body: body ?? this.body,
+        timestamp: timestamp,
+        embeddedCardTitle: embeddedCardTitle,
+        upvotes: upvotes ?? this.upvotes,
+        downvotes: downvotes ?? this.downvotes,
+        reactions: reactions ?? this.reactions,
+        replies: replies ?? this.replies,
+        edited: edited ?? this.edited,
+      );
 
   Map<String, dynamic> toJson() => {
         'id': id,
@@ -34,6 +67,11 @@ class DiscussionMessage {
         'body': body,
         'timestamp': timestamp,
         'embeddedCardTitle': embeddedCardTitle,
+        'upvotes': upvotes,
+        'downvotes': downvotes,
+        'reactions': reactions,
+        'replies': replies.map((r) => r.toJson()).toList(),
+        'edited': edited,
       };
 
   factory DiscussionMessage.fromJson(Map<String, dynamic> m) =>
@@ -45,6 +83,16 @@ class DiscussionMessage {
         body: m['body'] as String? ?? '',
         timestamp: m['timestamp'] as String? ?? '',
         embeddedCardTitle: m['embeddedCardTitle'] as String?,
+        upvotes: (m['upvotes'] as num?)?.toInt() ?? 0,
+        downvotes: (m['downvotes'] as num?)?.toInt() ?? 0,
+        reactions: ((m['reactions'] as Map?) ?? const {}).map(
+          (k, v) => MapEntry(k.toString(), (v as num?)?.toInt() ?? 0),
+        ),
+        replies: ((m['replies'] as List?) ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(DiscussionMessage.fromJson)
+            .toList(),
+        edited: m['edited'] as bool? ?? false,
       );
 }
 
@@ -61,6 +109,11 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
   static const _kMessages = 'v3_discussion_messages';
   static const _kProfileName = 'v3_discussion_nickname';
 
+  static const _quickEmojis = ['🔥', '❤️', '😂', '⚔️', '👑'];
+  final Set<String> _revealedSpoilers = {};
+  final Set<String> _upvotedIds = {};
+  final Set<String> _downvotedIds = {};
+  DiscussionMessage? _replyingTo;
   final List<String> _channels = ['general', 'spoilers', 'source-fixes'];
   String _activeChannel = 'general';
   String _nickname = 'Explorer';
@@ -73,9 +126,11 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
       author: 'YoMiTsu Bot',
       badge: 'Official',
       body:
-          'Welcome to YoMiTsu Discussion! Create your profile, pick a channel, or share embedded chapter recommendations.',
+          'Welcome to YoMiTsu Discussion! Use ||spoiler tags||, react with emojis, reply in threads, or share series recommendations.',
       timestamp: 'Now',
       embeddedCardTitle: 'YoMiTsu One Novel — Welcome Showcase',
+      upvotes: 12,
+      reactions: {'🔥': 7, '👑': 5},
     ),
     DiscussionMessage(
       id: 'seed-2',
@@ -83,8 +138,10 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
       author: 'Audit Bot',
       badge: 'Telemetry',
       body:
-          'v3.0 source audit complete: 243 sources migrated to yomitsu-parsers/sources_bundle.json (148 live, 11 auto-repaired via mirror failover).',
+          'v3.2.0 live source inspection complete: 243 sources verified against real HTML/Playwright DOM (175 live, 36 verify, 100% drama online or CF-routed).',
       timestamp: 'Now',
+      upvotes: 9,
+      reactions: {'⚔️': 4, '🔥': 6},
     ),
   ];
 
@@ -123,6 +180,14 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
     });
   }
 
+  Future<void> _persistMessages() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _kMessages,
+      jsonEncode(_messages.map((m) => m.toJson()).toList()),
+    );
+  }
+
   Future<void> _sendMessage() async {
     final text = _msgCtrl.text.trim();
     if (text.isEmpty) return;
@@ -134,15 +199,172 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
       body: text,
       timestamp: TimeOfDay.now().format(context),
     );
+    final parent = _replyingTo;
     setState(() {
-      _messages = [..._messages, msg];
+      if (parent != null) {
+        _messages = _messages
+            .map((m) => m.id == parent.id
+                ? m.copyWith(replies: [...m.replies, msg])
+                : m)
+            .toList();
+      } else {
+        _messages = [..._messages, msg];
+      }
+      _replyingTo = null;
       _msgCtrl.clear();
     });
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(
-      _kMessages,
-      jsonEncode(_messages.map((m) => m.toJson()).toList()),
+    await _persistMessages();
+  }
+
+  Future<void> _toggleVote(String msgId, bool isUp) async {
+    setState(() {
+      _messages = _messages.map((m) {
+        if (m.id != msgId) return m;
+        var up = m.upvotes;
+        var down = m.downvotes;
+        if (isUp) {
+          if (_upvotedIds.remove(msgId)) {
+            up = (up - 1).clamp(0, 999999);
+          } else {
+            _upvotedIds.add(msgId);
+            up++;
+            if (_downvotedIds.remove(msgId)) {
+              down = (down - 1).clamp(0, 999999);
+            }
+          }
+        } else {
+          if (_downvotedIds.remove(msgId)) {
+            down = (down - 1).clamp(0, 999999);
+          } else {
+            _downvotedIds.add(msgId);
+            down++;
+            if (_upvotedIds.remove(msgId)) {
+              up = (up - 1).clamp(0, 999999);
+            }
+          }
+        }
+        return m.copyWith(upvotes: up, downvotes: down);
+      }).toList();
+    });
+    await _persistMessages();
+  }
+
+  Future<void> _toggleReaction(String msgId, String emoji) async {
+    setState(() {
+      _messages = _messages.map((m) {
+        if (m.id != msgId) return m;
+        final next = Map<String, int>.from(m.reactions);
+        next[emoji] = (next[emoji] ?? 0) + 1;
+        return m.copyWith(reactions: next);
+      }).toList();
+    });
+    await _persistMessages();
+  }
+
+  Future<void> _editMessageDialog(DiscussionMessage target) async {
+    final editCtrl = TextEditingController(text: target.body);
+    final updated = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit message'),
+        content: TextField(
+          controller: editCtrl,
+          minLines: 2,
+          maxLines: 8,
+          decoration: const InputDecoration(border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, editCtrl.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
     );
+    if (updated != null && updated.isNotEmpty) {
+      setState(() {
+        _messages = _messages
+            .map((m) => m.id == target.id
+                ? m.copyWith(body: updated, edited: true)
+                : m)
+            .toList();
+      });
+      await _persistMessages();
+    }
+  }
+
+  Future<void> _deleteMessage(String msgId) async {
+    setState(() => _messages = _messages.where((m) => m.id != msgId).toList());
+    await _persistMessages();
+  }
+
+  void _wrapSpoilerSelection() {
+    final t = _msgCtrl.text;
+    final sel = _msgCtrl.selection;
+    if (sel.isValid && sel.start != sel.end) {
+      final before = t.substring(0, sel.start);
+      final mid = t.substring(sel.start, sel.end);
+      final after = t.substring(sel.end);
+      _msgCtrl.text = '$before||$mid||$after';
+    } else {
+      _msgCtrl.text = '$t||spoiler||';
+    }
+    _msgCtrl.selection = TextSelection.collapsed(offset: _msgCtrl.text.length);
+  }
+
+  Widget _buildRichBody(String msgId, String body) {
+    final re = RegExp(r'\|\|(.+?)\|\|', dotAll: true);
+    final matches = re.allMatches(body).toList();
+    if (matches.isEmpty) {
+      return SelectableText(body, style: const TextStyle(height: 1.45));
+    }
+    final widgets = <Widget>[];
+    var cursor = 0;
+    for (var i = 0; i < matches.length; i++) {
+      final m = matches[i];
+      if (m.start > cursor) {
+        widgets.add(Text(body.substring(cursor, m.start)));
+      }
+      final key = '${msgId}_$i';
+      final revealed = _revealedSpoilers.contains(key);
+      final inner = m.group(1) ?? '';
+      widgets.add(
+        InkWell(
+          onTap: () => setState(() {
+            if (!_revealedSpoilers.remove(key)) {
+              _revealedSpoilers.add(key);
+            }
+          }),
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(6),
+              color: revealed
+                  ? Colors.white.withValues(alpha: 0.12)
+                  : const Color(0xFF2B3144),
+            ),
+            child: Text(
+              revealed ? inner : 'SPOILER • tap to reveal',
+              style: TextStyle(
+                color: revealed ? Colors.white : Colors.white70,
+                fontSize: revealed ? 13.5 : 11.5,
+                fontWeight: revealed ? FontWeight.w400 : FontWeight.w700,
+              ),
+            ),
+          ),
+        ),
+      );
+      cursor = m.end;
+    }
+    if (cursor < body.length) {
+      widgets.add(Text(body.substring(cursor)));
+    }
+    return Wrap(spacing: 4, runSpacing: 4, children: widgets);
   }
 
   Future<void> _showProfileAndKeyDialog() async {
@@ -252,8 +474,9 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
             itemCount: visible.length,
             itemBuilder: (_, idx) {
               final m = visible[idx];
+              final isMine = m.author == _nickname;
               return Card(
-                margin: const EdgeInsets.only(bottom: 8),
+                margin: const EdgeInsets.only(bottom: 10),
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
@@ -261,6 +484,21 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
                     children: [
                       Row(
                         children: [
+                          CircleAvatar(
+                            radius: 13,
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.22),
+                            child: Text(
+                              m.author.isNotEmpty ? m.author[0].toUpperCase() : '?',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
                           Text(
                             m.author,
                             style: const TextStyle(fontWeight: FontWeight.w800),
@@ -285,13 +523,26 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
                           ),
                           const Spacer(),
                           Text(
-                            m.timestamp,
+                            '${m.timestamp}${m.edited ? ' (edited)' : ''}',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
+                          if (isMine)
+                            PopupMenuButton<String>(
+                              iconSize: 18,
+                              padding: EdgeInsets.zero,
+                              onSelected: (v) {
+                                if (v == 'edit') _editMessageDialog(m);
+                                if (v == 'delete') _deleteMessage(m.id);
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(value: 'edit', child: Text('Edit')),
+                                PopupMenuItem(value: 'delete', child: Text('Delete')),
+                              ],
+                            ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(m.body),
+                      const SizedBox(height: 8),
+                      _buildRichBody(m.id, m.body),
                       if (m.embeddedCardTitle != null) ...[
                         const SizedBox(height: 8),
                         Container(
@@ -316,6 +567,134 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
                           ),
                         ),
                       ],
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () => _toggleVote(m.id, true),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 3,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.thumb_up_alt_outlined,
+                                    size: 14,
+                                    color: _upvotedIds.contains(m.id)
+                                        ? const Color(0xFF00E5FF)
+                                        : Colors.white70,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text('${m.upvotes}',
+                                      style: const TextStyle(fontSize: 11)),
+                                ],
+                              ),
+                            ),
+                          ),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(999),
+                            onTap: () => _toggleVote(m.id, false),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 3,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.thumb_down_alt_outlined,
+                                    size: 14,
+                                    color: _downvotedIds.contains(m.id)
+                                        ? const Color(0xFFF43F5E)
+                                        : Colors.white70,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text('${m.downvotes}',
+                                      style: const TextStyle(fontSize: 11)),
+                                ],
+                              ),
+                            ),
+                          ),
+                          ...m.reactions.entries.map(
+                            (e) => ActionChip(
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              label: Text('${e.key} ${e.value}',
+                                  style: const TextStyle(fontSize: 11)),
+                              onPressed: () => _toggleReaction(m.id, e.key),
+                            ),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Add reaction',
+                            icon: const Icon(Icons.add_reaction_outlined, size: 17),
+                            onSelected: (e) => _toggleReaction(m.id, e),
+                            itemBuilder: (_) => _quickEmojis
+                                .map((e) => PopupMenuItem(value: e, child: Text(e)))
+                                .toList(),
+                          ),
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                            ),
+                            onPressed: () => setState(() => _replyingTo = m),
+                            icon: const Icon(Icons.reply_rounded, size: 14),
+                            label: Text(
+                              m.replies.isEmpty
+                                  ? 'Reply'
+                                  : 'Reply (${m.replies.length})',
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (m.replies.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          margin: const EdgeInsets.only(left: 14),
+                          padding: const EdgeInsets.only(left: 10),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              left: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                width: 2,
+                              ),
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: m.replies
+                                .map(
+                                  (r) => Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${r.author} • ${r.timestamp}',
+                                          style: const TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFF00E5FF),
+                                          ),
+                                        ),
+                                        _buildRichBody(r.id, r.body),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -323,19 +702,51 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
             },
           ),
         ),
+        if (_replyingTo != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            color: const Color(0xFF151C2E),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Replying to ${_replyingTo!.author}',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: Color(0xFF00E5FF),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close_rounded, size: 16),
+                  onPressed: () => setState(() => _replyingTo = null),
+                ),
+              ],
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
+              IconButton(
+                tooltip: 'Wrap ||spoiler||',
+                onPressed: _wrapSpoilerSelection,
+                icon: const Icon(Icons.visibility_off_outlined),
+              ),
               Expanded(
                 child: TextField(
                   controller: _msgCtrl,
-                  onSubmitted: (_) => _sendMessage(),
+                  minLines: 2,
+                  maxLines: 8,
+                  keyboardType: TextInputType.multiline,
                   decoration: InputDecoration(
-                    hintText: 'Message #$_activeChannel...',
+                    hintText: 'Message #$_activeChannel... (supports ||spoiler||)',
                     isDense: true,
                     border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(18),
                     ),
                   ),
                 ),

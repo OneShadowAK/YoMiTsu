@@ -1,15 +1,15 @@
 {
   "schema_version": 3,
-  "bundle_version": "3.1.0",
-  "generated_at": "2026-12-25T19:45:51Z",
+  "bundle_version": "3.2.0",
+  "generated_at": "2026-12-25T22:13:56Z",
   "source_count": 243,
   "summary": {
-    "live": 150,
-    "slow": 37,
-    "challenge": 32,
-    "offline": 24,
-    "content_visible": 153,
-    "repaired_via_mirror": 34
+    "live": 175,
+    "slow": 1,
+    "challenge": 36,
+    "offline": 31,
+    "content_visible": 161,
+    "repaired_via_mirror": 243
   },
   "sources": [
     {
@@ -45,17 +45,18 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 371,
+        "latency_ms": 426,
         "final_url": "https://graphql.anilist.co",
-        "total_titles": 50000,
+        "total_titles": 10,
         "content_visible": true,
         "diagnosis": "OK (GraphQL API)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "json_api"
     },
     {
       "id": "animecube",
@@ -110,15 +111,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 780,
+        "latency_ms": 2273,
         "final_url": "https://animecube.live/",
-        "total_titles": 430,
+        "total_titles": 27,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.550717+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Verified via headless Chromium DOM"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/watch/']"
     },
     {
       "id": "animekill",
@@ -173,12 +175,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 627,
+        "latency_ms": 497,
         "final_url": "https://animekill.com/",
         "total_titles": 36,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.257998+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -219,15 +221,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 286,
+        "latency_ms": 287,
         "final_url": "https://aki-h.com/",
-        "total_titles": 73,
+        "total_titles": 2,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:45.803811+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/drama/']"
     },
     {
       "id": "eshentai",
@@ -264,13 +267,13 @@
       },
       "telemetry": {
         "status": "offline",
-        "http_status": 0,
-        "latency_ms": 8171,
+        "http_status": 523,
+        "latency_ms": 3769,
         "final_url": "https://eshentai.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "TimeoutError: The read operation timed out",
-        "checked_at": "2026-12-25T13:31:54.890137+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (TimeoutError: The read operation timed out); mirror failover configured"
       },
       "content_rating": "adult"
@@ -311,12 +314,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 165,
+        "latency_ms": 593,
         "final_url": "https://haho.moe/anime?page=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:45.204430+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "adult"
@@ -357,12 +360,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 182,
+        "latency_ms": 113,
         "final_url": "https://hanime1.me/search?page=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:45.819247+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "adult"
@@ -404,12 +407,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 189,
+        "latency_ms": 173,
         "final_url": "https://hanime.tv/",
         "total_titles": 113,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:45.026991+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -448,14 +451,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1120,
+        "latency_ms": 830,
         "final_url": "https://hanimu.tv/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=345, imgs=0)",
-        "checked_at": "2026-12-25T13:31:45.632397+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -496,12 +499,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 0,
-        "latency_ms": 502,
+        "latency_ms": 381,
         "final_url": "https://henta.cc/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [Errno -5] No address associated with hostname>",
-        "checked_at": "2026-12-25T13:31:47.548247+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -5] No address associated with hostname>); mirror failover configured"
       },
       "content_rating": "adult"
@@ -542,12 +545,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1516,
+        "latency_ms": 1678,
         "final_url": "https://hentai0.com/",
         "total_titles": 5,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:47.696151+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -586,14 +589,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1295,
+        "latency_ms": 1281,
         "final_url": "https://hentai2w.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:47.118708+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -634,15 +637,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 302,
+        "latency_ms": 452,
         "final_url": "https://hentaibros.net/",
-        "total_titles": 42,
+        "total_titles": 2,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.047494+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/anime/']"
     },
     {
       "id": "hentaicab",
@@ -680,12 +684,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2982,
+        "latency_ms": 1521,
         "final_url": "https://hentaicab.com/",
         "total_titles": 13,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:49.042363+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -724,15 +728,15 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 1729,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 2244,
         "final_url": "https://www.hentaicity.com/videos/straight/all-recent-1.html",
         "total_titles": 38,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.515982+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.hentaicity.com/videos/straight/all-recent-%7Bp%7D.html"
       },
       "content_rating": "adult"
     },
@@ -748,7 +752,7 @@
       "is_donghua": false,
       "accent_color": "0xFF0EA5E9",
       "engine": "hentaistream",
-      "browse_url": "https://hentaicloud.com/",
+      "browse_url": "https://www.hentaicloud.com/",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -770,17 +774,18 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 3557,
+        "latency_ms": 3926,
         "final_url": "https://www.hentaicloud.com/",
-        "total_titles": 46,
+        "total_titles": 26,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:50.640627+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.hentaicloud.com/"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/video/']"
     },
     {
       "id": "hentaidb_stream",
@@ -816,14 +821,14 @@
         }
       },
       "telemetry": {
-        "status": "offline",
-        "http_status": 0,
-        "latency_ms": 799,
+        "status": "live",
+        "http_status": 200,
+        "latency_ms": 1305,
         "final_url": "https://hentaidb.net/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismat",
-        "checked_at": "2026-12-25T13:31:45.287003+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismat); mirror failover configured"
       },
       "content_rating": "adult"
@@ -864,12 +869,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1289,
+        "latency_ms": 1411,
         "final_url": "https://hentai-for.net/",
         "total_titles": 52,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:47.680291+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -910,15 +915,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1317,
+        "latency_ms": 1156,
         "final_url": "https://hentaifox.tv/",
         "total_titles": 36,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:47.514972+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/video/']"
     },
     {
       "id": "hentaifreak",
@@ -956,12 +962,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 135,
+        "latency_ms": 148,
         "final_url": "https://hentaifreak.org/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:47.033812+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "adult"
@@ -1000,17 +1006,18 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 6094,
+        "latency_ms": 1084,
         "final_url": "https://hentaigasm.com/",
-        "total_titles": 95,
+        "total_titles": 1,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:52.107469+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "hentaihaven",
@@ -1050,15 +1057,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 933,
+        "latency_ms": 1417,
         "final_url": "https://hentaihaven.red/",
-        "total_titles": 72,
+        "total_titles": 36,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.058609+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Repaired via mirror #2: https://hentaihaven.red/"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/watch/']"
     },
     {
       "id": "hentaiht",
@@ -1096,12 +1104,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 959,
+        "latency_ms": 1024,
         "final_url": "https://hentai.ht/",
         "total_titles": 80,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.166897+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -1118,7 +1126,7 @@
       "is_donghua": false,
       "accent_color": "0xFF8B5CF6",
       "engine": "hentaistream",
-      "browse_url": "https://hentaila.com/",
+      "browse_url": "https://hentaila.com/hub",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -1142,13 +1150,13 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2069,
+        "latency_ms": 1489,
         "final_url": "https://hentaila.com/hub",
         "total_titles": 96,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:47.743309+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://hentaila.com/hub"
       },
       "content_rating": "adult"
     },
@@ -1187,14 +1195,14 @@
       },
       "telemetry": {
         "status": "challenge",
-        "http_status": 200,
-        "latency_ms": 2213,
+        "http_status": 404,
+        "latency_ms": 1309,
         "final_url": "https://hentaimama.io/episodes/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 200)",
-        "checked_at": "2026-12-25T13:31:48.276220+00:00",
-        "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://hentaimama.io/episodes/page/%7Bp%7D/"
       },
       "content_rating": "adult"
     },
@@ -1210,7 +1218,7 @@
       "is_donghua": false,
       "accent_color": "0xFFC084FC",
       "engine": "hentaistream",
-      "browse_url": "https://hentai-moon.com/",
+      "browse_url": "https://hentai-moon.com/watch-d5/",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -1234,15 +1242,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2346,
+        "latency_ms": 1775,
         "final_url": "https://hentai-moon.com/watch-d5/",
-        "total_titles": 34,
+        "total_titles": 1,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:49.307243+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://hentai-moon.com/watch-d5/"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "hentaini",
@@ -1280,12 +1289,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2277,
+        "latency_ms": 1968,
         "final_url": "https://hentaini.com/",
         "total_titles": 30,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:48.074015+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -1327,15 +1336,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1366,
+        "latency_ms": 1358,
         "final_url": "https://hentaiocean.com/",
-        "total_titles": 33,
+        "total_titles": 30,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.197243+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/watch/']"
     },
     {
       "id": "hentaiplay",
@@ -1373,12 +1383,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1486,
+        "latency_ms": 1519,
         "final_url": "https://hentaiplay.net/",
         "total_titles": 82,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.714510+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -1395,7 +1405,7 @@
       "is_donghua": false,
       "accent_color": "0xFF06B6D4",
       "engine": "hentaistream",
-      "browse_url": "https://hentaisea.com/",
+      "browse_url": "https://hentaisea.com/online-stream/",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -1419,15 +1429,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 761,
+        "latency_ms": 631,
         "final_url": "https://hentaisea.com/online-stream/",
-        "total_titles": 62,
+        "total_titles": 120,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:47.745126+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://hentaisea.com/online-stream/"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/video/']"
     },
     {
       "id": "hentaiser",
@@ -1441,7 +1452,7 @@
       "is_donghua": false,
       "accent_color": "0xFF8B5CF6",
       "engine": "hentaistream",
-      "browse_url": "https://hentaiser.com/",
+      "browse_url": "https://www.hentaiser.app/en/",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -1463,15 +1474,15 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 2572,
+        "latency_ms": 2756,
         "final_url": "https://www.hentaiser.app/zh/",
         "total_titles": 7,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=11, imgs=7)",
-        "checked_at": "2026-12-25T13:31:48.823078+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.hentaiser.app/en/"
       },
       "content_rating": "adult"
     },
@@ -1511,15 +1522,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1021,
+        "latency_ms": 1086,
         "final_url": "https://hentai.sh/",
         "total_titles": 99,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:45.663414+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/video/']"
     },
     {
       "id": "hentaitubehd",
@@ -1557,15 +1569,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 759,
+        "latency_ms": 453,
         "final_url": "https://hentaitubehd.com/",
-        "total_titles": 80,
+        "total_titles": 40,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.963185+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/anime/']"
     },
     {
       "id": "hentaitv",
@@ -1579,7 +1592,7 @@
       "is_donghua": false,
       "accent_color": "0xFFF43F5E",
       "engine": "hentaistream",
-      "browse_url": "https://hentai.tv/trending/",
+      "browse_url": "https://hentai.tv/trending",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -1606,12 +1619,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 888,
+        "latency_ms": 781,
         "final_url": "https://hentai.tv/trending",
         "total_titles": 64,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:45.467645+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -1652,12 +1665,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 0,
-        "latency_ms": 129,
+        "latency_ms": 56,
         "final_url": "https://hentaverse.net/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
-        "checked_at": "2026-12-25T13:31:45.034782+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
       },
       "content_rating": "adult"
@@ -1698,15 +1711,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1047,
+        "latency_ms": 1500,
         "final_url": "https://hentia.xxx/",
         "total_titles": 37,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:48.130354+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": ".page-item-detail"
     },
     {
       "id": "henttv",
@@ -1744,12 +1758,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1659,
+        "latency_ms": 1462,
         "final_url": "https://hent-tv.com/",
         "total_titles": 0,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:47.578123+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -1790,12 +1804,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 703,
+        "latency_ms": 728,
         "final_url": "https://henvids.com/",
         "total_titles": 61,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:45.739851+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -1836,15 +1850,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1326,
+        "latency_ms": 1392,
         "final_url": "https://hmvmania.com/",
-        "total_titles": 144,
+        "total_titles": 82,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:47.473192+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/video/']"
     },
     {
       "id": "hstream",
@@ -1882,12 +1897,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2508,
+        "latency_ms": 1275,
         "final_url": "https://hstream.moe/",
         "total_titles": 67,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.977785+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -1926,14 +1941,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 892,
+        "latency_ms": 1492,
         "final_url": "https://www.iwara.tv/videos",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:47.076011+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -1974,12 +1989,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 372,
+        "latency_ms": 2054,
         "final_url": "https://kisshentaiz.com/",
         "total_titles": 50,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.893586+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -1996,7 +2011,7 @@
       "is_donghua": false,
       "accent_color": "0xFFEC4899",
       "engine": "hentaistream",
-      "browse_url": "https://muchohentai.com/",
+      "browse_url": "https://muchohentai.com/home",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -2020,13 +2035,13 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2817,
+        "latency_ms": 1333,
         "final_url": "https://muchohentai.com/home",
         "total_titles": 55,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:49.791367+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://muchohentai.com/home"
       },
       "content_rating": "adult"
     },
@@ -2066,15 +2081,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1431,
+        "latency_ms": 1531,
         "final_url": "https://myhentaimovie.com/",
-        "total_titles": 210,
+        "total_titles": 232,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:47.154324+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/watch/']"
     },
     {
       "id": "oceanveil",
@@ -2110,14 +2126,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 400,
+        "latency_ms": 768,
         "final_url": "https://oceanveil.net/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:45.999961+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -2158,12 +2174,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1593,
+        "latency_ms": 1747,
         "final_url": "https://onlyhentaistuff.com/",
         "total_titles": 16,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.890460+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -2204,12 +2220,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 0,
-        "latency_ms": 97,
+        "latency_ms": 137,
         "final_url": "https://oppaira.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
-        "checked_at": "2026-12-25T13:31:45.034634+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
       },
       "content_rating": "adult"
@@ -2250,15 +2266,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1776,
+        "latency_ms": 1621,
         "final_url": "https://oppai.stream/",
-        "total_titles": 149,
+        "total_titles": 18,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:47.589772+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/watch/']"
     },
     {
       "id": "tubehentaistream",
@@ -2296,12 +2313,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2343,
+        "latency_ms": 1438,
         "final_url": "https://tube.hentaistream.com/",
         "total_titles": 83,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:47.560750+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -2342,12 +2359,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1040,
+        "latency_ms": 1321,
         "final_url": "https://www.underhentai.net/",
         "total_titles": 26,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.191825+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -2388,12 +2405,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 567,
+        "latency_ms": 609,
         "final_url": "https://vidhentai.com/",
         "total_titles": 40,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:47.465493+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -2433,17 +2450,18 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 1712,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 1461,
         "final_url": "https://watchhentai.net/videos/",
-        "total_titles": 60,
+        "total_titles": 4,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.754373+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://watchhentai.net/videos/page/%7Bp%7D/"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "xanimeporn",
@@ -2481,12 +2499,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 185,
+        "latency_ms": 255,
         "final_url": "https://xanimeporn.com/",
         "total_titles": 29,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.947742+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -2527,12 +2545,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 307,
+        "latency_ms": 1073,
         "final_url": "https://zhentube.com/",
         "total_titles": 84,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:45.782236+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -2586,12 +2604,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 134,
+        "latency_ms": 93,
         "final_url": "https://18comic.vip/albums?page=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:44.627334+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "adult"
@@ -2644,12 +2662,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 528,
+        "latency_ms": 764,
         "final_url": "https://3hentai.net/?page=1",
         "total_titles": 60,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:43.730129+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -2700,14 +2718,14 @@
         }
       },
       "telemetry": {
-        "status": "offline",
-        "http_status": 0,
-        "latency_ms": 844,
+        "status": "challenge",
+        "http_status": 200,
+        "latency_ms": 1628,
         "final_url": "https://9hentai.to/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l",
-        "checked_at": "2026-12-25T13:31:45.220216+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l); mirror failover configured"
       },
       "content_rating": "adult"
@@ -2760,12 +2778,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 1095,
+        "latency_ms": 1578,
         "final_url": "https://akuma.moe/?page=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:44.463479+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "adult"
@@ -2818,12 +2836,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1389,
+        "latency_ms": 1268,
         "final_url": "https://asmhentai.com/?page=1",
         "total_titles": 41,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:43.715687+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -2874,14 +2892,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 2334,
+        "latency_ms": 1324,
         "final_url": "https://caitlin.top/",
         "total_titles": 2,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=24, imgs=0)",
-        "checked_at": "2026-12-25T13:31:46.245845+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -2934,12 +2952,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 574,
+        "latency_ms": 1003,
         "final_url": "https://cin.guru/",
         "total_titles": 0,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:43.874372+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -2956,7 +2974,7 @@
       "is_donghua": false,
       "accent_color": "0xFFBE185D",
       "engine": "nhentai",
-      "browse_url": "https://dehentai.com/",
+      "browse_url": "https://www.dehentai.com/en/",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -2992,15 +3010,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1554,
+        "latency_ms": 1626,
         "final_url": "https://www.dehentai.com/zh/",
-        "total_titles": 14,
+        "total_titles": 3,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:45.506561+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.dehentai.com/en/"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/anime/']"
     },
     {
       "id": "doujins",
@@ -3050,12 +3069,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2016,
+        "latency_ms": 2079,
         "final_url": "https://doujins.com/",
         "total_titles": 64,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.176544+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -3108,12 +3127,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 210,
+        "latency_ms": 276,
         "final_url": "https://doujiva.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:43.644425+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "adult"
@@ -3166,12 +3185,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 562,
+        "latency_ms": 492,
         "final_url": "https://eahentai.com/",
         "total_titles": 46,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:43.429658+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -3224,12 +3243,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 732,
+        "latency_ms": 372,
         "final_url": "https://e-hentai.org/?page=1",
         "total_titles": 50,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:43.037039+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -3246,7 +3265,7 @@
       "is_donghua": false,
       "accent_color": "0xFFDC2626",
       "engine": "generic",
-      "browse_url": "https://hentai2read.com/hentai-list/all/any/all/last-updated/{p}/",
+      "browse_url": "https://hentai2read.com/browse",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -3282,15 +3301,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 563,
+        "latency_ms": 782,
         "final_url": "https://hentai2read.com/browse",
-        "total_titles": 36,
+        "total_titles": 20,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:44.483033+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://hentai2read.com/browse"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/video/']"
     },
     {
       "id": "hentaidb_comics",
@@ -3340,12 +3360,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 0,
-        "latency_ms": 3376,
+        "latency_ms": 3391,
         "final_url": "https://hentaidb.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
-        "checked_at": "2026-12-25T13:31:46.131330+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
       },
       "content_rating": "adult"
@@ -3398,12 +3418,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 676,
+        "latency_ms": 516,
         "final_url": "https://hentaiforce.net/?page=1",
         "total_titles": 30,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:44.933256+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -3454,17 +3474,18 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 607,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 906,
         "final_url": "https://hentaifox.com/pag/1/",
-        "total_titles": 53,
+        "total_titles": 5,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:43.946605+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://hentaifox.com/404/"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "hentaihand",
@@ -3514,12 +3535,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 157,
+        "latency_ms": 138,
         "final_url": "https://hentaihand.com/en/comics?page=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:43.293660+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "adult"
@@ -3572,12 +3593,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 232,
+        "latency_ms": 392,
         "final_url": "https://hentaihug.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:44.144527+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "adult"
@@ -3630,15 +3651,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 340,
+        "latency_ms": 139,
         "final_url": "https://hentailoop.com/",
-        "total_titles": 62,
+        "total_titles": 30,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:44.571587+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "hentainame",
@@ -3688,12 +3710,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 128,
+        "latency_ms": 139,
         "final_url": "https://hentai.name/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:43.776433+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "adult"
@@ -3744,15 +3766,15 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 905,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 743,
         "final_url": "https://hentainexus.com/page/1",
         "total_titles": 30,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:43.334366+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://hentainexus.com/page/%7Bp%7D"
       },
       "content_rating": "adult"
     },
@@ -3804,12 +3826,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 377,
+        "latency_ms": 261,
         "final_url": "https://hentaipaw.com/",
         "total_titles": 41,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:43.419335+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -3826,7 +3848,7 @@
       "is_donghua": false,
       "accent_color": "0xFFE11D48",
       "engine": "madara",
-      "browse_url": "https://hentairead.org/",
+      "browse_url": "https://www.hentairead.org/",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -3865,15 +3887,15 @@
         }
       },
       "telemetry": {
-        "status": "live",
+        "status": "slow",
         "http_status": 200,
-        "latency_ms": 3220,
+        "latency_ms": 4629,
         "final_url": "https://www.hentairead.org/",
         "total_titles": 84,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:47.075427+00:00",
-        "repair_note": "Repaired via mirror #2: https://hentairead.org/"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.hentairead.org/"
       },
       "content_rating": "adult"
     },
@@ -3925,15 +3947,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1705,
+        "latency_ms": 1686,
         "final_url": "https://hentaizap.com/",
-        "total_titles": 72,
+        "total_titles": 1,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:45.587322+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "hentalk",
@@ -3983,12 +4006,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1975,
+        "latency_ms": 1784,
         "final_url": "https://hentalk.pw/",
         "total_titles": 24,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:44.780896+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -4039,14 +4062,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1557,
+        "latency_ms": 1652,
         "final_url": "https://hitomi.la/index-english.html",
         "total_titles": 3,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=5, imgs=3)",
-        "checked_at": "2026-12-25T13:31:44.371561+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -4097,14 +4120,14 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 1391,
+        "status": "challenge",
+        "http_status": 403,
+        "latency_ms": 1304,
         "final_url": "https://imhentai.xxx/?page=1",
         "total_titles": 41,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:45.145025+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -4155,14 +4178,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 729,
+        "latency_ms": 602,
         "final_url": "https://koakuma.moe/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=1, imgs=0)",
-        "checked_at": "2026-12-25T13:31:43.281985+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -4215,13 +4238,13 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 158,
+        "latency_ms": 146,
         "final_url": "https://myreadingmanga.info/page/1/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:43.939250+00:00",
-        "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://myreadingmanga.info/page/%7Bp%7D/"
       },
       "content_rating": "adult"
     },
@@ -4273,12 +4296,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 0,
-        "latency_ms": 69,
+        "latency_ms": 49,
         "final_url": "https://naisho.to/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
-        "checked_at": "2026-12-25T13:31:43.359676+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
       },
       "content_rating": "adult"
@@ -4329,14 +4352,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 609,
+        "latency_ms": 587,
         "final_url": "https://nhentai.net/?page=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:43.192595+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -4387,14 +4410,14 @@
         }
       },
       "telemetry": {
-        "status": "offline",
-        "http_status": 0,
-        "latency_ms": 844,
+        "status": "live",
+        "http_status": 200,
+        "latency_ms": 1247,
         "final_url": "https://pururin.to/browse?page=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l",
-        "checked_at": "2026-12-25T13:31:43.912926+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l); mirror failover configured"
       },
       "content_rating": "adult"
@@ -4411,7 +4434,7 @@
       "is_donghua": false,
       "accent_color": "0xFF06B6D4",
       "engine": "generic",
-      "browse_url": "https://www.simply-hentai.com/",
+      "browse_url": "https://www.simply-hentai.com/static",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -4447,15 +4470,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1776,
+        "latency_ms": 1330,
         "final_url": "https://www.simply-hentai.com/static",
-        "total_titles": 96,
+        "total_titles": 62,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:45.202983+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.simply-hentai.com/static"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "themanga_18",
@@ -4509,12 +4533,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1501,
+        "latency_ms": 1255,
         "final_url": "https://themanga.net/",
         "total_titles": 38,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:44.252029+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -4531,7 +4555,7 @@
       "is_donghua": false,
       "accent_color": "0xFF14B8A6",
       "engine": "nhentai",
-      "browse_url": "https://yagahentai.com/",
+      "browse_url": "https://www.yagahentai.com/",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -4567,15 +4591,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2067,
+        "latency_ms": 1382,
         "final_url": "https://www.yagahentai.com/",
-        "total_titles": 181,
+        "total_titles": 90,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:46.385225+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.yagahentai.com/"
       },
-      "content_rating": "adult"
+      "content_rating": "adult",
+      "verified_card_selector": "a[href*='/book/']"
     },
     {
       "id": "yaoimangaonline",
@@ -4629,12 +4654,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 949,
+        "latency_ms": 976,
         "final_url": "https://yaoimangaonline.com/",
         "total_titles": 28,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:44.899111+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "adult"
@@ -4694,15 +4719,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1596,
+        "latency_ms": 1443,
         "final_url": "https://manhuahot.com/",
-        "total_titles": 153,
+        "total_titles": 20,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:44.308351+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Repaired via mirror #2: https://manhuahot.com/"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".page-item-detail"
     },
     {
       "id": "arenascan",
@@ -4752,15 +4778,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1448,
+        "latency_ms": 1356,
         "final_url": "https://arenascan.com/manga/?page=1&order=popular",
-        "total_titles": 143,
+        "total_titles": 26,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.162600+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "asurascans",
@@ -4774,7 +4801,7 @@
       "is_donghua": false,
       "accent_color": "0xFFA855F7",
       "engine": "asurascans_api",
-      "browse_url": "https://asurascans.com/comics",
+      "browse_url": "https://asurascans.com/",
       "latest_url": null,
       "search_url_template": "https://api.asurascans.com/api/series?search={q}&offset=0&limit=24",
       "mirrors": [
@@ -4810,13 +4837,13 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 195,
+        "latency_ms": 633,
         "final_url": "https://asurascans.com/comics",
         "total_titles": 43,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:35.342947+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://asurascans.com/"
       },
       "content_rating": "general"
     },
@@ -4868,15 +4895,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 432,
+        "latency_ms": 594,
         "final_url": "https://atsu.moe/",
-        "total_titles": 12,
+        "total_titles": 7,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.500147+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "baozimanhua",
@@ -4929,15 +4957,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 989,
+        "latency_ms": 872,
         "final_url": "https://www.twmanga.com/",
         "total_titles": 237,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:42.743071+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Repaired via mirror #2: https://www.twmanga.com/"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/comic/']"
     },
     {
       "id": "bookwalker",
@@ -4951,7 +4980,7 @@
       "is_donghua": false,
       "accent_color": "0xFF10B981",
       "engine": "generic",
-      "browse_url": "https://global.bookwalker.jp/categories/2/?page={p}",
+      "browse_url": "https://bookwalker.com/",
       "latest_url": null,
       "search_url_template": "https://global.bookwalker.jp/search/?word={q}",
       "mirrors": [
@@ -4987,15 +5016,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 3245,
+        "latency_ms": 3453,
         "final_url": "https://bookwalker.com/",
-        "total_titles": 21,
+        "total_titles": 13,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:41.731702+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://bookwalker.com/"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "chikarimoe",
@@ -5043,17 +5073,18 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 746,
+        "latency_ms": 2079,
         "final_url": "https://chikari.moe/",
-        "total_titles": 1,
-        "content_visible": false,
+        "total_titles": 69,
+        "content_visible": true,
         "diagnosis": "Thin/JS shell (links=0, imgs=1)",
-        "checked_at": "2026-12-25T13:31:39.170106+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Verified via headless Chromium DOM"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "comicomoe",
@@ -5103,15 +5134,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 884,
+        "latency_ms": 2557,
         "final_url": "https://comico.moe/",
-        "total_titles": 3,
+        "total_titles": 28,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:39.885947+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Verified via headless Chromium DOM"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "comixhub",
@@ -5125,7 +5157,7 @@
       "is_donghua": false,
       "accent_color": "0xFF8B5CF6",
       "engine": "generic",
-      "browse_url": "https://comix.to/home?page={p}",
+      "browse_url": "https://comix.to/@waf/challenge?return=%2Fhome%3Fpage%3D%7Bp%7D",
       "latest_url": null,
       "search_url_template": "https://comix.to/browser?keyword={q}",
       "mirrors": [
@@ -5159,15 +5191,15 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1072,
+        "latency_ms": 1405,
         "final_url": "https://comix.to/@waf/challenge?return=%2Fhome%3Fpage%3D1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:38.901264+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://comix.to/@waf/challenge?return=%2Fhome%3Fpage%3D%7Bp%7D"
       },
       "content_rating": "general"
     },
@@ -5217,17 +5249,18 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1425,
+        "latency_ms": 3345,
         "final_url": "https://coolmic.me/",
-        "total_titles": 3,
-        "content_visible": false,
+        "total_titles": 1,
+        "content_visible": true,
         "diagnosis": "Thin/JS shell (links=1, imgs=3)",
-        "checked_at": "2026-12-25T13:31:40.481309+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Verified via headless Chromium DOM"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/anime/']"
     },
     {
       "id": "cubari",
@@ -5275,17 +5308,18 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 572,
+        "latency_ms": 456,
         "final_url": "https://cubari.moe/",
         "total_titles": 1,
-        "content_visible": false,
+        "content_visible": true,
         "diagnosis": "Thin/JS shell (links=7, imgs=1)",
-        "checked_at": "2026-12-25T13:31:39.128893+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "danke",
@@ -5335,12 +5369,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 404,
-        "latency_ms": 812,
+        "latency_ms": 1535,
         "final_url": "https://danke.moe/read/manga/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "HTTP 404",
-        "checked_at": "2026-12-25T13:31:42.548798+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (HTTP 404); mirror failover configured"
       },
       "content_rating": "general"
@@ -5391,14 +5425,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1090,
+        "latency_ms": 1063,
         "final_url": "https://dynasty-scans.com/chapters/added?page=1",
         "total_titles": 1,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=236, imgs=1)",
-        "checked_at": "2026-12-25T13:31:39.997374+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -5415,7 +5449,7 @@
       "is_donghua": false,
       "accent_color": "0xFFF97316",
       "engine": "mangabox",
-      "browse_url": "https://fanfox.net/releases/{p}.html",
+      "browse_url": "https://www.mangahere.cc/",
       "latest_url": null,
       "search_url_template": "https://fanfox.net/search?title={q}",
       "mirrors": [
@@ -5452,15 +5486,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1489,
+        "latency_ms": 1626,
         "final_url": "https://fanfox.net/releases/1.html",
-        "total_titles": 131,
+        "total_titles": 150,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:40.687631+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "flamecomics",
@@ -5510,15 +5545,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 970,
+        "latency_ms": 1166,
         "final_url": "https://flamecomics.xyz/browse",
-        "total_titles": 210,
+        "total_titles": 70,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:36.141141+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "godacomic",
@@ -5571,12 +5607,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 0,
-        "latency_ms": 79,
+        "latency_ms": 72,
         "final_url": "https://godacomic.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
-        "checked_at": "2026-12-25T13:31:43.119600+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
       },
       "content_rating": "general"
@@ -5629,12 +5665,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 190,
+        "latency_ms": 275,
         "final_url": "https://hachiraw.net/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:40.912459+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -5687,12 +5723,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 404,
-        "latency_ms": 1002,
+        "latency_ms": 1015,
         "final_url": "https://hachirumi.com/read/manga/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "HTTP 404",
-        "checked_at": "2026-12-25T13:31:42.751024+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (HTTP 404); mirror failover configured"
       },
       "content_rating": "general"
@@ -5745,12 +5781,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 703,
+        "latency_ms": 1008,
         "final_url": "https://comics.inkr.com/",
         "total_titles": 500,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:40.930699+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -5801,14 +5837,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 396,
+        "latency_ms": 330,
         "final_url": "https://justmanga.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:40.745960+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -5859,14 +5895,14 @@
         }
       },
       "telemetry": {
-        "status": "offline",
-        "http_status": 401,
-        "latency_ms": 2465,
+        "status": "live",
+        "http_status": 200,
+        "latency_ms": 1536,
         "final_url": "https://kdtscans.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "HTTP 401",
-        "checked_at": "2026-12-25T13:31:44.225021+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (HTTP 401); mirror failover configured"
       },
       "content_rating": "general"
@@ -5919,15 +5955,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1319,
+        "latency_ms": 1895,
         "final_url": "https://v8.kiryuu.to/manga/?page=1&order=popular",
-        "total_titles": 77,
+        "total_titles": 104,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.048556+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "klz9",
@@ -5985,7 +6022,7 @@
         "total_titles": 137,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:44.826583+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Repaired via mirror #3: https://jestful.net/"
       },
       "content_rating": "general"
@@ -6038,12 +6075,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2242,
+        "latency_ms": 2553,
         "final_url": "https://kmanga.kodansha.com/",
         "total_titles": 117,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:42.253644+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -6094,14 +6131,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 2139,
+        "latency_ms": 2276,
         "final_url": "https://komix.to/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=5, imgs=0)",
-        "checked_at": "2026-12-25T13:31:41.562263+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -6160,13 +6197,13 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 280,
+        "latency_ms": 470,
         "final_url": "https://likemanga.ink/?act=search&sort=update&page=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:39.258468+00:00",
-        "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://mgread.io/"
       },
       "content_rating": "general"
     },
@@ -6218,12 +6255,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 524,
+        "latency_ms": 620,
         "final_url": "https://mangaball.net/",
         "total_titles": 125,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.606478+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -6278,12 +6315,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 344,
+        "latency_ms": 289,
         "final_url": "https://novelkin.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:43.062266+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -6339,15 +6376,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1943,
+        "latency_ms": 1779,
         "final_url": "https://mangalegend.com/",
-        "total_titles": 128,
+        "total_titles": 37,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:45.713765+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Repaired via mirror #2: https://mangalegend.com/"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "mangacloud",
@@ -6395,14 +6433,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 247,
+        "latency_ms": 193,
         "final_url": "https://mangacloud.org/browse?page=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:38.993833+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -6455,13 +6493,13 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 2149,
+        "latency_ms": 2276,
         "final_url": "https://mangade.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:41.516963+00:00",
-        "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.hugedomains.com/domain_profile.cfm?d=mangade.com"
       },
       "content_rating": "general"
     },
@@ -6513,15 +6551,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 594,
+        "latency_ms": 559,
         "final_url": "https://demonicscans.org/lastupdates.php?list=1",
         "total_titles": 80,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:40.079142+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "mangadothub",
@@ -6571,12 +6610,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 148,
+        "latency_ms": 194,
         "final_url": "https://mangadot.net/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:38.014473+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -6627,14 +6666,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 466,
+        "latency_ms": 477,
         "final_url": "https://mangafire.to/updated?page=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:38.493064+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -6685,15 +6724,15 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 527,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 804,
         "final_url": "https://ww3.mangafreak.me/Latest_Releases/1",
         "total_titles": 35,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:39.800684+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://ww3.mangafreak.me/Latest_Releases/%7bp%7d"
       },
       "content_rating": "general"
     },
@@ -6746,15 +6785,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 812,
+        "latency_ms": 666,
         "final_url": "https://www.mgeko.cc/jumbo/manga/?results=1",
-        "total_titles": 193,
+        "total_titles": 95,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:40.582653+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".novel-item"
     },
     {
       "id": "mangago",
@@ -6768,7 +6808,7 @@
       "is_donghua": false,
       "accent_color": "0xFFFB7185",
       "engine": "generic",
-      "browse_url": "https://www.mangago.me/list/latest/all/{p}/",
+      "browse_url": "https://www.mangago.me/list/latest/all/%7Bp%7D/",
       "latest_url": null,
       "search_url_template": "https://www.mangago.me/r/l_search/?name={q}",
       "mirrors": [
@@ -6805,13 +6845,13 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 682,
+        "latency_ms": 863,
         "final_url": "https://www.mangago.me/list/latest/all/1/",
         "total_titles": 50,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:39.050002+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.mangago.me/list/latest/all/%7Bp%7D/"
       },
       "content_rating": "general"
     },
@@ -6861,17 +6901,18 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 1451,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 1089,
         "final_url": "https://www.mangahere.cc/directory/1.htm",
-        "total_titles": 432,
+        "total_titles": 14,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:36.797711+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.mangahere.cc/directory/%7Bp%7D.htm"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "mangahub",
@@ -6885,7 +6926,7 @@
       "is_donghua": false,
       "accent_color": "0xFFF97316",
       "engine": "mangahub",
-      "browse_url": "https://mangahub.io/updates/page/{p}",
+      "browse_url": "https://mangahub.io/updates/page/%7Bp%7D",
       "latest_url": null,
       "search_url_template": "https://mangahub.io/search/page/{p}?q={q}",
       "mirrors": [
@@ -6925,15 +6966,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 495,
+        "latency_ms": 610,
         "final_url": "https://mangahub.io/updates/page/1",
         "total_titles": 76,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:39.363418+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://mangahub.io/updates/page/%7Bp%7D"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "mangak_buddy",
@@ -6947,7 +6989,7 @@
       "is_donghua": false,
       "accent_color": "0xFF22C55E",
       "engine": "mangabox",
-      "browse_url": "https://mangabuddy.com/latest?page={p}",
+      "browse_url": "https://comizy.io/latest?page={p}",
       "latest_url": null,
       "search_url_template": "https://mangabuddy.com/search?q={q}&page={p}",
       "mirrors": [
@@ -6985,13 +7027,13 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 909,
+        "latency_ms": 1084,
         "final_url": "https://comizy.io/latest?page=1",
         "total_titles": 25,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:39.417772+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://comizy.io/latest?page={p}"
       },
       "content_rating": "general"
     },
@@ -7041,17 +7083,18 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 1730,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 1252,
         "final_url": "https://mangakatana.com/manga/page/1?order=popular",
-        "total_titles": 222,
+        "total_titles": 105,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.011881+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://mangakatana.com/manga/page/%7Bp%7D?order=popular"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "mangakawaii",
@@ -7101,12 +7144,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 410,
-        "latency_ms": 923,
+        "latency_ms": 1259,
         "final_url": "https://www.mangakawaii.io/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "HTTP 410",
-        "checked_at": "2026-12-25T13:31:40.538729+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (HTTP 410); mirror failover configured"
       },
       "content_rating": "general"
@@ -7157,14 +7200,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1141,
+        "latency_ms": 1600,
         "final_url": "https://mangalink.net/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:40.950793+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -7222,12 +7265,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2138,
+        "latency_ms": 3075,
         "final_url": "https://readmanhwas.com/",
         "total_titles": 101,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:45.909464+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Repaired via mirror #2: https://readmanhwas.com/"
       },
       "content_rating": "general"
@@ -7290,15 +7333,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 221,
+        "latency_ms": 1128,
         "final_url": "https://www.nelomanga.net/",
-        "total_titles": 291,
+        "total_titles": 327,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:39.317396+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Repaired via mirror #2: https://www.nelomanga.net/"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "mangapill",
@@ -7349,15 +7393,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2020,
+        "latency_ms": 1976,
         "final_url": "https://mangapill.com/chapters",
         "total_titles": 120,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:41.602853+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "mangaplaza",
@@ -7371,7 +7416,7 @@
       "is_donghua": false,
       "accent_color": "0xFF22C55E",
       "engine": "generic",
-      "browse_url": "https://mangaplaza.com/",
+      "browse_url": "https://mangaplaza.com/sorry/maintenance/",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -7408,13 +7453,13 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2332,
+        "latency_ms": 761,
         "final_url": "https://mangaplaza.com/",
         "total_titles": 88,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:43.902963+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://mangaplaza.com/sorry/maintenance/"
       },
       "content_rating": "general"
     },
@@ -7465,14 +7510,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1032,
+        "latency_ms": 1013,
         "final_url": "https://mangaplus.shueisha.co.jp/updates",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:39.753333+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -7525,15 +7570,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1062,
+        "latency_ms": 1013,
         "final_url": "https://mangaraw4u.com/",
         "total_titles": 55,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:41.829024+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "mangaraw_jp",
@@ -7547,7 +7593,7 @@
       "is_donghua": false,
       "accent_color": "0xFF0EA5E9",
       "engine": "rawkuma",
-      "browse_url": "https://weloma.art/manga-list.html?page={p}",
+      "browse_url": "https://weloma.art/l/04dKzY",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -7585,13 +7631,13 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2607,
+        "latency_ms": 1952,
         "final_url": "https://weloma.art/l/qVlyr",
         "total_titles": 9,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:43.907592+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://weloma.art/l/04dKzY"
       },
       "content_rating": "general"
     },
@@ -7646,14 +7692,14 @@
       },
       "telemetry": {
         "status": "challenge",
-        "http_status": 200,
-        "latency_ms": 1530,
+        "http_status": 404,
+        "latency_ms": 1225,
         "final_url": "https://www.mangaread.org/manga/?m_orderby=views",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 200)",
-        "checked_at": "2026-12-25T13:31:36.881260+00:00",
-        "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.mangaread.org/manga/page/%7Bp%7D/?m_orderby=views"
       },
       "content_rating": "general"
     },
@@ -7703,14 +7749,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1576,
+        "latency_ms": 3719,
         "final_url": "https://mangascroll.com/",
         "total_titles": 25,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=3, imgs=25)",
-        "checked_at": "2026-12-25T13:31:42.069667+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -7763,12 +7809,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 461,
+        "latency_ms": 122,
         "final_url": "https://mangastash.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:39.478793+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -7823,15 +7869,15 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 1909,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 1233,
         "final_url": "https://mangasushi.org/manga/?m_orderby=latest",
         "total_titles": 78,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:43.748718+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://mangasushi.org/manga/page/%7Bp%7D/?m_orderby=latest"
       },
       "content_rating": "general"
     },
@@ -7882,14 +7928,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1210,
+        "latency_ms": 1498,
         "final_url": "https://mangataro.org/",
         "total_titles": 2,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=6, imgs=2)",
-        "checked_at": "2026-12-25T13:31:41.305602+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -7906,7 +7952,7 @@
       "is_donghua": false,
       "accent_color": "0xFF38BDF8",
       "engine": "mangabox",
-      "browse_url": "https://www.mangatown.com/latest/{p}.htm",
+      "browse_url": "https://www.mangahome.com/",
       "latest_url": null,
       "search_url_template": "https://www.mangatown.com/search?name={q}",
       "mirrors": [
@@ -7943,15 +7989,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1183,
+        "latency_ms": 1267,
         "final_url": "https://www.mangatown.com/latest/1.htm",
-        "total_titles": 120,
+        "total_titles": 36,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:40.626888+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "manhuabuddy",
@@ -7965,7 +8012,7 @@
       "is_donghua": false,
       "accent_color": "0xFF34D399",
       "engine": "madara",
-      "browse_url": "https://manhuabuddy.com/manga/page/{p}/?m_orderby=latest",
+      "browse_url": "https://manhuabuddy.com/manga/page/%7Bp%7D/?m_orderby=latest",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -8005,15 +8052,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 923,
+        "latency_ms": 787,
         "final_url": "https://manhuabuddy.com/manga/page/1/?m_orderby=latest",
-        "total_titles": 133,
+        "total_titles": 3,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:42.861651+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://manhuabuddy.com/manga/page/%7Bp%7D/?m_orderby=latest"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "manhuaplus",
@@ -8065,15 +8113,15 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 1699,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 869,
         "final_url": "https://manhuaplus.com/manga/?m_orderby=latest",
         "total_titles": 109,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:41.283804+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://manhuaplus.com/manga/page/%7Bp%7D/?m_orderby=latest"
       },
       "content_rating": "general"
     },
@@ -8127,17 +8175,18 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 1440,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 1725,
         "final_url": "https://manhwatop.com/manga/?m_orderby=views",
-        "total_titles": 48,
+        "total_titles": 3,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:36.823518+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://manhwatop.com/manga/page/%7Bp%7D/?m_orderby=views"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "mkissa",
@@ -8185,14 +8234,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 780,
+        "latency_ms": 1373,
         "final_url": "https://mkissa.to/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=7, imgs=0)",
-        "checked_at": "2026-12-25T13:31:39.190826+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -8247,12 +8296,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1375,
+        "latency_ms": 1637,
         "final_url": "https://nicomanga.com/manga-list.html?page=1",
         "total_titles": 18,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:42.292606+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -8305,12 +8354,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1513,
+        "latency_ms": 1685,
         "final_url": "https://nihonkuni.com/",
         "total_titles": 32,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:42.577776+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -8363,12 +8412,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 0,
-        "latency_ms": 434,
+        "latency_ms": 476,
         "final_url": "https://omoi.moe/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
-        "checked_at": "2026-12-25T13:31:39.567654+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
       },
       "content_rating": "general"
@@ -8421,12 +8470,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 179,
+        "latency_ms": 369,
         "final_url": "https://onisaga.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:38.616594+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -8479,15 +8528,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1318,
+        "latency_ms": 1453,
         "final_url": "https://oriyami.com/",
-        "total_titles": 130,
+        "total_titles": 72,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:41.054871+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "pixivcomic",
@@ -8537,12 +8587,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1242,
+        "latency_ms": 1259,
         "final_url": "https://comic.pixiv.net/",
         "total_titles": 49,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:41.328159+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -8593,14 +8643,14 @@
         }
       },
       "telemetry": {
-        "status": "offline",
+        "status": "challenge",
         "http_status": 403,
-        "latency_ms": 255,
+        "latency_ms": 197,
         "final_url": "https://www.kobo.com/us/en/ebooks/comics-graphic-novels",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "HTTP 403",
-        "checked_at": "2026-12-25T13:31:38.794483+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (HTTP 403); mirror failover configured"
       },
       "content_rating": "general"
@@ -8617,7 +8667,7 @@
       "is_donghua": false,
       "accent_color": "0xFFDC2626",
       "engine": "rawkuma",
-      "browse_url": "https://raw1001.net/",
+      "browse_url": "https://raw1001.net/home",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -8652,15 +8702,15 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1817,
+        "latency_ms": 1709,
         "final_url": "https://raw1001.net/home",
         "total_titles": 1,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=660, imgs=1)",
-        "checked_at": "2026-12-25T13:31:44.506676+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://raw1001.net/home"
       },
       "content_rating": "general"
     },
@@ -8713,12 +8763,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 804,
+        "latency_ms": 727,
         "final_url": "https://rawdevart.art/?page=1",
         "total_titles": 74,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:41.743287+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -8771,15 +8821,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1188,
+        "latency_ms": 1005,
         "final_url": "https://rawkuma.com/manga/?page=1&order=update",
-        "total_titles": 6,
+        "total_titles": 5,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:42.415715+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "rawotaku",
@@ -8793,7 +8844,7 @@
       "is_donghua": false,
       "accent_color": "0xFFEF4444",
       "engine": "rawkuma",
-      "browse_url": "https://jmanga.org/",
+      "browse_url": "https://jmanga.review/",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -8830,13 +8881,13 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 971,
+        "latency_ms": 917,
         "final_url": "https://jmanga.review/",
         "total_titles": 3,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:42.321470+00:00",
-        "repair_note": "Repaired via mirror #2: https://jmanga.org/"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://jmanga.review/"
       },
       "content_rating": "general"
     },
@@ -8886,14 +8937,14 @@
         }
       },
       "telemetry": {
-        "status": "offline",
-        "http_status": 0,
-        "latency_ms": 969,
+        "status": "challenge",
+        "http_status": 200,
+        "latency_ms": 1535,
         "final_url": "https://rawsakura.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l",
-        "checked_at": "2026-12-25T13:31:41.926067+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l); mirror failover configured"
       },
       "content_rating": "general"
@@ -8910,7 +8961,7 @@
       "is_donghua": false,
       "accent_color": "0xFF3B82F6",
       "engine": "madara",
-      "browse_url": "https://readm.today/latest-releases/{p}",
+      "browse_url": "https://lilymanga.net/",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -8950,17 +9001,18 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 2480,
+        "latency_ms": 1977,
         "final_url": "https://readm.today/latest-releases/1",
-        "total_titles": 1,
-        "content_visible": false,
+        "total_titles": 36,
+        "content_visible": true,
         "diagnosis": "Thin/JS shell (links=0, imgs=1)",
-        "checked_at": "2026-12-25T13:31:53.532352+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".page-item-detail"
     },
     {
       "id": "reimanga",
@@ -8974,7 +9026,7 @@
       "is_donghua": false,
       "accent_color": "0xFF06B6D4",
       "engine": "madara",
-      "browse_url": "https://reimanga.com/",
+      "browse_url": "https://reimanga.net/",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -9012,17 +9064,18 @@
         }
       },
       "telemetry": {
-        "status": "challenge",
-        "http_status": 403,
-        "latency_ms": 400,
+        "status": "live",
+        "http_status": 200,
+        "latency_ms": 1754,
         "final_url": "https://reimanga.com/",
-        "total_titles": 0,
-        "content_visible": false,
+        "total_titles": 36,
+        "content_visible": true,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:39.722097+00:00",
-        "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://reimanga.net/"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/manga/']"
     },
     {
       "id": "senmanga",
@@ -9071,14 +9124,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1146,
+        "latency_ms": 1289,
         "final_url": "https://raw.senmanga.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:42.806685+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -9129,14 +9182,14 @@
         }
       },
       "telemetry": {
-        "status": "offline",
-        "http_status": 0,
-        "latency_ms": 1167,
+        "status": "live",
+        "http_status": 200,
+        "latency_ms": 1752,
         "final_url": "https://spoilerplus.net/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l",
-        "checked_at": "2026-12-25T13:31:41.754305+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l); mirror failover configured"
       },
       "content_rating": "general"
@@ -9187,14 +9240,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 633,
+        "latency_ms": 813,
         "final_url": "https://swarm.to/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:39.438160+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -9247,15 +9300,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1443,
+        "latency_ms": 1745,
         "final_url": "https://en-thunderscans.com/comics/?page=1&order=popular",
-        "total_titles": 40,
+        "total_titles": 30,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.154933+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".listupd .bsx"
     },
     {
       "id": "toonily",
@@ -9307,15 +9361,15 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 1131,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 540,
         "final_url": "https://toonily.com/?m_orderby=views",
         "total_titles": 32,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:36.761072+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://toonily.com/page/%7Bp%7D/?m_orderby=views"
       },
       "content_rating": "general"
     },
@@ -9367,12 +9421,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 150,
+        "latency_ms": 119,
         "final_url": "https://toonkotsu.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:38.418987+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -9425,12 +9479,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 156,
+        "latency_ms": 152,
         "final_url": "https://vymanga.net/search?page=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:38.734368+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -9483,12 +9537,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 0,
-        "latency_ms": 65,
+        "latency_ms": 71,
         "final_url": "https://webnex.to/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
-        "checked_at": "2026-12-25T13:31:38.571258+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
       },
       "content_rating": "general"
@@ -9505,7 +9559,7 @@
       "is_donghua": false,
       "accent_color": "0xFF38BDF8",
       "engine": "weebcentral",
-      "browse_url": "https://weebcentral.com/search/data?sort=Popularity&order=Descending&display=Full&limit=24&offset={off}",
+      "browse_url": "https://weebcentral.com/400",
       "latest_url": "https://weebcentral.com/search/data?sort=Latest%20Updates&order=Descending&display=Full&limit=24&offset={off}",
       "search_url_template": "https://weebcentral.com/search/data?text={q}&display=Full&limit=24&offset={off}",
       "mirrors": [
@@ -9539,17 +9593,18 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 871,
+        "latency_ms": 1033,
         "final_url": "https://weebcentral.com/400",
-        "total_titles": 3,
-        "content_visible": false,
+        "total_titles": 1,
+        "content_visible": true,
         "diagnosis": "Thin/JS shell (links=9, imgs=3)",
-        "checked_at": "2026-12-25T13:31:36.039632+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://weebcentral.com/400"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "xcomic",
@@ -9600,12 +9655,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1084,
+        "latency_ms": 2329,
         "final_url": "https://comik.to/",
         "total_titles": 72,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:39.591032+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -9662,15 +9717,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 534,
+        "latency_ms": 476,
         "final_url": "https://yaoi.me/",
-        "total_titles": 124,
+        "total_titles": 104,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.860421+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "yaoiscan",
@@ -9724,12 +9780,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 139,
+        "latency_ms": 298,
         "final_url": "https://yaoiscan.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:40.690568+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -9746,7 +9802,7 @@
       "is_donghua": false,
       "accent_color": "0xFFD946EF",
       "engine": "madara",
-      "browse_url": "https://zinmanga.net/manga/page/{p}/?m_orderby=latest",
+      "browse_url": "https://www.zinmanga.net/manga/page/%7Bp%7D?m_orderby=latest",
       "latest_url": null,
       "search_url_template": "https://zinmanga.net/?s={q}&post_type=wp-manga",
       "mirrors": [
@@ -9788,15 +9844,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2045,
+        "latency_ms": 2517,
         "final_url": "https://www.zinmanga.net/manga/page/1?m_orderby=latest",
-        "total_titles": 69,
+        "total_titles": 12,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:41.222525+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.zinmanga.net/manga/page/%7Bp%7D?m_orderby=latest"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".page-item-detail"
     },
     {
       "id": "anilist_donghua",
@@ -9831,17 +9888,18 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 352,
+        "latency_ms": 495,
         "final_url": "https://graphql.anilist.co",
-        "total_titles": 50000,
+        "total_titles": 10,
         "content_visible": true,
         "diagnosis": "OK (GraphQL API)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "json_api"
     },
     {
       "id": "anime4i",
@@ -9855,7 +9913,7 @@
       "is_donghua": true,
       "accent_color": "0xFFA855F7",
       "engine": "animestream",
-      "browse_url": "https://anime4i.com/anime/?page={p}&order=popular",
+      "browse_url": "https://anime4i.com/anime?page=p&order=popular",
       "latest_url": "https://anime4i.com/anime/?page={p}&order=update",
       "search_url_template": "https://anime4i.com/page/{p}/?s={q}",
       "mirrors": [
@@ -9896,15 +9954,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2616,
+        "latency_ms": 2655,
         "final_url": "https://anime4i.com/anime?page=1&order=popular",
-        "total_titles": 68,
+        "total_titles": 15,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.946143+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://anime4i.com/anime?page=p&order=popular"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".listupd .bsx"
     },
     {
       "id": "animekhor",
@@ -9960,17 +10019,18 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1856,
+        "latency_ms": 1834,
         "final_url": "https://animekhor.org/anime/",
-        "total_titles": 52,
+        "total_titles": 20,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".listupd .bsx"
     },
     {
       "id": "animexin",
@@ -10027,12 +10087,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1839,
+        "latency_ms": 2256,
         "final_url": "https://animexin.dev/anime/?page=1&order=popular",
-        "total_titles": 67,
+        "total_titles": 30,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [
           "dailymotion.com",
@@ -10040,7 +10100,8 @@
         ],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".listupd .bsx"
     },
     {
       "id": "chikianimation",
@@ -10095,19 +10156,20 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 577,
+        "latency_ms": 934,
         "final_url": "https://chikianimation.online/anime/?page=1&order=popular",
-        "total_titles": 40,
+        "total_titles": 37,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [
           "hls"
         ],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".listupd .bsx"
     },
     {
       "id": "donghua4k",
@@ -10162,15 +10224,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1412,
+        "latency_ms": 1749,
         "final_url": "https://donghua4k.net/anime/?page=1&order=popular",
-        "total_titles": 53,
+        "total_titles": 20,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.671787+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".listupd .bsx"
     },
     {
       "id": "donghuanation",
@@ -10223,17 +10286,18 @@
         }
       },
       "telemetry": {
-        "status": "offline",
-        "http_status": 0,
-        "latency_ms": 8132,
+        "status": "live",
+        "http_status": 200,
+        "latency_ms": 230,
         "final_url": "https://donghuanation.com/",
-        "total_titles": 0,
-        "content_visible": false,
+        "total_titles": 69,
+        "content_visible": true,
         "diagnosis": "URLError: <urlopen error timed out>",
-        "checked_at": "2026-12-25T13:31:44.831659+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error timed out>); mirror failover configured"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/watch/']"
     },
     {
       "id": "donghuastream",
@@ -10289,19 +10353,20 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1104,
+        "latency_ms": 963,
         "final_url": "https://donghuastream.org/anime/?page=1&order=popular",
-        "total_titles": 33,
+        "total_titles": 20,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [
           "hls"
         ],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".listupd .bsx"
     },
     {
       "id": "donghuaworld",
@@ -10356,12 +10421,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 454,
+        "latency_ms": 778,
         "final_url": "https://donghuaworld.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
@@ -10421,12 +10486,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 0,
-        "latency_ms": 8267,
+        "latency_ms": 9244,
         "final_url": "https://lmanime.com/anime/?page=1&order=popular",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "TimeoutError: The read operation timed out",
-        "checked_at": "2026-12-25T13:31:44.750092+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (TimeoutError: The read operation timed out); mirror failover configured"
       },
       "content_rating": "general"
@@ -10482,19 +10547,20 @@
         }
       },
       "telemetry": {
-        "status": "offline",
-        "http_status": 500,
-        "latency_ms": 528,
+        "status": "live",
+        "http_status": 200,
+        "latency_ms": 672,
         "final_url": "https://luciferdonghua.org/anime/?page=1&order=popular",
-        "total_titles": 33,
+        "total_titles": 20,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".listupd .bsx"
     },
     {
       "id": "mydonghua",
@@ -10549,15 +10615,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1443,
+        "latency_ms": 1226,
         "final_url": "https://mydonghua.com/",
-        "total_titles": 104,
+        "total_titles": 42,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.061452+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/watch/']"
     },
     {
       "id": "naruldonghua",
@@ -10612,12 +10679,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 344,
+        "latency_ms": 258,
         "final_url": "https://naruldonghua.com/anime/?page=1&order=popular",
-        "total_titles": 0,
-        "content_visible": false,
+        "total_titles": 63,
+        "content_visible": true,
         "diagnosis": "HTTP 500",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (HTTP 500); mirror failover configured",
         "stream_hosts_detected": [
           "hls",
@@ -10625,7 +10692,8 @@
         ],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".listupd .bsx"
     },
     {
       "id": "wowtopix",
@@ -10680,12 +10748,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 720,
+        "latency_ms": 707,
         "final_url": "https://wowtopix.com/",
         "total_titles": 20,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.324435+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -10733,12 +10801,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 1118,
+        "latency_ms": 1561,
         "final_url": "https://www.anime-loads.org/asialive",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:38.311128+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -10786,12 +10854,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1408,
+        "latency_ms": 1165,
         "final_url": "https://asianc.id/",
         "total_titles": 117,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.492769+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -10852,12 +10920,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 958,
+        "latency_ms": 1172,
         "final_url": "https://asianc.id/",
         "total_titles": 117,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Repaired via mirror #3: https://asianc.id/",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
@@ -10876,7 +10944,7 @@
       "is_donghua": false,
       "accent_color": "0xFF06B6D4",
       "engine": "animestream",
-      "browse_url": "https://dramacool.sh/",
+      "browse_url": "https://wxx.dramacool.com.tr/recently-added-drama/",
       "latest_url": "https://dramacool.com.tr/recently-added-kshow?page={p}",
       "search_url_template": "https://dramacool.com.tr/search?type=movies&keyword={q}&page={p}",
       "mirrors": [
@@ -10920,17 +10988,18 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1373,
+        "latency_ms": 3838,
         "final_url": "https://wxx.dramacool.com.tr/recently-added-drama/",
-        "total_titles": 44,
+        "total_titles": 1,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T19:45:51Z",
-        "repair_note": "Primary OK",
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://wxx.dramacool.com.tr/recently-added-drama/",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/drama/']"
     },
     {
       "id": "dramaday",
@@ -10975,12 +11044,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 125,
+        "latency_ms": 192,
         "final_url": "https://dramaday.me/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
@@ -11030,12 +11099,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1007,
+        "latency_ms": 1091,
         "final_url": "https://www.dramadex.com/",
         "total_titles": 58,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.404660+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -11083,12 +11152,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 152,
+        "latency_ms": 332,
         "final_url": "https://dramahq.tv/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:37.077655+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -11138,17 +11207,18 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 887,
+        "latency_ms": 931,
         "final_url": "https://dramanice.cl/",
-        "total_titles": 54,
+        "total_titles": 20,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "goplay",
@@ -11198,14 +11268,14 @@
         }
       },
       "telemetry": {
-        "status": "offline",
+        "status": "challenge",
         "http_status": 404,
-        "latency_ms": 375,
+        "latency_ms": 730,
         "final_url": "https://goplay.ml/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 404)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
@@ -11255,15 +11325,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 353,
+        "latency_ms": 311,
         "final_url": "https://kissasia.cam/",
         "total_titles": 52,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.377179+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "kissbae",
@@ -11308,12 +11379,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1419,
+        "latency_ms": 1033,
         "final_url": "https://kissbae.com/",
         "total_titles": 245,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.477928+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -11330,7 +11401,7 @@
       "is_donghua": false,
       "accent_color": "0xFF7DD3FC",
       "engine": "kisskh_api",
-      "browse_url": "https://kisskh.co/api/DramaList/List?page=1&type=0&sub=0&country=0&status=0&order=1&pageSize=20",
+      "browse_url": "https://kisskh.is/api/DramaList/List?page=1&type=0&sub=0&country=0&status=0&order=1&pageSize=20",
       "latest_url": null,
       "search_url_template": "https://kisskh.org/?s={q}",
       "mirrors": [
@@ -11355,17 +11426,18 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 876,
+        "latency_ms": 1198,
         "final_url": "https://kisskh.is/api/DramaList/List?page=1&type=0&sub=0&country=0&status=0&order=1&pageSize=20",
         "total_titles": 20,
         "content_visible": true,
         "diagnosis": "OK (JSON API)",
-        "checked_at": "2026-12-25T19:45:51Z",
-        "repair_note": "Repaired via mirror #2: https://kisskh.co/",
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://kisskh.is/api/DramaList/List?page=1&type=0&sub=0&country=0&status=0&order=1&pageSize=20",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "json_api"
     },
     {
       "id": "kshow123",
@@ -11410,12 +11482,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 621,
+        "latency_ms": 1114,
         "final_url": "https://kshow123.tv/show/popular/",
         "total_titles": 105,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.784898+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -11473,13 +11545,13 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 283,
+        "latency_ms": 412,
         "final_url": "https://mkvdrama.net/",
         "total_titles": 59,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T19:45:51Z",
-        "repair_note": "Primary OK",
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://mkvdrama.net/page/%7Bp%7D/",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
@@ -11530,12 +11602,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2799,
+        "latency_ms": 1888,
         "final_url": "https://myasiantv.here/",
         "total_titles": 10,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
@@ -11585,12 +11657,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 309,
+        "latency_ms": 444,
         "final_url": "https://onetouchtv.xyz/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T19:45:51Z",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
@@ -11640,15 +11712,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 216,
+        "latency_ms": 337,
         "final_url": "https://onlykdrama.love/",
-        "total_titles": 164,
+        "total_titles": 245,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.484833+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/drama/']"
     },
     {
       "id": "allnovel",
@@ -11662,7 +11735,7 @@
       "is_donghua": false,
       "accent_color": "0xFF38BDF8",
       "engine": "novelfull_family",
-      "browse_url": "https://allnovel.org/hot-novel?page={p}",
+      "browse_url": "https://novelfull.com",
       "latest_url": "https://allnovel.org/latest-release-novel?page={p}",
       "search_url_template": "https://allnovel.org/search?keyword={q}&page={p}",
       "mirrors": [
@@ -11702,15 +11775,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 847,
+        "latency_ms": 941,
         "final_url": "https://novelfull.com/",
-        "total_titles": 26,
+        "total_titles": 21,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:35.375208+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://novelfull.com"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".list-truyen .row"
     },
     {
       "id": "fanmtl",
@@ -11758,15 +11832,15 @@
         }
       },
       "telemetry": {
-        "status": "slow",
-        "http_status": 200,
-        "latency_ms": 4482,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 877,
         "final_url": "https://www.fanmtl.com/list/all/all-onclick-0.html",
         "total_titles": 32,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:39.009616+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.fanmtl.com/list/all/all-onclick-%7Bp0%7D.html"
       },
       "content_rating": "general"
     },
@@ -11818,15 +11892,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2161,
+        "latency_ms": 2380,
         "final_url": "https://fenrirealm.com/",
         "total_titles": 97,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:36.691011+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "freewebnovel",
@@ -11840,7 +11915,7 @@
       "is_donghua": false,
       "accent_color": "0xFF10B981",
       "engine": "freewebnovel",
-      "browse_url": "https://freewebnovel.com/sort/most-popular/{p}",
+      "browse_url": "https://freewebnovel.com/sort/latest-release",
       "latest_url": "https://freewebnovel.com/sort/latest-release/{p}",
       "search_url_template": "https://freewebnovel.com/search?searchkey={q}",
       "mirrors": [
@@ -11878,15 +11953,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 640,
+        "latency_ms": 698,
         "final_url": "https://freewebnovel.com/sort/most-popular",
-        "total_titles": 70,
+        "total_titles": 20,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:35.162614+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://freewebnovel.com/sort/latest-release"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".ul-list1 .li-row"
     },
     {
       "id": "fucknovelpia",
@@ -11936,15 +12012,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1350,
+        "latency_ms": 1257,
         "final_url": "https://fucknovelpia.com/",
-        "total_titles": 94,
+        "total_titles": 84,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:35.873297+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/novel/']"
     },
     {
       "id": "hiraeth",
@@ -11996,15 +12073,15 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 2094,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 1192,
         "final_url": "https://hiraethtranslation.com/novel/?m_orderby=views",
         "total_titles": 50,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:36.623554+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://hiraethtranslation.com/novel/page/%7Bp%7D/?m_orderby=views"
       },
       "content_rating": "general"
     },
@@ -12054,15 +12131,15 @@
         }
       },
       "telemetry": {
-        "status": "slow",
-        "http_status": 200,
-        "latency_ms": 5693,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 868,
         "final_url": "https://indowebnovel.id/",
         "total_titles": 66,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:40.217663+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://indowebnovel.id/page/%7Bp%7D/"
       },
       "content_rating": "general"
     },
@@ -12114,12 +12191,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 613,
+        "latency_ms": 578,
         "final_url": "https://libread.com/",
         "total_titles": 67,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:35.139110+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -12170,15 +12247,15 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 2491,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 1651,
         "final_url": "https://lightnovelstranslations.com/browse/?sortby=most-liked&status=all",
         "total_titles": 18,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.186078+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://lightnovelstranslations.com/read/page/%7Bp?sortby=most-liked&status=all"
       },
       "content_rating": "general"
     },
@@ -12230,15 +12307,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1576,
+        "latency_ms": 1552,
         "final_url": "https://lnmtl.com/novel?page=1",
-        "total_titles": 30,
+        "total_titles": 20,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:36.103912+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/novel/']"
     },
     {
       "id": "meionovels",
@@ -12292,13 +12370,13 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 227,
+        "latency_ms": 147,
         "final_url": "https://meionovels.com/novel/page/1/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:35.260971+00:00",
-        "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://meionovels.com/novel/page/%7Bp%7D/"
       },
       "content_rating": "general"
     },
@@ -12348,14 +12426,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1234,
+        "latency_ms": 1264,
         "final_url": "https://mtlbooks.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=12, imgs=0)",
-        "checked_at": "2026-12-25T13:31:35.761081+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -12408,15 +12486,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 205,
+        "latency_ms": 616,
         "final_url": "https://mtlnovel.me/list/?page=1",
-        "total_titles": 14,
+        "total_titles": 1,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:34.719477+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/drama/']"
     },
     {
       "id": "nobadnovel",
@@ -12430,7 +12509,7 @@
       "is_donghua": false,
       "accent_color": "0xFFFB923C",
       "engine": "nobadnovel",
-      "browse_url": "https://www.nobadnovel.com/series/page/{p}",
+      "browse_url": "https://www.nobadnovel.com/series/page/%7Bp%7D",
       "latest_url": "https://www.nobadnovel.com/series/page/{p}",
       "search_url_template": "https://www.nobadnovel.com/series?keyword={q}",
       "mirrors": [
@@ -12466,15 +12545,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1524,
+        "latency_ms": 1286,
         "final_url": "https://www.nobadnovel.com/series/page/1",
-        "total_titles": 55,
+        "total_titles": 5,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:36.249221+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.nobadnovel.com/series/page/%7Bp%7D"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/series/']"
     },
     {
       "id": "novelbuddy",
@@ -12524,12 +12604,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1178,
+        "latency_ms": 1369,
         "final_url": "https://novelbuddy.me/home",
         "total_titles": 37,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:35.702277+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -12589,15 +12669,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 643,
+        "latency_ms": 485,
         "final_url": "https://novelfull.com/hot-novel?page=1",
-        "total_titles": 21,
+        "total_titles": 31,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:35.163907+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".list-truyen .row"
     },
     {
       "id": "novlove",
@@ -12647,12 +12728,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1333,
+        "latency_ms": 1182,
         "final_url": "https://novelnice.com/novels?sort=views&page=1",
         "total_titles": 24,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:35.852899+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -12705,15 +12786,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1194,
+        "latency_ms": 980,
         "final_url": "https://pawread.com/",
         "total_titles": 153,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:35.720851+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/novel/']"
     },
     {
       "id": "qidian",
@@ -12760,14 +12842,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1305,
+        "latency_ms": 1642,
         "final_url": "https://m.qidian.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:37.204197+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -12824,12 +12906,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 613,
+        "latency_ms": 854,
         "final_url": "https://readnovelfull.com/novel-list/hot-novel?page=1",
         "total_titles": 21,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:35.140300+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -12882,12 +12964,12 @@
       "telemetry": {
         "status": "offline",
         "http_status": 0,
-        "latency_ms": 8267,
+        "latency_ms": 9447,
         "final_url": "https://readonlinefreebook.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "TimeoutError: The read operation timed out",
-        "checked_at": "2026-12-25T13:31:42.794863+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (TimeoutError: The read operation timed out); mirror failover configured"
       },
       "content_rating": "general"
@@ -12940,12 +13022,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 152,
+        "latency_ms": 416,
         "final_url": "https://www.royalroad.com/fictions/best-rated?page=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:34.675040+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -12998,12 +13080,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 188,
+        "latency_ms": 333,
         "final_url": "https://sakuranovel.id/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:35.332611+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -13056,12 +13138,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 159,
+        "latency_ms": 311,
         "final_url": "https://www.scribblehub.com/series-ranking/?pg=1",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:34.684169+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -13112,14 +13194,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 497,
+        "latency_ms": 364,
         "final_url": "https://www.skynovels.net/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=23, imgs=0)",
-        "checked_at": "2026-12-25T13:31:35.023794+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -13174,15 +13256,15 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 2694,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 869,
         "final_url": "https://www.sonicmtl.com/novel/?m_orderby=views",
         "total_titles": 79,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.385974+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.sonicmtl.com/novel/page/%7Bp%7D/?m_orderby=views"
       },
       "content_rating": "general"
     },
@@ -13234,15 +13316,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1096,
+        "latency_ms": 1374,
         "final_url": "https://wtr-lab.com/en/novel-list?page=1",
-        "total_titles": 49,
+        "total_titles": 40,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:35.624066+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/novel/']"
     },
     {
       "id": "wuxiabox",
@@ -13290,15 +13373,15 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 2086,
+        "status": "offline",
+        "http_status": 404,
+        "latency_ms": 518,
         "final_url": "https://www.wuxiabox.com/list/all/all-onclick-0.html",
         "total_titles": 32,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:36.610241+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://www.wuxiabox.com/list/all/all-onclick-%7Bp0%7D.html"
       },
       "content_rating": "general"
     },
@@ -13350,15 +13433,16 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1168,
+        "latency_ms": 1185,
         "final_url": "https://wuxia.click/?page=1",
         "total_titles": 47,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:35.696267+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/novel/']"
     },
     {
       "id": "bilibili",
@@ -13408,12 +13492,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 864,
+        "latency_ms": 745,
         "final_url": "https://www.bilibili.tv/en/anime",
         "total_titles": 9,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.357068+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -13466,12 +13550,12 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 110,
+        "latency_ms": 111,
         "final_url": "https://buymeacoffee.com/explore",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:37.666582+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
       },
       "content_rating": "general"
@@ -13522,14 +13606,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 1044,
+        "latency_ms": 770,
         "final_url": "https://www.dailymotion.com/search",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:38.487230+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -13546,7 +13630,7 @@
       "is_donghua": false,
       "accent_color": "0xFFFB7185",
       "engine": "generic",
-      "browse_url": "https://ko-fi.com/explore",
+      "browse_url": "https://ko-fi.com/",
       "latest_url": null,
       "search_url_template": "https://ko-fi.com/{q}",
       "mirrors": [
@@ -13582,13 +13666,13 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 586,
+        "latency_ms": 502,
         "final_url": "https://ko-fi.com/",
         "total_titles": 47,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.259856+00:00",
-        "repair_note": "Primary OK"
+        "checked_at": "2026-12-25T22:13:56Z",
+        "repair_note": "Redirected to https://ko-fi.com/"
       },
       "content_rating": "general"
     },
@@ -13640,12 +13724,12 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 578,
+        "latency_ms": 1066,
         "final_url": "https://www.patreon.com/explore",
         "total_titles": 37,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.074300+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"
@@ -13696,14 +13780,14 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 410,
+        "latency_ms": 875,
         "final_url": "https://www.youtube.com/results?search_query=audiobook",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:37.824887+00:00",
+        "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
       "content_rating": "general"

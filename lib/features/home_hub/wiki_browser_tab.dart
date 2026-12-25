@@ -66,6 +66,184 @@ class BookmarkedWikiArticle {
       );
 }
 
+class WikiArticleDossier {
+  const WikiArticleDossier({
+    required this.title,
+    required this.wikiName,
+    required this.pageUrl,
+    required this.plainText,
+    this.portraitUrl,
+    this.badgeLabel = 'Codex Entry',
+    this.stats = const [],
+    this.biography = '',
+    this.abilities = '',
+    this.relationships = '',
+    this.galleryUrls = const [],
+  });
+
+  final String title;
+  final String wikiName;
+  final String pageUrl;
+  final String plainText;
+  final String? portraitUrl;
+  final String badgeLabel;
+  final List<({String label, String value})> stats;
+  final String biography;
+  final String abilities;
+  final String relationships;
+  final List<String> galleryUrls;
+
+  static String? _cleanImgUrl(String? raw, String baseUrl) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    var u = raw.trim();
+    if (u.startsWith('data:') || u.toLowerCase().contains('.svg')) return null;
+    if (u.startsWith('//')) u = 'https:$u';
+    if (u.startsWith('/')) {
+      final base = Uri.tryParse(baseUrl);
+      if (base != null && base.hasScheme) {
+        u = '${base.scheme}://${base.host}$u';
+      }
+    }
+    return u.startsWith('http') ? u : null;
+  }
+
+  static WikiArticleDossier parseHtml({
+    required String htmlStr,
+    required String title,
+    required String wikiName,
+    required String pageUrl,
+    required String apiBaseUrl,
+  }) {
+    final doc = html_parser.parse(htmlStr);
+    doc.querySelectorAll('script,style,.navbox,.mw-editsection,.toc').forEach((e) => e.remove());
+
+    // Portrait from MediaWiki portable-infobox or classic infobox table
+    String? portraitUrl;
+    for (final sel in [
+      '.pi-image-thumbnail',
+      '.portable-infobox img',
+      '.infobox img',
+      '.thumbimage',
+      'figure img',
+    ]) {
+      final img = doc.querySelector(sel);
+      final candidate = _cleanImgUrl(
+        img?.attributes['data-src'] ?? img?.attributes['src'],
+        apiBaseUrl,
+      );
+      if (candidate != null) {
+        portraitUrl = candidate;
+        break;
+      }
+    }
+
+    // Infobox stats
+    final stats = <({String label, String value})>[];
+    for (final item in doc.querySelectorAll('.pi-item.pi-data')) {
+      final k = item.querySelector('.pi-data-label')?.text.trim() ?? '';
+      final v = item.querySelector('.pi-data-value')?.text.replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';
+      if (k.isNotEmpty && v.isNotEmpty && stats.length < 16) {
+        stats.add((label: k, value: v));
+      }
+    }
+    if (stats.isEmpty) {
+      for (final row in doc.querySelectorAll('.infobox tr')) {
+        final th = row.querySelector('th')?.text.trim() ?? '';
+        final td = row.querySelector('td')?.text.replaceAll(RegExp(r'\s+'), ' ').trim() ?? '';
+        if (th.isNotEmpty && td.isNotEmpty && stats.length < 16) {
+          stats.add((label: th, value: td));
+        }
+      }
+    }
+
+    // Gallery URLs
+    final gallery = <String>[];
+    for (final img in doc.querySelectorAll('img')) {
+      final u = _cleanImgUrl(
+        img.attributes['data-src'] ?? img.attributes['src'],
+        apiBaseUrl,
+      );
+      if (u != null && !gallery.contains(u) && !u.contains('1x1')) {
+        gallery.add(u);
+      }
+      if (gallery.length >= 12) break;
+    }
+
+    // Sectioned text extraction
+    final bioBuf = <String>[];
+    final abilBuf = <String>[];
+    final relBuf = <String>[];
+    var bucket = 'bio';
+    final root = doc.querySelector('.mw-parser-output') ?? doc.body;
+    if (root != null) {
+      for (final el in root.children) {
+        final tag = el.localName ?? '';
+        final txt = el.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+        if (txt.isEmpty) continue;
+        if (tag == 'h2' || tag == 'h3') {
+          final low = txt.toLowerCase();
+          if (RegExp(r'abilit|power|skill|technique|cultivat|weapon|equip|magic|arsenal|capabilit').hasMatch(low)) {
+            bucket = 'abil';
+          } else if (RegExp(r'relat|allies|family|enem|rival|affiliat|friend|bond|romance').hasMatch(low)) {
+            bucket = 'rel';
+          } else if (RegExp(r'gallery|reference|external|navigation|trivia').hasMatch(low)) {
+            continue;
+          } else {
+            bucket = 'bio';
+          }
+          if (bucket == 'abil') abilBuf.add('## $txt');
+          if (bucket == 'rel') relBuf.add('## $txt');
+          if (bucket == 'bio') bioBuf.add('## $txt');
+        } else if (tag == 'p' || tag == 'ul' || tag == 'ol') {
+          if (bucket == 'abil') {
+            abilBuf.add(txt);
+          } else if (bucket == 'rel') {
+            relBuf.add(txt);
+          } else {
+            bioBuf.add(txt);
+          }
+        }
+      }
+    }
+
+    final plainText = doc
+        .querySelectorAll('p,h2,h3,li')
+        .map((e) => e.text.trim())
+        .where((t) => t.isNotEmpty)
+        .join('\n\n');
+
+    String badge = 'Codex Entry';
+    for (final s in stats) {
+      if (RegExp(r'status|rank|tier|race|species|realm|grade', caseSensitive: false)
+          .hasMatch(s.label)) {
+        badge = s.value.split(',').first.trim();
+        if (badge.length > 22) badge = badge.substring(0, 22);
+        break;
+      }
+    }
+
+    return WikiArticleDossier(
+      title: title,
+      wikiName: wikiName,
+      pageUrl: pageUrl,
+      plainText: plainText.isNotEmpty
+          ? plainText
+          : 'Could not load article HTML via MediaWiki API. Use Open in Browser below.',
+      portraitUrl: portraitUrl,
+      badgeLabel: badge,
+      stats: stats,
+      biography: bioBuf.isNotEmpty ? bioBuf.join('\n\n') : plainText,
+      abilities: abilBuf.isNotEmpty
+          ? abilBuf.join('\n\n')
+          : 'No dedicated abilities or techniques section detected for this entry.',
+      relationships: relBuf.isNotEmpty
+          ? relBuf.join('\n\n')
+          : 'No dedicated relationships or affiliations section detected for this entry.',
+      galleryUrls: gallery,
+    );
+  }
+}
+
 /// Real MediaWiki Action API browser (`action=opensearch` + `action=parse&format=json&origin=*`)
 /// with preset wikis, full-text article search, clean dark-mode article reader, and offline
 /// article bookmarking.
@@ -276,7 +454,7 @@ class _WikiBrowserTabState extends State<WikiBrowserTab> {
       barrierDismissible: false,
       builder: (_) => const Center(child: CircularProgressIndicator()),
     );
-    String plainText = '';
+    WikiArticleDossier? dossier;
     try {
       final parseUri = Uri.parse(
         '${result.apiBaseUrl}/api.php?action=parse&page=${Uri.encodeQueryComponent(result.title)}&prop=text&format=json&origin=*',
@@ -290,22 +468,25 @@ class _WikiBrowserTabState extends State<WikiBrowserTab> {
             ((j['parse'] as Map<String, dynamic>?)?['text'] as Map<String, dynamic>?)?['*']
                     ?.toString() ??
                 '';
-        final doc = html_parser.parse(htmlStr);
-        doc.querySelectorAll('script,style,.navbox,.mw-editsection').forEach((e) => e.remove());
-        plainText = doc.querySelectorAll('p,h2,h3,li').map((e) => e.text.trim()).where((t) => t.isNotEmpty).join('\n\n');
+        dossier = WikiArticleDossier.parseHtml(
+          htmlStr: htmlStr,
+          title: result.title,
+          wikiName: wikiName,
+          pageUrl: result.pageUrl,
+          apiBaseUrl: result.apiBaseUrl,
+        );
       }
     } catch (_) {}
     if (!mounted) return;
     Navigator.pop(context); // dismiss spinner
-    if (plainText.isEmpty) {
-      plainText = 'Could not load article HTML via MediaWiki API. Use Open in Browser below.';
-    }
-    _pushArticleReader(
+    dossier ??= WikiArticleDossier(
       title: result.title,
       wikiName: wikiName,
       pageUrl: result.pageUrl,
-      plainText: plainText,
+      plainText: 'Could not load article HTML via MediaWiki API. Use Open in Browser below.',
+      biography: 'Could not load article HTML via MediaWiki API. Use Open in Browser below.',
     );
+    _pushDossierReader(dossier);
   }
 
   void _pushArticleReader({
@@ -314,67 +495,51 @@ class _WikiBrowserTabState extends State<WikiBrowserTab> {
     required String pageUrl,
     required String plainText,
   }) {
-    final already = _bookmarks.any((b) => b.pageUrl == pageUrl);
+    _pushDossierReader(
+      WikiArticleDossier(
+        title: title,
+        wikiName: wikiName,
+        pageUrl: pageUrl,
+        plainText: plainText,
+        biography: plainText,
+      ),
+    );
+  }
+
+  void _pushDossierReader(WikiArticleDossier dossier) {
+    final already = _bookmarks.any((b) => b.pageUrl == dossier.pageUrl);
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          backgroundColor: const Color(0xFF0C101A),
-          appBar: AppBar(
-            title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            actions: [
-              IconButton(
-                tooltip: already ? 'Bookmarked offline' : 'Bookmark offline',
-                icon: Icon(
-                  already ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                  color: already ? const Color(0xFFFFB300) : null,
-                ),
-                onPressed: () async {
-                  setState(() {
-                    if (_bookmarks.any((b) => b.pageUrl == pageUrl)) {
-                      _bookmarks = _bookmarks.where((b) => b.pageUrl != pageUrl).toList();
-                    } else {
-                      _bookmarks = [
-                        BookmarkedWikiArticle(
-                          title: title,
-                          wikiName: wikiName,
-                          pageUrl: pageUrl,
-                          plainText: plainText,
-                          savedAtIso: DateTime.now().toUtc().toIso8601String(),
-                        ),
-                        ..._bookmarks,
-                      ];
-                    }
-                  });
-                  await _persistBookmarks();
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Updated offline wiki bookmark.')),
-                    );
-                  }
-                },
-              ),
-              IconButton(
-                tooltip: 'Open in browser',
-                icon: const Icon(Icons.open_in_new_rounded),
-                onPressed: () => launchUrl(
-                  Uri.parse(pageUrl),
-                  mode: LaunchMode.externalApplication,
-                ),
-              ),
-            ],
-          ),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: SelectableText(
-              plainText,
-              style: const TextStyle(
-                fontSize: 15,
-                height: 1.65,
-                color: Color(0xFFE5E7EB),
-              ),
-            ),
-          ),
+        builder: (_) => _WikiDossierPage(
+          dossier: dossier,
+          initiallyBookmarked: already,
+          onToggleBookmark: () async {
+            setState(() {
+              if (_bookmarks.any((b) => b.pageUrl == dossier.pageUrl)) {
+                _bookmarks = _bookmarks
+                    .where((b) => b.pageUrl != dossier.pageUrl)
+                    .toList();
+              } else {
+                _bookmarks = [
+                  BookmarkedWikiArticle(
+                    title: dossier.title,
+                    wikiName: dossier.wikiName,
+                    pageUrl: dossier.pageUrl,
+                    plainText: dossier.plainText,
+                    savedAtIso: DateTime.now().toUtc().toIso8601String(),
+                  ),
+                  ..._bookmarks,
+                ];
+              }
+            });
+            await _persistBookmarks();
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Updated offline wiki bookmark.')),
+              );
+            }
+          },
         ),
       ),
     );
@@ -516,6 +681,340 @@ class _WikiBrowserTabState extends State<WikiBrowserTab> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _WikiDossierPage extends StatefulWidget {
+  const _WikiDossierPage({
+    required this.dossier,
+    required this.initiallyBookmarked,
+    required this.onToggleBookmark,
+  });
+
+  final WikiArticleDossier dossier;
+  final bool initiallyBookmarked;
+  final Future<void> Function() onToggleBookmark;
+
+  @override
+  State<_WikiDossierPage> createState() => _WikiDossierPageState();
+}
+
+class _WikiDossierPageState extends State<_WikiDossierPage>
+    with SingleTickerProviderStateMixin {
+  late bool _bookmarked = widget.initiallyBookmarked;
+  late final TabController _tabCtrl = TabController(length: 4, vsync: this);
+
+  @override
+  void dispose() {
+    _tabCtrl.dispose();
+    super.dispose();
+  }
+
+  Widget _renderSectionText(String text) {
+    final blocks = text.split('\n\n').where((b) => b.trim().isNotEmpty).toList();
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: blocks.length,
+      itemBuilder: (_, i) {
+        final b = blocks[i].trim();
+        if (b.startsWith('## ')) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 6),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8C068),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    b.substring(3),
+                    style: const TextStyle(
+                      color: Color(0xFFFFE29A),
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: SelectableText(
+            b,
+            style: const TextStyle(
+              fontSize: 14.5,
+              height: 1.65,
+              color: Color(0xFFE5E7EB),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.dossier;
+    return Scaffold(
+      backgroundColor: const Color(0xFF0A0D16),
+      appBar: AppBar(
+        title: Text(d.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          IconButton(
+            tooltip: _bookmarked ? 'Bookmarked offline' : 'Bookmark offline',
+            icon: Icon(
+              _bookmarked ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              color: _bookmarked ? const Color(0xFFFFB300) : null,
+            ),
+            onPressed: () async {
+              await widget.onToggleBookmark();
+              if (mounted) setState(() => _bookmarked = !_bookmarked);
+            },
+          ),
+          IconButton(
+            tooltip: 'Open in browser',
+            icon: const Icon(Icons.open_in_new_rounded),
+            onPressed: () => launchUrl(
+              Uri.parse(d.pageUrl),
+              mode: LaunchMode.externalApplication,
+            ),
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Game-Style Character Poster & Dossier Header
+          Container(
+            margin: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF1A2238), Color(0xFF0F1320)],
+              ),
+              border: Border.all(
+                color: const Color(0xFFE8C068).withValues(alpha: 0.55),
+                width: 1.4,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF00E5FF).withValues(alpha: 0.14),
+                  blurRadius: 18,
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: Container(
+                        width: 84,
+                        height: 112,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF111728),
+                          border: Border.all(
+                            color: const Color(0xFFE8C068).withValues(alpha: 0.6),
+                          ),
+                        ),
+                        child: d.portraitUrl != null
+                            ? Image.network(
+                                d.portraitUrl!,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => const Icon(
+                                  Icons.person_rounded,
+                                  size: 40,
+                                  color: Colors.white38,
+                                ),
+                              )
+                            : const Icon(
+                                Icons.shield_moon_rounded,
+                                size: 40,
+                                color: Color(0xFFE8C068),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(999),
+                              color: const Color(0xFFE8C068).withValues(alpha: 0.2),
+                              border: Border.all(
+                                color: const Color(0xFFE8C068).withValues(alpha: 0.7),
+                              ),
+                            ),
+                            child: Text(
+                              d.badgeLabel.toUpperCase(),
+                              style: const TextStyle(
+                                color: Color(0xFFFFE29A),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            d.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${d.wikiName} Archive • Character Dossier',
+                            style: const TextStyle(
+                              color: Color(0xFF00E5FF),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (d.stats.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      childAspectRatio: 3.1,
+                      crossAxisSpacing: 8,
+                      mainAxisSpacing: 6,
+                    ),
+                    itemCount: d.stats.length > 6 ? 6 : d.stats.length,
+                    itemBuilder: (_, idx) {
+                      final s = d.stats[idx];
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          color: Colors.white.withValues(alpha: 0.05),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              s.label.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white54,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              s.value,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+          TabBar(
+            controller: _tabCtrl,
+            isScrollable: false,
+            indicatorColor: const Color(0xFFE8C068),
+            labelColor: const Color(0xFFFFE29A),
+            unselectedLabelColor: Colors.white60,
+            labelStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+            tabs: const [
+              Tab(text: 'Biography'),
+              Tab(text: 'Abilities'),
+              Tab(text: 'Relations'),
+              Tab(text: 'Gallery'),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabCtrl,
+              children: [
+                _renderSectionText(d.biography),
+                _renderSectionText(d.abilities),
+                _renderSectionText(d.relationships),
+                d.galleryUrls.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No gallery images found on this wiki entry.',
+                          style: TextStyle(color: Colors.white54),
+                        ),
+                      )
+                    : GridView.builder(
+                        padding: const EdgeInsets.all(14),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 10,
+                          mainAxisSpacing: 10,
+                          childAspectRatio: 0.9,
+                        ),
+                        itemCount: d.galleryUrls.length,
+                        itemBuilder: (_, idx) => ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.network(
+                            d.galleryUrls[idx],
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              color: const Color(0xFF151C2E),
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                Icons.broken_image_outlined,
+                                color: Colors.white38,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

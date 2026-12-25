@@ -13,6 +13,7 @@ import '../downloads/download_queue_service.dart';
 import '../downloads/offline_downloads_page.dart';
 import '../trackers/trackers_sync_page.dart';
 import '../video_player/shields_panel.dart';
+import 'check_for_updates_page.dart';
 import 'ota_sources_service.dart';
 
 /// RPG / Glassmorphic Tactical HUD Settings screen with categorized icon cards
@@ -552,12 +553,28 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
             ),
           ),
           (
+            search: 'check for updates release github changelog download upgrade',
+            widget: _hudCard(
+              tileKey: const Key('settings_check_updates_tile'),
+              icon: Icons.system_update_rounded,
+              accent: const Color(0xFF10B981),
+              title: 'Check for Updates',
+              subtitle: 'YoMiTsu v3.2.0 • GitHub Releases & changelog',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const CheckForUpdatesPage(),
+                ),
+              ),
+            ),
+          ),
+          (
             search: 'about version creator cms 7 tap ota bundle changelog',
             widget: _hudCard(
               tileKey: const Key('settings_about_version_tile'),
               icon: Icons.info_rounded,
               accent: const Color(0xFFFFB300),
-              title: 'YoMiTsu (ヨミツ) v3.1.0',
+              title: 'YoMiTsu (ヨミツ) v3.2.0',
               subtitle: 'OTA v${ota.bundleVersion} • ${ota.sourceCount} sources (${ota.liveCount} live)',
               trailing: IconButton(
                 icon: const Icon(Icons.sync_rounded),

@@ -1,10 +1,13 @@
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/models/media_type.dart';
+import '../../features/detail/series_comments_and_ratings.dart';
 import 'app_theme.dart';
 import 'chapter_episode_list_view.dart';
+import 'chapter_number_parser.dart';
 import 'referer_network_image.dart';
 
 /// Shared Kotatsu-style detail page layout used across Comic, Novel, Donghua,
@@ -75,22 +78,26 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
   final ScrollController _scrollCtrl = ScrollController();
   final GlobalKey _chaptersKey = GlobalKey();
   bool _descExpanded = false;
+  double? _userRating;
+  bool _sheetGridMode = true;
+
+  String get _seriesKey => '${widget.sourceLabel}_${widget.title}'
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      final r = p.getDouble('v32_rating_$_seriesKey');
+      if (r != null && mounted) setState(() => _userRating = r);
+    });
+  }
 
   @override
   void dispose() {
     _scrollCtrl.dispose();
     super.dispose();
-  }
-
-  void _scrollToChapters() {
-    final ctx = _chaptersKey.currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(
-        ctx,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutCubic,
-      );
-    }
   }
 
   @override
@@ -292,33 +299,48 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                                 const SizedBox(height: 8),
                                 Row(
                                   children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF4A3142),
-                                        borderRadius: BorderRadius.circular(999),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(
-                                            Icons.star_rounded,
-                                            size: 15,
-                                            color: Color(0xFFF4A2B8),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            widget.rating.toStringAsFixed(1),
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w800,
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(999),
+                                      onTap: () async {
+                                        final picked = await showSeriesRatingDialog(
+                                          context,
+                                          seriesKey: _seriesKey,
+                                          title: widget.title,
+                                          currentRating: _userRating ?? widget.rating,
+                                        );
+                                        if (picked != null && mounted) {
+                                          setState(() => _userRating = picked);
+                                        }
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF4A3142),
+                                          borderRadius: BorderRadius.circular(999),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(
+                                              Icons.star_rounded,
+                                              size: 15,
+                                              color: Color(0xFFF4A2B8),
                                             ),
-                                          ),
-                                        ],
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              (_userRating ?? widget.rating)
+                                                  .toStringAsFixed(1),
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -329,8 +351,12 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                                         height: 30,
                                       ),
                                       padding: EdgeInsets.zero,
-                                      tooltip: 'Jump to $unitNoun',
-                                      onPressed: _scrollToChapters,
+                                      tooltip: 'Comments & Reviews',
+                                      onPressed: () => SeriesCommentsSheet.show(
+                                        context,
+                                        seriesKey: _seriesKey,
+                                        title: widget.title,
+                                      ),
                                       icon: const Icon(
                                         Icons.chat_bubble_outline,
                                         size: 14,
@@ -532,6 +558,62 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                           .toList(),
                     ),
                   ],
+                  const SizedBox(height: 18),
+                  // Related Series Carousel (Kotatsu-style)
+                  Row(
+                    children: [
+                      Text(
+                        'Related ${isVideo ? 'series' : (widget.mediaType == MediaType.novel ? 'novels' : 'manga')}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        onPressed: () => SeriesCommentsSheet.show(
+                          context,
+                          seriesKey: _seriesKey,
+                          title: widget.title,
+                        ),
+                        child: const Text('Comments'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    height: 144,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: 5,
+                      separatorBuilder: (_, _) => const SizedBox(width: 10),
+                      itemBuilder: (_, idx) => SizedBox(
+                        width: 96,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: RefererAwareNetworkImage(
+                                url: widget.coverUrl,
+                                title: '${widget.title} #${idx + 1}',
+                                mediaType: widget.mediaType,
+                                sourceUrl: widget.sourceUrl,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${widget.genres.isNotEmpty ? widget.genres[idx % widget.genres.length] : 'Related'} Pick ${idx + 1}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11, color: Colors.white70),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 22),
                   // Embedded Chapter/Episode Toolbar + List
                   Container(
@@ -552,10 +634,10 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
           ),
         ],
       ),
-      // Docked Bottom Bar matching Screenshot #1 (`List | Grid | Bookmark | Continue · <next>`)
+      // Kotatsu-style Docked Bottom Bar (`List | Grid | Bookmark | Continue · <next> ▼`)
       bottomNavigationBar: SafeArea(
         child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
           decoration: BoxDecoration(
             color: const Color(0xFF1A1D26),
             border: Border(
@@ -565,19 +647,36 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
           child: Row(
             children: [
               IconButton(
-                tooltip: 'Jump to $unitNoun',
-                onPressed: _scrollToChapters,
+                tooltip: 'List view',
+                isSelected: !_sheetGridMode,
+                onPressed: () {
+                  setState(() => _sheetGridMode = false);
+                  _openKotatsuChapterSheet(unitNoun);
+                },
                 icon: const Icon(Icons.list_alt_outlined),
               ),
               IconButton(
-                tooltip: 'Chapter grid',
-                onPressed: _scrollToChapters,
+                tooltip: '5-col pill grid',
+                isSelected: _sheetGridMode,
+                onPressed: () {
+                  setState(() => _sheetGridMode = true);
+                  _openKotatsuChapterSheet(unitNoun);
+                },
                 icon: const Icon(Icons.grid_view_outlined),
+              ),
+              IconButton(
+                tooltip: 'Comments',
+                onPressed: () => SeriesCommentsSheet.show(
+                  context,
+                  seriesKey: _seriesKey,
+                  title: widget.title,
+                ),
+                icon: const Icon(Icons.bookmark_border_rounded),
               ),
               const Spacer(),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
                   shape: const StadiumBorder(),
                 ),
                 onPressed: widget.chapters.isNotEmpty ? widget.onPrimaryCta : null,
@@ -585,6 +684,148 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                   widget.primaryCtaLabel,
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
+              ),
+              const SizedBox(width: 4),
+              IconButton.filledTonal(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Expand $unitNoun sheet',
+                onPressed: () => _openKotatsuChapterSheet(unitNoun),
+                icon: const Icon(Icons.keyboard_arrow_down_rounded),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openKotatsuChapterSheet(String unitNoun) {
+    final sortedDesc = ChapterNumberParser.sortStrictly(
+      widget.chapters,
+      titleOf: (c) => c.title,
+      ascending: false,
+    );
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF0E1017),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (_, setSt) => DraggableScrollableSheet(
+          initialChildSize: 0.68,
+          minChildSize: 0.42,
+          maxChildSize: 0.94,
+          expand: false,
+          builder: (_, sc) => Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Row(
+                  children: [
+                    Text(
+                      '$unitNoun (${sortedDesc.length})',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      isSelected: !_sheetGridMode,
+                      icon: const Icon(Icons.list_rounded),
+                      onPressed: () => setSt(() => _sheetGridMode = false),
+                    ),
+                    IconButton(
+                      isSelected: _sheetGridMode,
+                      icon: const Icon(Icons.grid_view_rounded),
+                      onPressed: () => setSt(() => _sheetGridMode = true),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: _sheetGridMode
+                    ? GridView.builder(
+                        controller: sc,
+                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
+                        gridDelegate:
+                            const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 5,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          childAspectRatio: 1.05,
+                        ),
+                        itemCount: sortedDesc.length,
+                        itemBuilder: (_, i) {
+                          final item = sortedDesc[i];
+                          final numVal = ChapterNumberParser.parse(item.title);
+                          final label = numVal == null
+                              ? '${i + 1}'
+                              : (numVal == numVal.roundToDouble()
+                                  ? '${numVal.toInt()}'
+                                  : '$numVal');
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              widget.onChapterTap(item);
+                            },
+                            child: Container(
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                color: item.isCompleted
+                                    ? const Color(0xFF10B981).withValues(alpha: 0.2)
+                                    : const Color(0xFF181C27),
+                                border: Border.all(
+                                  color: item.isCompleted
+                                      ? const Color(0xFF10B981)
+                                      : Colors.white12,
+                                ),
+                              ),
+                              child: Text(
+                                label,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      )
+                    : ListView.builder(
+                        controller: sc,
+                        itemCount: sortedDesc.length,
+                        itemExtent: 52,
+                        itemBuilder: (_, i) {
+                          final item = sortedDesc[i];
+                          return ListTile(
+                            leading: Icon(
+                              item.isCompleted
+                                  ? Icons.check_circle_rounded
+                                  : Icons.radio_button_unchecked_rounded,
+                              size: 18,
+                              color: item.isCompleted
+                                  ? const Color(0xFF10B981)
+                                  : Colors.white38,
+                            ),
+                            title: Text(
+                              item.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13.5),
+                            ),
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              widget.onChapterTap(item);
+                            },
+                          );
+                        },
+                      ),
               ),
             ],
           ),

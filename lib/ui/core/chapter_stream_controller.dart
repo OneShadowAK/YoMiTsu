@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'chapter_number_parser.dart';
+
 /// Represents a single chapter/episode inside a reader's seamless chronological stream.
 @immutable
 class StreamChapterRef {
@@ -23,12 +25,12 @@ class StreamChapterRef {
 
 /// Manages chronological ordering (`Ch. 1 -> Ch. 2 -> Ch. 3`) regardless of whether
 /// the user views the chapter list in `Asc` or `Desc` order, plus lookahead
-/// thresholds (`85%` scroll) for seamless multi-chapter appending.
+/// thresholds (`80%` scroll) for seamless multi-chapter appending.
 class ChapterStreamController {
   ChapterStreamController({
     required List<StreamChapterRef> rawChapters,
     required String initialUrl,
-    this.appendThreshold = 0.85,
+    this.appendThreshold = 0.80,
   }) : chronologicalChapters = normalizeChronological(rawChapters) {
     final idx = chronologicalChapters.indexWhere((c) => c.url == initialUrl);
     _activeIndex = idx >= 0 ? idx : 0;
@@ -105,27 +107,17 @@ class ChapterStreamController {
     _activeIndex = index.clamp(0, chronologicalChapters.length - 1);
   }
 
-  static final RegExp _numRe = RegExp(
-    r'(?:chapter|ch\.?|episode|ep\.?|第)\s*(\d+(?:\.\d+)?)',
-    caseSensitive: false,
-  );
+  static double? extractChapterNumber(String title) =>
+      ChapterNumberParser.parse(title);
 
-  static double? extractChapterNumber(String title) {
-    final m = _numRe.firstMatch(title);
-    if (m != null) return double.tryParse(m.group(1)!);
-    final trailing = RegExp(r'(\d+(?:\.\d+)?)\s*$').firstMatch(title.trim());
-    return trailing != null ? double.tryParse(trailing.group(1)!) : null;
-  }
-
-  /// Detects if a source supplied chapters newest-first (`Ch. 120, Ch. 119, ...`)
-  /// and normalizes them into ascending chronological order (`Ch. 1, Ch. 2, ...`).
+  /// Sorts chapters strictly into ascending chronological order (`Ch. 1, Ch. 2, ...`)
+  /// using `ChapterNumberParser` so scrambled source payloads still advance cleanly.
   static List<StreamChapterRef> normalizeChronological(List<StreamChapterRef> raw) {
     if (raw.length < 2) return List.of(raw);
-    final firstNum = extractChapterNumber(raw.first.title);
-    final lastNum = extractChapterNumber(raw.last.title);
-    if (firstNum != null && lastNum != null && firstNum > lastNum) {
-      return raw.reversed.toList();
-    }
-    return List.of(raw);
+    return ChapterNumberParser.sortStrictly(
+      raw,
+      titleOf: (c) => c.title,
+      ascending: true,
+    );
   }
 }

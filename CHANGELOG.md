@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.2.0] - 2026-12-26
+### 🔧 Live Source Inspection & Verification Gate (`yomitsu-parsers` v3.2.0)
+- **Real DOM & Playwright Chromium Inspection:** Audited all **243 sources** live via `scripts/live_inspect_sources.py` and `scripts/verify_all_sources.py` — **175 live**, **1 slow**, **36 CF/verify**, **31 offline** (recovered 4 JS-rendered portals via Playwright: `animecube`, `chikarimoe`, `comicomoe`, `coolmic`; **0 offline drama sources**).
+- **Strict Numeric Chapter/Episode Sorting (`ChapterNumberParser`):** Eliminated scrambled/mixed chapter lists (`Ch. 652, 542.1, 1300, 2, 3`) across detail pages, bottom sheets, and comic reader drawers, with deterministic DOM fallback for unnumbered specials.
+
+### 🎨 UI Overhaul, Comic Reader & Instant Translation
+- **Zero-Popup Instant Comic Auto-Translate (`文A`):** Completely removed the blocking Koharu setup `AlertDialog` in `ComicReaderPage`. Tapping `文A` toggles a non-blocking Chrome-style floating HUD pill with target-language dropdown, auto-translate all pages toggle, and hold-to-peek translated overlays (using keyless free Google Translate immediately; optional Koharu/MangaTranslator server remains available via gear icon).
+- **Comic Reader Polish:** Added real byte-level percentage radial progress rings (`0% → 100%`) with Retry buttons on image errors, synced bottom scrubber page readout (`X/Y`), strict **4-col Grid Pill / Compact List Chapter Drawer** with status colors & search, fixed the `Settings` row bug so it never launches the source website URL, and lowered seamless bidirectional auto-next to **`80%`**.
+- **Full RPG Tactical Command Drawer (`RpgCommandDrawer`):** Replaced the bare 3-item drawer across **Home and ALL 7 worlds** with a full-height RPG drawer featuring an illustrated world hero card, tracked/streak/live-src pills, 2-column Instant World Switcher, Library & Activity with live offline badge, World Tools, Quick Tactical Toggles, and footer `Panel Settings` + `v3.2.0` update chip.
+- **Kotatsu-Grade Panel Settings Across ALL Worlds:** Replaced the flat 4-row `ListTile` list in `MediaWorldShell` with full glowing RPG HUD settings cards where every single row opens a working dialog, sheet, or screen (Typography, TTS, EPUB, Comic Translator, 3×3 Tap-Zones, Hidden Images, Preload, E-Ink, Shields, Playback Speed, Resolution, External Player, Appearance & 25 Themes, 18 Ambient FX, 18+ Vault, Bookmarks, Downloads, Trackers & Backup, and `CheckForUpdatesPage`).
+- **World Home Navigation:** Fixed `Continue Reading`, `Latest Updates`, `Trending Across Sources`, and `Recently Bookmarked` horizontal cards to open `SeriesDetailPage` cleanly on tap.
+- **Kotatsu Detail Ratings, Comments & Related Series:** Interactive star rating dialog persisted per series (`v32_rating_*`), threaded `Comments` sheet (`Top`/`New`, thumbs up/down, nested replies, spoiler eye toggle, `Add a comment`), horizontal `Related series` strip, and draggable 5-col Kotatsu chapter pill sheet.
+
+### 🧭 Wiki Dossier, Rich Discussion & 4-Tab YoMiTsu Tracker
+- **Game-Style Wiki Character Dossier:** Upgraded `WikiBrowserTab` to parse MediaWiki infobox portraits, rarity/status badges, and stat grids into a tabbed `Biography / Abilities / Relations / Gallery` dossier reader.
+- **Discord-Style Rich Discussion Hub:** Multi-line composer (`minLines: 2, maxLines: 8`), `||spoiler||` tap-to-reveal inline blocks, upvote/downvote counters, emoji reaction pills (`🔥 ❤️ 😂 ⚔️ 👑`), nested replies, and edit/delete actions.
+- **4-Tab `YoMiTsu Tracker` Hub:** Added live tabs for **`Portal`**, **`ComicK`** (`api.comick.dev`), **`AniList`** (`graphql.anilist.co`), and **`MyAnimeList`** (Jikan v4) with 1-tap **`+ Track`**.
+
 ## [3.1.0] - 2026-12-26
 ### ✨ New Features & Architecture
 - **Illustrated 7-World RPG Portal Cards:** Replaced flat icon cards with full-bleed character artwork (`assets/images/portals/portal_*.png`, optimized 94% smaller) featuring pointer parallax, glowing world rims, vignette contrast, live source/tracker badges, and spring-physics swiping.

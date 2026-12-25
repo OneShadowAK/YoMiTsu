@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/models/media_type.dart';
 import 'app_theme.dart';
+import 'chapter_number_parser.dart';
 import 'referer_network_image.dart';
 
 enum ChapterViewMode {
@@ -158,9 +159,12 @@ class _ChapterEpisodeListViewState extends State<ChapterEpisodeListView> {
                   (c.subtitle?.toLowerCase().contains(q) ?? false),
             )
             .toList();
-    if (_ascending) {
-      filtered = filtered.reversed.toList();
-    }
+    // Strict numeric sorting (Ch. 10.5 -> 10.5, Episode 04 -> 4.0; never scrambled!)
+    filtered = ChapterNumberParser.sortStrictly(
+      filtered,
+      titleOf: (c) => c.title,
+      ascending: _ascending,
+    );
 
     final noun = _isVideo ? 'Episodes' : 'Chapters';
 

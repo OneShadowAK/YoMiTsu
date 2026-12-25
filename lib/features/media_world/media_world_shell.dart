@@ -2,11 +2,15 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/animations/ambient_background_overlay.dart';
 import '../../core/bridge/yomitsu_bridge.dart';
 import '../../core/config/github_config.dart';
 import '../../core/security/security_gatekeeper.dart';
+import '../../core/theme/yomitsu_themes.dart';
 import '../../data/services/catalogs/source_registry.dart';
+import '../../domain/models/media_type.dart';
 import '../../domain/models/novel.dart';
 import '../../ui/core/cover_image.dart';
 import '../../ui/features/stats/statistics_wrapped_page.dart';
@@ -19,11 +23,15 @@ import '../bookmarks/global_bookmarks_page.dart';
 import '../bookmarks/global_bookmarks_store.dart';
 import '../comic_reader/comic_reader_addons.dart';
 import '../creator_cms/creator_cms_dashboard.dart';
+import '../downloads/download_queue_service.dart';
 import '../downloads/offline_downloads_page.dart';
+import '../home_hub/check_for_updates_page.dart';
 import '../home_hub/ota_sources_service.dart';
 import '../novel_reader/novel_translator_sheet.dart';
 import '../portal/animated_portal_carousel.dart';
 import '../portal/media_world_kind.dart';
+import '../portal/rpg_command_drawer.dart';
+import '../trackers/trackers_sync_page.dart';
 import '../video_player/shields_panel.dart';
 import 'world_home_feed_service.dart';
 
@@ -112,16 +120,103 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
   final List<String> _hiddenHashes = [];
   double _playbackSpeed = 1.0;
   String _videoResolution = 'Auto';
+  String _externalPlayer = 'In-App Player';
+  String _novelFontFamily = 'Serif';
+  double _novelFontSize = 16.0;
+  String _novelReaderTheme = 'Dark Slate';
+  double _ttsRate = 1.0;
+  double _ttsPitch = 1.0;
+  bool _ttsAutoAdvance = true;
+  bool _seamlessScroll = true;
+  int _preloadPages = 5;
 
   @override
   void initState() {
     super.initState();
     OtaSourcesService.instance.ensureLoaded();
     GlobalBookmarksStore.instance.ensureLoaded();
+    DownloadQueueService.instance.ensureLoaded();
+    _loadPanelPrefs();
     if (widget.world == MediaWorldKind.yomitsuOneNovel) {
       _loadOriginalsCatalog();
     }
     _refreshHomeFeed();
+  }
+
+  Future<void> _loadPanelPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _novelTargetLang = prefs.getString('v32_novel_lang') ?? 'en';
+      _novelBilingual = prefs.getBool('v32_novel_bilingual') ?? false;
+      _novelFontFamily = prefs.getString('v32_novel_font') ?? 'Serif';
+      _novelFontSize = prefs.getDouble('v32_novel_font_size') ?? 16.0;
+      _novelReaderTheme = prefs.getString('v32_novel_theme') ?? 'Dark Slate';
+      _ttsRate = prefs.getDouble('v32_tts_rate') ?? 1.0;
+      _ttsPitch = prefs.getDouble('v32_tts_pitch') ?? 1.0;
+      _ttsAutoAdvance = prefs.getBool('v32_tts_auto_advance') ?? true;
+      _comicTargetLang = prefs.getString('v32_comic_lang') ?? 'en';
+      _comicPreloadChapters = prefs.getInt('v32_comic_preload_ch') ?? 1;
+      _comicEinkMode = prefs.getBool('v32_comic_eink') ?? false;
+      _seamlessScroll = prefs.getBool('v31_seamless_scroll') ?? true;
+      _preloadPages = prefs.getInt('v31_preload_pages') ?? 5;
+      _playbackSpeed = prefs.getDouble('v32_video_speed') ?? 1.0;
+      _videoResolution = prefs.getString('v32_video_res') ?? 'Auto';
+      _externalPlayer = prefs.getString('v32_ext_player') ?? 'In-App Player';
+    });
+  }
+
+  Future<void> _openSeriesByRef({
+    required String? url,
+    required String title,
+    required MediaType mediaType,
+  }) async {
+    final cleanUrl = (url ?? '').trim();
+    Novel? existing;
+    final normTitle = title.trim().toLowerCase();
+    for (final n in widget.viewModel.novels) {
+      if ((cleanUrl.isNotEmpty && n.sourceUrl == cleanUrl) ||
+          (normTitle.isNotEmpty && n.displayName.trim().toLowerCase() == normTitle)) {
+        existing = n;
+        break;
+      }
+    }
+    if (existing == null && cleanUrl.isNotEmpty) {
+      final err = await widget.viewModel.addNovel(
+        urlOrId: cleanUrl,
+        aliasEn: title,
+        mediaTypeOverride: mediaType,
+      );
+      if (err != null && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(err)),
+        );
+      }
+      await widget.viewModel.reloadData();
+      for (final n in widget.viewModel.novels) {
+        if (n.sourceUrl == cleanUrl ||
+            n.displayName.trim().toLowerCase() == normTitle) {
+          existing = n;
+          break;
+        }
+      }
+    }
+    if (!mounted) return;
+    if (existing != null) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => SeriesDetailPage(
+            novelId: existing!.id,
+            viewModel: widget.viewModel,
+          ),
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open "$title". Try browsing Sources.')),
+      );
+    }
   }
 
   Future<void> _refreshHomeFeed({bool force = false}) async {
@@ -228,7 +323,9 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    w.title,
+                    MediaQuery.sizeOf(context).width < 460
+                        ? w.shortLabel
+                        : w.title,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 16,
@@ -267,71 +364,16 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
               ),
             ],
           ),
-          endDrawer: Drawer(
-            child: SafeArea(
-              child: ListView(
-                padding: const EdgeInsets.all(12),
-                children: [
-                  ListTile(
-                    leading: Icon(w.icon, color: w.accent),
-                    title: Text(w.title, style: const TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: Text('${worldNovels.length} tracked title(s)'),
-                  ),
-                  const Divider(),
-                  ListTile(
-                    leading: const Icon(Icons.bookmark_rounded),
-                    title: const Text('Bookmarks & Favourites'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              GlobalBookmarksPage(viewModel: widget.viewModel),
-                        ),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.download_done_rounded),
-                    title: const Text('Downloads & Offline Library'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => const OfflineDownloadsPage(),
-                        ),
-                      );
-                    },
-                  ),
-                  if (w == MediaWorldKind.yomitsuOneNovel &&
-                      CreatorCmsState.instance.isUnlocked)
-                    ListTile(
-                      leading: Icon(Icons.admin_panel_settings_rounded, color: w.accent),
-                      title: const Text('Creator CMS Dashboard'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => const CreatorCmsDashboard(),
-                          ),
-                        );
-                      },
-                    ),
-                  const Divider(),
-                  ListTile(
-                    leading: const Icon(Icons.home_rounded),
-                    title: const Text('Return to YoMiTsu Home'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      widget.onReturnHome();
-                    },
-                  ),
-                ],
-              ),
-            ),
+          endDrawer: RpgCommandDrawer(
+            activeWorld: w,
+            viewModel: widget.viewModel,
+            trackedCount: worldNovels.length,
+            onSelectWorld: widget.onSwitchWorld,
+            onReturnHome: widget.onReturnHome,
+            onOpenHistory: () => setState(() => _tabIdx = 2),
+            onOpenFeed: () => setState(() => _tabIdx = 3),
+            onOpenSources: () => setState(() => _tabIdx = 1),
+            onOpenSettings: () => setState(() => _tabIdx = 5),
           ),
           body: body,
           bottomNavigationBar: _WorldBottomBar(
@@ -409,26 +451,34 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
                         final h = _homeFeed!.continueItems[idx];
                         return SizedBox(
                           width: 108,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: CoverNetworkImage(
-                                  url: h.coverUrl,
-                                  title: h.seriesTitle,
-                                  mediaType: h.mediaType,
-                                  sourceUrl: h.seriesUrl,
-                                  borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => _openSeriesByRef(
+                              url: h.seriesUrl,
+                              title: h.seriesTitle,
+                              mediaType: h.mediaType,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: CoverNetworkImage(
+                                    url: h.coverUrl,
+                                    title: h.seriesTitle,
+                                    mediaType: h.mediaType,
+                                    sourceUrl: h.seriesUrl,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                h.seriesTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                              ),
-                            ],
+                                const SizedBox(height: 4),
+                                Text(
+                                  h.seriesTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       },
@@ -450,10 +500,10 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
                           width: 116,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
-                            onTap: () => widget.viewModel.addNovel(
-                              urlOrId: c.urlOrId,
-                              aliasEn: c.title,
-                              mediaTypeOverride: c.mediaType,
+                            onTap: () => _openSeriesByRef(
+                              url: c.urlOrId,
+                              title: c.title,
+                              mediaType: c.mediaType,
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -501,26 +551,34 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
                         final c = _homeFeed!.trendingItems[idx];
                         return SizedBox(
                           width: 112,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: CoverNetworkImage(
-                                  url: c.coverUrl,
-                                  title: c.title,
-                                  mediaType: c.mediaType,
-                                  sourceUrl: c.urlOrId,
-                                  borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => _openSeriesByRef(
+                              url: c.urlOrId,
+                              title: c.title,
+                              mediaType: c.mediaType,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: CoverNetworkImage(
+                                    url: c.coverUrl,
+                                    title: c.title,
+                                    mediaType: c.mediaType,
+                                    sourceUrl: c.urlOrId,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                c.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                              ),
-                            ],
+                                const SizedBox(height: 4),
+                                Text(
+                                  c.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       },
@@ -540,26 +598,34 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
                         final b = _homeFeed!.bookmarkedItems[idx];
                         return SizedBox(
                           width: 108,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: CoverNetworkImage(
-                                  url: b.coverUrl,
-                                  title: b.seriesTitle,
-                                  mediaType: b.mediaType,
-                                  sourceUrl: b.seriesUrl,
-                                  borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => _openSeriesByRef(
+                              url: b.seriesUrl,
+                              title: b.seriesTitle,
+                              mediaType: b.mediaType,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: CoverNetworkImage(
+                                    url: b.coverUrl,
+                                    title: b.seriesTitle,
+                                    mediaType: b.mediaType,
+                                    sourceUrl: b.seriesUrl,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                b.seriesTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                              ),
-                            ],
+                                const SizedBox(height: 4),
+                                Text(
+                                  b.seriesTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       },
@@ -795,16 +861,451 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
     );
   }
 
+  Widget _settingsHudCard({
+    required IconData icon,
+    required Color accent,
+    required String title,
+    required String subtitle,
+    VoidCallback? onTap,
+    Widget? trailing,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          colors: [
+            accent.withValues(alpha: 0.14),
+            const Color(0xFF121622),
+          ],
+        ),
+        border: Border.all(color: accent.withValues(alpha: 0.34)),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          leading: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              color: accent.withValues(alpha: 0.18),
+              border: Border.all(color: accent.withValues(alpha: 0.45)),
+            ),
+            child: Icon(icon, color: accent, size: 22),
+          ),
+          title: Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+          ),
+          subtitle: Text(
+            subtitle,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11.5, color: Colors.white.withValues(alpha: 0.7)),
+          ),
+          trailing: trailing ?? const Icon(Icons.chevron_right_rounded),
+          onTap: onTap,
+        ),
+      ),
+    );
+  }
+
+  Widget _settingsSectionHeader(String label, Color accent) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 14,
+            decoration: BoxDecoration(
+              color: accent,
+              borderRadius: BorderRadius.circular(99),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label.toUpperCase(),
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.1,
+              color: accent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openNovelTypographySheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF121622),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setSt) => Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Typography & Reader Theme',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: ['Serif', 'Sans-Serif', 'Monospace', 'Lora', 'Merriweather']
+                    .map(
+                      (f) => ChoiceChip(
+                        label: Text(f),
+                        selected: _novelFontFamily == f,
+                        onSelected: (_) async {
+                          setSt(() => _novelFontFamily = f);
+                          setState(() => _novelFontFamily = f);
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setString('v32_novel_font', f);
+                        },
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Text('Font size'),
+                  Expanded(
+                    child: Slider(
+                      min: 12,
+                      max: 26,
+                      divisions: 14,
+                      value: _novelFontSize,
+                      label: '${_novelFontSize.round()} sp',
+                      onChanged: (v) async {
+                        setSt(() => _novelFontSize = v);
+                        setState(() => _novelFontSize = v);
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setDouble('v32_novel_font_size', v);
+                      },
+                    ),
+                  ),
+                  Text('${_novelFontSize.round()}'),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: ['Paper', 'Sepia', 'Dark Slate', 'AMOLED Pure Black']
+                    .map(
+                      (t) => ChoiceChip(
+                        label: Text(t),
+                        selected: _novelReaderTheme == t,
+                        onSelected: (_) async {
+                          setSt(() => _novelReaderTheme = t);
+                          setState(() => _novelReaderTheme = t);
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setString('v32_novel_theme', t);
+                        },
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openTtsSettingsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF121622),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setSt) => Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Text-to-Speech (YoMiTsu-TTS)',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const SizedBox(width: 72, child: Text('Speed')),
+                  Expanded(
+                    child: Slider(
+                      min: 0.5,
+                      max: 2.0,
+                      divisions: 6,
+                      value: _ttsRate,
+                      onChanged: (v) async {
+                        setSt(() => _ttsRate = v);
+                        setState(() => _ttsRate = v);
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setDouble('v32_tts_rate', v);
+                      },
+                    ),
+                  ),
+                  Text('${_ttsRate.toStringAsFixed(2)}x'),
+                ],
+              ),
+              Row(
+                children: [
+                  const SizedBox(width: 72, child: Text('Pitch')),
+                  Expanded(
+                    child: Slider(
+                      min: 0.5,
+                      max: 1.5,
+                      divisions: 10,
+                      value: _ttsPitch,
+                      onChanged: (v) async {
+                        setSt(() => _ttsPitch = v);
+                        setState(() => _ttsPitch = v);
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setDouble('v32_tts_pitch', v);
+                      },
+                    ),
+                  ),
+                  Text(_ttsPitch.toStringAsFixed(1)),
+                ],
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Auto-advance to next chapter'),
+                subtitle: const Text('Uses native system voices / Linux espeak-ng'),
+                value: _ttsAutoAdvance,
+                onChanged: (v) async {
+                  setSt(() => _ttsAutoAdvance = v);
+                  setState(() => _ttsAutoAdvance = v);
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool('v32_tts_auto_advance', v);
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openAmbientSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF121622),
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.72,
+        maxChildSize: 0.92,
+        minChildSize: 0.45,
+        expand: false,
+        builder: (_, sc) => ListenableBuilder(
+          listenable: AmbientAnimationController.instance,
+          builder: (_, _) {
+            final anim = AmbientAnimationController.instance;
+            return ListView(
+              controller: sc,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              children: [
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(
+                    '18 Ambient Background FX',
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                  subtitle: Text('Active: ${anim.preset.label}'),
+                  value: anim.enabled,
+                  onChanged: anim.setEnabled,
+                ),
+                const SizedBox(height: 8),
+                AmbientAnimationPreviewCard(preset: anim.preset, density: anim.density),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: AmbientAnimationPreset.values
+                      .map(
+                        (p) => ChoiceChip(
+                          avatar: Icon(p.icon, size: 15),
+                          label: Text(p.label, style: const TextStyle(fontSize: 11.5)),
+                          selected: anim.preset == p,
+                          onSelected: (_) => anim.setPreset(p),
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openExternalPlayerSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF121622),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Preferred Video Player',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 8),
+              RadioGroup<String>(
+                groupValue: _externalPlayer,
+                onChanged: (v) async {
+                  if (v == null) return;
+                  setState(() => _externalPlayer = v);
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setString('v32_ext_player', v);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final opt in ['In-App Player', 'MPV', 'VLC', 'MX Player'])
+                      RadioListTile<String>(
+                        title: Text(opt),
+                        value: opt,
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openThemesInfoSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF121622),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Appearance & ${YoMiTsuPalette.values.length} Themes',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Switch global palettes and AMOLED Pure Black from YoMiTsu Home → Settings → Appearance.',
+              style: TextStyle(fontSize: 12.5, color: Colors.white70),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: YoMiTsuPalette.values
+                  .take(10)
+                  .map(
+                    (p) => Chip(
+                      avatar: CircleAvatar(backgroundColor: p.primary, radius: 7),
+                      label: Text(p.label, style: const TextStyle(fontSize: 11)),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildPanelSettings() {
     final w = widget.world;
-    if (w == MediaWorldKind.novel || w == MediaWorldKind.yomitsuOneNovel) {
-      return ListView(
-        padding: const EdgeInsets.all(14),
-        children: [
-          ListTile(
-            leading: const Icon(Icons.translate_rounded),
-            title: const Text('Google Translate & Glossary (100+ languages)'),
-            subtitle: Text('Target: $_novelTargetLang • Bilingual: $_novelBilingual'),
+    final gate = SecurityGatekeeper.instance;
+    final anim = AmbientAnimationController.instance;
+    final dl = DownloadQueueService.instance;
+    final ota = OtaSourcesService.instance;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 28),
+      children: [
+        // RPG World Settings Hero Banner
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: LinearGradient(
+              colors: [
+                w.accent.withValues(alpha: 0.24),
+                const Color(0xFF121622),
+              ],
+            ),
+            border: Border.all(color: w.accent.withValues(alpha: 0.5)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  color: w.accent.withValues(alpha: 0.22),
+                  border: Border.all(color: w.accent.withValues(alpha: 0.6)),
+                ),
+                child: Icon(w.icon, color: w.accent, size: 26),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${w.title} Settings',
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${ota.liveCount} live / ${ota.sourceCount} OTA sources • ${YoMiTsuBridge.instance.backendLabel}',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Colors.white.withValues(alpha: 0.72),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        _settingsSectionHeader('${w.shortLabel} Engine & Reader', w.accent),
+
+        if (w == MediaWorldKind.novel || w == MediaWorldKind.yomitsuOneNovel) ...[
+          _settingsHudCard(
+            icon: Icons.translate_rounded,
+            accent: const Color(0xFF00E5FF),
+            title: 'Google Translate & Glossary (100+ languages)',
+            subtitle: 'Target: $_novelTargetLang • Bilingual: ${_novelBilingual ? "ON" : "OFF"} • ${_novelGlossary.length} rules',
             onTap: () => showModalBottomSheet<void>(
               context: context,
               isScrollControlled: true,
@@ -816,43 +1317,61 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
                   required String targetLanguage,
                   required bool bilingualMode,
                   required List<GlossaryRule> glossary,
-                }) {
+                }) async {
                   setState(() {
                     _novelTargetLang = targetLanguage;
                     _novelBilingual = bilingualMode;
                     _novelGlossary = glossary;
                   });
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setString('v32_novel_lang', targetLanguage);
+                  await prefs.setBool('v32_novel_bilingual', bilingualMode);
                 },
               ),
             ),
           ),
-          const ListTile(
-            leading: Icon(Icons.font_download_rounded),
-            title: Text('Typography & Custom .ttf Fonts'),
-            subtitle: Text('Paper / Sepia / Dark Slate / AMOLED Pure Black'),
+          _settingsHudCard(
+            icon: Icons.font_download_rounded,
+            accent: const Color(0xFF8B5CF6),
+            title: 'Typography & Reader Themes',
+            subtitle: '$_novelFontFamily • ${_novelFontSize.round()} sp • $_novelReaderTheme',
+            onTap: _openNovelTypographySheet,
           ),
-          const ListTile(
-            leading: Icon(Icons.record_voice_over_rounded),
-            title: Text('Text-to-Speech (TTS)'),
-            subtitle: Text('Speed, pitch & voice selector'),
+          _settingsHudCard(
+            icon: Icons.record_voice_over_rounded,
+            accent: const Color(0xFF10B981),
+            title: 'Text-to-Speech (YoMiTsu-TTS)',
+            subtitle: 'Speed ${_ttsRate.toStringAsFixed(2)}x • Pitch ${_ttsPitch.toStringAsFixed(1)} • Auto-next: ${_ttsAutoAdvance ? "ON" : "OFF"}',
+            onTap: _openTtsSettingsSheet,
           ),
-          const ListTile(
-            leading: Icon(Icons.book_rounded),
-            title: Text('EPUB Export (incl. Translated)'),
-            subtitle: Text('Builds spec-compliant .epub archives offline'),
+          _settingsHudCard(
+            icon: Icons.book_rounded,
+            accent: const Color(0xFFFFB300),
+            title: 'EPUB Export & Offline Library',
+            subtitle: 'Build spec-compliant .epub archives incl. translated chapters',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const OfflineDownloadsPage()),
+            ),
           ),
-        ],
-      );
-    }
-
-    if (w == MediaWorldKind.comic) {
-      return ListView(
-        padding: const EdgeInsets.all(14),
-        children: [
-          ListTile(
-            leading: const Icon(Icons.translate_rounded),
-            title: const Text('Comic Translator (koharu / MangaTranslator)'),
-            subtitle: Text('Target: $_comicTargetLang • Font: $_comicFontPack'),
+          if (w == MediaWorldKind.yomitsuOneNovel &&
+              CreatorCmsState.instance.isUnlocked)
+            _settingsHudCard(
+              icon: Icons.admin_panel_settings_rounded,
+              accent: const Color(0xFFE8C068),
+              title: 'Creator CMS Dashboard',
+              subtitle: 'Publish original chapters directly to yomitsu-originals',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const CreatorCmsDashboard()),
+              ),
+            ),
+        ] else if (w == MediaWorldKind.comic) ...[
+          _settingsHudCard(
+            icon: Icons.translate_rounded,
+            accent: const Color(0xFF00E5FF),
+            title: 'Comic Translator & Auto-Translate HUD',
+            subtitle: 'Instant 1-tap overlay • Target: $_comicTargetLang • Font: $_comicFontPack',
             onTap: () => showModalBottomSheet<void>(
               context: context,
               isScrollControlled: true,
@@ -870,7 +1389,7 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
                   required bool holdToPeekOriginal,
                   required String fontPack,
                   required String externalServerUrl,
-                }) {
+                }) async {
                   setState(() {
                     _comicTargetLang = targetLanguage;
                     _comicOsbSfx = includeOsbSfx;
@@ -878,14 +1397,17 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
                     _comicFontPack = fontPack;
                     _comicExternalUrl = externalServerUrl;
                   });
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setString('v32_comic_lang', targetLanguage);
                 },
               ),
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.grid_3x3_rounded),
-            title: const Text('3×3 Tap-Zone Editor'),
-            subtitle: const Text('Customize reader tap actions per region'),
+          _settingsHudCard(
+            icon: Icons.grid_3x3_rounded,
+            accent: const Color(0xFF8B5CF6),
+            title: '3×3 Tap-Zone Editor',
+            subtitle: 'Customize previous/next/HUD/translate tap actions per region',
             onTap: () => showDialog<void>(
               context: context,
               builder: (_) => TapZoneEditorDialog(
@@ -894,10 +1416,11 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
               ),
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.visibility_off_rounded),
-            title: const Text('Hidden Images Manager (Thumb Erase)'),
-            subtitle: Text('${_hiddenHashes.length} hidden panel(s)'),
+          _settingsHudCard(
+            icon: Icons.visibility_off_rounded,
+            accent: const Color(0xFFF43F5E),
+            title: 'Hidden Images Manager (Thumb Erase)',
+            subtitle: '${_hiddenHashes.length} hidden panel(s) across chapters',
             onTap: () => showModalBottomSheet<void>(
               context: context,
               builder: (_) => HiddenImagesManagerSheet(
@@ -908,69 +1431,214 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
               ),
             ),
           ),
-          ListTile(
-            leading: const Icon(Icons.memory_rounded),
-            title: const Text('Ephemeral Preload Cache (NO Auto-Downloads)'),
-            subtitle: Text('Preload next $_comicPreloadChapters chapter(s) (%-only)'),
+          _settingsHudCard(
+            icon: Icons.memory_rounded,
+            accent: const Color(0xFF38BDF8),
+            title: 'Ephemeral Preload Cache',
+            subtitle: 'Preload next $_comicPreloadChapters ch • N+$_preloadPages pages lookahead',
             trailing: DropdownButton<int>(
               value: _comicPreloadChapters,
+              underline: const SizedBox.shrink(),
               items: const [
                 DropdownMenuItem(value: 0, child: Text('Off')),
                 DropdownMenuItem(value: 1, child: Text('Next 1')),
                 DropdownMenuItem(value: 2, child: Text('Next 2')),
                 DropdownMenuItem(value: 3, child: Text('Next 3')),
               ],
-              onChanged: (v) => setState(() => _comicPreloadChapters = v ?? 1),
+              onChanged: (v) async {
+                final val = v ?? 1;
+                setState(() => _comicPreloadChapters = val);
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setInt('v32_comic_preload_ch', val);
+              },
             ),
           ),
-          SwitchListTile(
-            title: const Text('E-Ink Display Mode'),
-            value: _comicEinkMode,
-            onChanged: (v) => setState(() => _comicEinkMode = v),
+          Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              color: const Color(0xFF121622),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    title: const Text('Seamless Next Chapter (80% Auto-Next)',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                    value: _seamlessScroll,
+                    onChanged: (v) async {
+                      setState(() => _seamlessScroll = v);
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setBool('v31_seamless_scroll', v);
+                    },
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    title: const Text('E-Ink Display Mode',
+                        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                    value: _comicEinkMode,
+                    onChanged: (v) async {
+                      setState(() => _comicEinkMode = v);
+                      final prefs = await SharedPreferences.getInstance();
+                      await prefs.setBool('v32_comic_eink', v);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ] else ...[
+          _settingsHudCard(
+            icon: Icons.shield_rounded,
+            accent: const Color(0xFFF97316),
+            title: 'Brave / Floorp Shields & Ad Blocker',
+            subtitle: 'Off / Standard / Aggressive, scriptlets & EasyList filters',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(builder: (_) => const ShieldsSettingsPage()),
+            ),
+          ),
+          _settingsHudCard(
+            icon: Icons.speed_rounded,
+            accent: const Color(0xFF00E5FF),
+            title: 'Default Playback Speed',
+            subtitle: 'Applies automatically inside the episode player',
+            trailing: DropdownButton<double>(
+              value: _playbackSpeed,
+              underline: const SizedBox.shrink(),
+              items: const [0.75, 1.0, 1.25, 1.5, 2.0]
+                  .map((s) => DropdownMenuItem(value: s, child: Text('${s}x')))
+                  .toList(),
+              onChanged: (v) async {
+                final val = v ?? 1.0;
+                setState(() => _playbackSpeed = val);
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setDouble('v32_video_speed', val);
+              },
+            ),
+          ),
+          _settingsHudCard(
+            icon: Icons.hd_rounded,
+            accent: const Color(0xFF8B5CF6),
+            title: 'Preferred Resolution',
+            subtitle: 'Streams stay strictly separated from download links',
+            trailing: DropdownButton<String>(
+              value: _videoResolution,
+              underline: const SizedBox.shrink(),
+              items: const ['Auto', '1080p', '720p']
+                  .map((r) => DropdownMenuItem(value: r, child: Text(r)))
+                  .toList(),
+              onChanged: (v) async {
+                final val = v ?? 'Auto';
+                setState(() => _videoResolution = val);
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setString('v32_video_res', val);
+              },
+            ),
+          ),
+          _settingsHudCard(
+            icon: Icons.open_in_new_rounded,
+            accent: const Color(0xFF10B981),
+            title: 'External Player Fallback',
+            subtitle: 'Active: $_externalPlayer (MPV / VLC / MX Player)',
+            onTap: _openExternalPlayerSheet,
           ),
         ],
-      );
-    }
 
-    // Video worlds: Anime / Donghua / Drama
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        ListTile(
-          leading: const Icon(Icons.shield_rounded),
-          title: const Text('Brave / Floorp Shields & Ad Blocker'),
-          subtitle: const Text('Off / Standard / Aggressive, scriptlets & filter lists'),
+        _settingsSectionHeader('Global Hub & Privacy Vault', const Color(0xFF00E5FF)),
+
+        Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            color: const Color(0xFF121622),
+            border: Border.all(color: Colors.white12),
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: Column(
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.visibility_off_rounded,
+                      color: Color(0xFFF43F5E)),
+                  title: const Text('Hide 18+ Content',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  subtitle: const Text('Removes 18+ sources & history everywhere'),
+                  value: gate.hide18Content,
+                  onChanged: gate.setHide18Content,
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: const Icon(Icons.policy_rounded,
+                      color: Color(0xFFF59E0B)),
+                  title: const Text('Auto-Incognito for 18+',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  subtitle: const Text('Zero history, stats or RPC for 18+'),
+                  value: gate.autoIncognitoFor18Plus,
+                  onChanged: gate.setAutoIncognitoFor18Plus,
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        _settingsHudCard(
+          icon: Icons.palette_rounded,
+          accent: const Color(0xFFE879F9),
+          title: 'Appearance & ${YoMiTsuPalette.values.length} Themes',
+          subtitle: 'Inspect global palettes & AMOLED Pure Black',
+          onTap: _openThemesInfoSheet,
+        ),
+        _settingsHudCard(
+          icon: Icons.auto_awesome_rounded,
+          accent: const Color(0xFF00E5FF),
+          title: '18 Ambient Background FX',
+          subtitle: anim.enabled ? '${anim.preset.label} • ${anim.density.label}' : 'Off',
+          onTap: _openAmbientSheet,
+        ),
+        _settingsHudCard(
+          icon: Icons.bookmark_rounded,
+          accent: const Color(0xFFFFB300),
+          title: 'Global Bookmarks & Folders',
+          subtitle: 'Cross-world saved titles & chapters',
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute<void>(builder: (_) => const ShieldsSettingsPage()),
+            MaterialPageRoute<void>(
+              builder: (_) => GlobalBookmarksPage(viewModel: widget.viewModel),
+            ),
           ),
         ),
-        ListTile(
-          leading: const Icon(Icons.speed_rounded),
-          title: const Text('Default Playback Speed'),
-          trailing: DropdownButton<double>(
-            value: _playbackSpeed,
-            items: const [0.75, 1.0, 1.25, 1.5, 2.0]
-                .map((s) => DropdownMenuItem(value: s, child: Text('${s}x')))
-                .toList(),
-            onChanged: (v) => setState(() => _playbackSpeed = v ?? 1.0),
+        _settingsHudCard(
+          icon: Icons.download_for_offline_rounded,
+          accent: const Color(0xFF38BDF8),
+          title: 'Downloads & Storage',
+          subtitle: '${dl.completedTasks.length} offline • ${dl.activeTasks.length} queued',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const OfflineDownloadsPage()),
           ),
         ),
-        ListTile(
-          leading: const Icon(Icons.hd_rounded),
-          title: const Text('Preferred Resolution'),
-          trailing: DropdownButton<String>(
-            value: _videoResolution,
-            items: const ['Auto', '1080p', '720p']
-                .map((r) => DropdownMenuItem(value: r, child: Text(r)))
-                .toList(),
-            onChanged: (v) => setState(() => _videoResolution = v ?? 'Auto'),
+        _settingsHudCard(
+          icon: Icons.sync_lock_rounded,
+          accent: const Color(0xFFE8C068),
+          title: 'Trackers & Backup',
+          subtitle: '7 platforms (AniList, MAL, Kitsu, Shikimori, ComicK, MangaBaka, Hardcover)',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const TrackersSyncPage()),
           ),
         ),
-        const ListTile(
-          leading: Icon(Icons.open_in_new_rounded),
-          title: Text('External Player Fallback'),
-          subtitle: Text('MPV, VLC, MX Player'),
+        _settingsHudCard(
+          icon: Icons.system_update_rounded,
+          accent: const Color(0xFF10B981),
+          title: 'Check for Updates',
+          subtitle: 'YoMiTsu v3.2.0 • GitHub Releases & changelog',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute<void>(builder: (_) => const CheckForUpdatesPage()),
+          ),
         ),
       ],
     );

@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/security/security_gatekeeper.dart';
@@ -32,11 +35,18 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
   static const Color _emerald = Color(0xFF10B981);
   static const Color _cyan = Color(0xFF22D3EE);
 
+  int _trackerTab = 0; // 0=Portal, 1=ComicK, 2=AniList, 3=MyAnimeList
   final _searchCtrl = TextEditingController();
+  final _externalSearchCtrl = TextEditingController();
   YoMiTsuTrackerStatus? _statusFilter; // null = All
   String _worldFilter = 'all';
   _YoMiTsuSort _sort = _YoMiTsuSort.lastUpdated;
   _YoMiTsuViewMode _viewMode = _YoMiTsuViewMode.cards;
+  bool _loadingExternal = false;
+  String? _externalError;
+  List<_ExternalTrackerCard> _comickItems = const [];
+  List<_ExternalTrackerCard> _anilistItems = const [];
+  List<_ExternalTrackerCard> _malItems = const [];
 
   @override
   void initState() {
@@ -47,7 +57,157 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _externalSearchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadExternalTab(int tab, {String query = ''}) async {
+    if (tab == 0) return;
+    setState(() {
+      _loadingExternal = true;
+      _externalError = null;
+    });
+    final q = query.trim();
+    try {
+      if (tab == 1) {
+        final uri = q.isEmpty
+            ? Uri.parse('https://api.comick.dev/top?type=trending&comic_types=manga,manhwa,manhua')
+            : Uri.parse('https://api.comick.dev/v1.0/search?q=${Uri.encodeQueryComponent(q)}&limit=24');
+        final resp = await http
+            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.2.0'})
+            .timeout(const Duration(seconds: 10));
+        if (resp.statusCode != 200) throw Exception('ComicK HTTP ${resp.statusCode}');
+        final raw = jsonDecode(utf8.decode(resp.bodyBytes));
+        final list = raw is List
+            ? raw
+            : (raw is Map
+                ? (raw['rank'] ?? raw['data'] ?? const <dynamic>[]) as List
+                : const <dynamic>[]);
+        final parsed = <_ExternalTrackerCard>[];
+        for (final item in list.whereType<Map<String, dynamic>>().take(24)) {
+          final title = (item['title'] ?? 'Untitled').toString();
+          final covers = item['md_covers'];
+          String? cover;
+          if (covers is List && covers.isNotEmpty && covers.first is Map) {
+            final bkey = (covers.first as Map)['b2key']?.toString();
+            if (bkey != null && bkey.isNotEmpty) {
+              cover = 'https://meo.comick.pictures/$bkey';
+            }
+          }
+          parsed.add(
+            _ExternalTrackerCard(
+              id: 'comick_${item['slug'] ?? item['id'] ?? title.hashCode}',
+              title: title,
+              worldId: 'comic',
+              subtitle: 'ComicK • ${item['last_chapter'] != null ? 'Ch. ${item['last_chapter']}' : 'Series'}',
+              score: double.tryParse('${item['rating'] ?? item['bayesian_rating'] ?? 0}') ?? 0,
+              totalUnits: int.tryParse('${item['last_chapter'] ?? 0}') ?? 0,
+              coverUrl: cover,
+            ),
+          );
+        }
+        if (mounted) setState(() => _comickItems = parsed);
+      } else if (tab == 2) {
+        final gql = q.isEmpty
+            ? r'query { Page(page:1, perPage:20) { media(sort:TRENDING_DESC) { id title { english romaji } format countryOfOrigin averageScore episodes chapters coverImage { large } nextAiringEpisode { episode } } } }'
+            : r'query($search:String) { Page(page:1, perPage:20) { media(search:$search, sort:POPULARITY_DESC) { id title { english romaji } format countryOfOrigin averageScore episodes chapters coverImage { large } nextAiringEpisode { episode } } } }';
+        final resp = await http
+            .post(
+              Uri.parse('https://graphql.anilist.co'),
+              headers: const {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'User-Agent': 'YoMiTsu/3.2.0',
+              },
+              body: jsonEncode({'query': gql, if (q.isNotEmpty) 'variables': {'search': q}}),
+            )
+            .timeout(const Duration(seconds: 10));
+        if (resp.statusCode != 200) throw Exception('AniList HTTP ${resp.statusCode}');
+        final data = jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+        final media = (((data['data'] as Map?)?['Page'] as Map?)?['media'] as List?) ?? const [];
+        final parsed = <_ExternalTrackerCard>[];
+        for (final m in media.whereType<Map<String, dynamic>>()) {
+          final t = (m['title'] as Map?) ?? const {};
+          final title = (t['english'] ?? t['romaji'] ?? 'Untitled').toString();
+          final country = (m['countryOfOrigin'] ?? '').toString();
+          final fmt = (m['format'] ?? '').toString();
+          final isManga = fmt == 'MANGA' || fmt == 'ONE_SHOT' || fmt == 'NOVEL';
+          final worldId = isManga
+              ? (fmt == 'NOVEL' ? 'novel' : 'comic')
+              : (country == 'CN' ? 'donghua' : 'anime');
+          final nextEp = (m['nextAiringEpisode'] as Map?)?['episode'];
+          parsed.add(
+            _ExternalTrackerCard(
+              id: 'anilist_${m['id']}',
+              title: title,
+              worldId: worldId,
+              subtitle: 'AniList • ${nextEp != null ? 'Next Ep $nextEp' : (fmt.isNotEmpty ? fmt : worldId)}',
+              score: ((m['averageScore'] as num?)?.toDouble() ?? 0) / 10.0,
+              totalUnits: (m['episodes'] ?? m['chapters'] ?? 0) as int? ?? 0,
+              coverUrl: (m['coverImage'] as Map?)?['large']?.toString(),
+            ),
+          );
+        }
+        if (mounted) setState(() => _anilistItems = parsed);
+      } else if (tab == 3) {
+        final uri = q.isEmpty
+            ? Uri.parse('https://api.jikan.moe/v4/top/anime?limit=20')
+            : Uri.parse('https://api.jikan.moe/v4/anime?q=${Uri.encodeQueryComponent(q)}&limit=20');
+        final resp = await http
+            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.2.0'})
+            .timeout(const Duration(seconds: 10));
+        if (resp.statusCode != 200) throw Exception('MyAnimeList/Jikan HTTP ${resp.statusCode}');
+        final data = jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
+        final list = (data['data'] as List?) ?? const [];
+        final parsed = <_ExternalTrackerCard>[];
+        for (final m in list.whereType<Map<String, dynamic>>()) {
+          final imgs = (m['images'] as Map?)?['jpg'] as Map?;
+          parsed.add(
+            _ExternalTrackerCard(
+              id: 'mal_${m['mal_id']}',
+              title: (m['title_english'] ?? m['title'] ?? 'Untitled').toString(),
+              worldId: 'anime',
+              subtitle: 'MAL • ${m['episodes'] != null ? '${m['episodes']} ep' : (m['status'] ?? 'Ongoing')}',
+              score: (m['score'] as num?)?.toDouble() ?? 0,
+              totalUnits: (m['episodes'] as num?)?.toInt() ?? 0,
+              coverUrl: imgs?['large_image_url']?.toString() ?? imgs?['image_url']?.toString(),
+            ),
+          );
+        }
+        if (mounted) setState(() => _malItems = parsed);
+      }
+    } catch (e) {
+      if (mounted) setState(() => _externalError = '$e');
+    } finally {
+      if (mounted) setState(() => _loadingExternal = false);
+    }
+  }
+
+  Future<void> _trackExternalCard(_ExternalTrackerCard c) async {
+    final platform = switch (_trackerTab) {
+      1 => 'comick',
+      2 => 'anilist',
+      _ => 'mal',
+    };
+    await YoMiTsuTrackerStore.instance.upsertEntry(
+      YoMiTsuTrackerEntry(
+        id: c.id,
+        title: c.title,
+        worldId: c.worldId,
+        status: YoMiTsuTrackerStatus.planToStart,
+        progress: 0,
+        totalUnits: c.totalUnits > 0 ? c.totalUnits : 0,
+        score10: c.score > 0 ? c.score.clamp(0.0, 10.0) : 0.0,
+        linkedPlatforms: {platform},
+        nextReleaseLabel: c.subtitle,
+        updatedAtIso: DateTime.now().toUtc().toIso8601String(),
+      ),
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Added "${c.title}" to YoMiTsu Tracker!')),
+      );
+    }
   }
 
   List<YoMiTsuTrackerEntry> _filtered(List<YoMiTsuTrackerEntry> raw) {
@@ -243,23 +403,28 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildTopBar(store, wide),
+                      const SizedBox(height: 8),
+                      _buildTrackerHubTabs(),
                       const SizedBox(height: 10),
-                      _buildKpiRow(store, wide),
-                      const SizedBox(height: 10),
-                      _buildFilters(wide),
-                      const SizedBox(height: 10),
-                      Expanded(
-                        child: wide || widget.showSidebarAlways
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(flex: 3, child: _buildSeriesArea(items, wide)),
-                                  const SizedBox(width: 12),
-                                  SizedBox(width: 270, child: _buildSidebar(store)),
-                                ],
-                              )
-                            : _buildSeriesArea(items, false),
-                      ),
+                      if (_trackerTab == 0) ...[
+                        _buildKpiRow(store, wide),
+                        const SizedBox(height: 10),
+                        _buildFilters(wide),
+                        const SizedBox(height: 10),
+                        Expanded(
+                          child: wide || widget.showSidebarAlways
+                              ? Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(flex: 3, child: _buildSeriesArea(items, wide)),
+                                    const SizedBox(width: 12),
+                                    SizedBox(width: 270, child: _buildSidebar(store)),
+                                  ],
+                                )
+                              : _buildSeriesArea(items, false),
+                        ),
+                      ] else
+                        Expanded(child: _buildExternalPlatformView(wide)),
                     ],
                   ),
                 );
@@ -268,6 +433,208 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildTrackerHubTabs() {
+    const tabs = [
+      (0, 'Portal', Icons.track_changes_rounded),
+      (1, 'ComicK', Icons.menu_book_rounded),
+      (2, 'AniList', Icons.live_tv_rounded),
+      (3, 'MyAnimeList', Icons.star_rounded),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: tabs.map((t) {
+          final active = _trackerTab == t.$1;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              key: Key('tracker_tab_${t.$2.toLowerCase()}'),
+              avatar: Icon(t.$3, size: 15, color: active ? const Color(0xFF1A1205) : _goldBright),
+              label: Text(
+                t.$2,
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                  color: active ? const Color(0xFF1A1205) : Colors.white,
+                ),
+              ),
+              selected: active,
+              selectedColor: _gold,
+              backgroundColor: const Color(0xFF101728),
+              onSelected: (_) {
+                setState(() => _trackerTab = t.$1);
+                if (t.$1 != 0) {
+                  final existing = switch (t.$1) {
+                    1 => _comickItems,
+                    2 => _anilistItems,
+                    _ => _malItems,
+                  };
+                  if (existing.isEmpty) {
+                    _loadExternalTab(t.$1, query: _externalSearchCtrl.text);
+                  }
+                }
+              },
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  Widget _buildExternalPlatformView(bool wide) {
+    final label = switch (_trackerTab) {
+      1 => 'ComicK (api.comick.dev)',
+      2 => 'AniList (graphql.anilist.co)',
+      _ => 'MyAnimeList (Jikan v4)',
+    };
+    final items = switch (_trackerTab) {
+      1 => _comickItems,
+      2 => _anilistItems,
+      _ => _malItems,
+    };
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _externalSearchCtrl,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (q) => _loadExternalTab(_trackerTab, query: q),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Search $label...',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.tonalIcon(
+              onPressed: () => _loadExternalTab(_trackerTab, query: _externalSearchCtrl.text),
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Fetch'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (_loadingExternal) const LinearProgressIndicator(),
+        if (_externalError != null)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Text(_externalError!, style: const TextStyle(color: Colors.amber)),
+          ),
+        Expanded(
+          child: items.isEmpty && !_loadingExternal
+              ? Center(
+                  child: Text(
+                    'Tap Fetch or search to load live entries from $label.',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                )
+              : GridView.builder(
+                  itemCount: items.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: wide ? 4 : 2,
+                    childAspectRatio: 0.72,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                  ),
+                  itemBuilder: (_, idx) {
+                    final c = items[idx];
+                    return Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        color: const Color(0xFF101625),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: const BorderRadius.vertical(top: Radius.circular(13)),
+                              child: c.coverUrl != null
+                                  ? Image.network(
+                                      c.coverUrl!,
+                                      width: double.infinity,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, _, _) => Container(
+                                        color: const Color(0xFF1A2238),
+                                        alignment: Alignment.center,
+                                        child: const Icon(Icons.broken_image_outlined, color: Colors.white38),
+                                      ),
+                                    )
+                                  : Container(
+                                      color: const Color(0xFF1A2238),
+                                      alignment: Alignment.center,
+                                      child: const Icon(Icons.auto_stories_rounded, color: _gold),
+                                    ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(8),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  c.title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  c.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white60, fontSize: 10.5),
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    if (c.score > 0) ...[
+                                      const Icon(Icons.star_rounded, color: Color(0xFFFBBF24), size: 13),
+                                      Text(
+                                        c.score.toStringAsFixed(1),
+                                        style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
+                                      ),
+                                    ],
+                                    const Spacer(),
+                                    InkWell(
+                                      onTap: () => _trackExternalCard(c),
+                                      borderRadius: BorderRadius.circular(999),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(999),
+                                          color: _gold,
+                                        ),
+                                        child: const Text(
+                                          '+ Track',
+                                          style: TextStyle(color: Color(0xFF1A1205), fontSize: 10, fontWeight: FontWeight.w900),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 
@@ -661,6 +1028,26 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
       ],
     );
   }
+}
+
+class _ExternalTrackerCard {
+  const _ExternalTrackerCard({
+    required this.id,
+    required this.title,
+    required this.worldId,
+    required this.subtitle,
+    required this.score,
+    required this.totalUnits,
+    this.coverUrl,
+  });
+
+  final String id;
+  final String title;
+  final String worldId;
+  final String subtitle;
+  final double score;
+  final int totalUnits;
+  final String? coverUrl;
 }
 
 class _YoMiTsuSeriesCard extends StatelessWidget {

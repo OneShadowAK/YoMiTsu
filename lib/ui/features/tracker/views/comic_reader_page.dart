@@ -13,7 +13,10 @@ import 'package:yomitsu_comic_translator/yomitsu_comic_translator.dart';
 import '../../../../data/services/catalogs/catalog_service.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../features/bookmarks/global_bookmarks_store.dart';
+import '../../../../features/comic_reader/comic_reader_addons.dart';
+import '../../../../features/downloads/download_queue_service.dart';
 import '../../../../features/telemetry/live_telemetry_service.dart';
+import '../../../core/chapter_number_parser.dart';
 import '../../../core/chapter_stream_controller.dart';
 import '../../../core/referer_network_image.dart';
 import '../view_models/tracker_view_model.dart';
@@ -89,6 +92,19 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   bool _bookmarked = false;
   bool _seamlessNextChapter = true;
   bool _appendingNext = false;
+  bool _instantTranslateEnabled = false;
+  bool _autoTranslateAllPages = false;
+  bool _translatingNow = false;
+  bool _peekingOriginal = false;
+  String _translateTargetLang = 'en';
+  String _koharuEndpoint = '';
+  String _translatedChapterTitle = '';
+  final Map<String, List<ComicTextBlock>> _translatedBlocksByUrl = {};
+  bool _drawerAsc = true;
+  bool _drawerGridMode = true;
+  String _drawerQuery = '';
+  final Set<String> _readUrls = {};
+  final Map<String, int> _imageRetryNonce = {};
   late final ChapterStreamController _streamCtrl;
   final Set<String> _precachedUrls = {};
   final List<({String title, String url, String? chapterId, List<String> urls, Map<String, String> headers})>
@@ -150,10 +166,16 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       }
       final twoP = prefs.getBool('comic_2p_${widget.seriesKey}');
       final bm = prefs.getBool('comic_bm_$_currentUrl');
+      final trLang = prefs.getString('v32_comic_lang');
+      final koharu = prefs.getString('v32_comic_koharu_url');
+      final autoAll = prefs.getBool('v32_comic_auto_translate_all');
       if (mounted) {
         setState(() {
           if (twoP != null) _twoPageLandscape = twoP;
           if (bm != null) _bookmarked = bm;
+          if (trLang != null && trLang.isNotEmpty) _translateTargetLang = trLang;
+          if (koharu != null) _koharuEndpoint = koharu;
+          if (autoAll != null) _autoTranslateAllPages = autoAll;
         });
       }
     } catch (_) {}
@@ -253,28 +275,211 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     }
   }
 
-  Future<void> _openComicTranslatorSheet() async {
-    final engine = ComicTranslationEngine();
-    final url = _pages.imageUrls.isNotEmpty
-        ? _pages.imageUrls[_pageIndex.clamp(0, _pages.imageUrls.length - 1)]
-        : _currentUrl;
-    final res = await engine.translatePage(
-      ComicTranslationRequest(imageUrl: url, targetLanguage: 'en'),
+  /// Instant 1-tap Chrome-style auto-translate toggle.
+  /// NEVER shows a blocking setup popup or Koharu configuration AlertDialog!
+  Future<void> _toggleInstantTranslate() async {
+    if (_instantTranslateEnabled) {
+      setState(() => _instantTranslateEnabled = false);
+      return;
+    }
+    setState(() {
+      _instantTranslateEnabled = true;
+      _translatingNow = true;
+    });
+    await _runPageTranslation();
+  }
+
+  Future<void> _runPageTranslation({String? specificImageUrl}) async {
+    final targetImg = specificImageUrl ??
+        (_pages.imageUrls.isNotEmpty
+            ? _pages.imageUrls[_pageIndex.clamp(0, _pages.imageUrls.length - 1)]
+            : '');
+    final engine = ComicTranslationEngine(
+      koharuBaseUrl: _koharuEndpoint.trim().isEmpty ? null : _koharuEndpoint.trim(),
     );
-    if (!mounted) return;
-    showDialog<void>(
+    try {
+      // Always translate chapter title via keyless endpoint for zero-setup immediate value.
+      final titleFuture = engine.translateTextKeyless(
+        _currentTitle,
+        targetLang: _translateTargetLang,
+      );
+      ComicTranslationResult? pageRes;
+      if (_koharuEndpoint.trim().isNotEmpty && targetImg.isNotEmpty) {
+        pageRes = await engine.translatePage(
+          ComicTranslationRequest(
+            imageUrl: targetImg,
+            targetLanguage: _translateTargetLang,
+          ),
+        );
+      }
+      final translatedTitle = await titleFuture;
+      if (!mounted) return;
+      setState(() {
+        _translatedChapterTitle = translatedTitle;
+        if (pageRes != null && pageRes.ok && targetImg.isNotEmpty) {
+          _translatedBlocksByUrl[targetImg] = pageRes.blocks;
+        }
+        _translatingNow = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _translatingNow = false);
+    }
+  }
+
+  void _openAdvancedTranslatorOptions() {
+    showModalBottomSheet<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('YoMiTsu ComicTranslator'),
-        content: Text(
-          res.ok
-              ? 'Translated ${res.blocks.length} bubble(s) via ${res.backend.name}.'
-              : (res.errorMessage ?? 'Configure Koharu / MangaTranslator server URL in Settings.'),
+      isScrollControlled: true,
+      builder: (_) => ComicTranslatorHudSheet(
+        targetLanguage: _translateTargetLang,
+        includeOsbSfx: true,
+        cleaningOnly: false,
+        holdToPeekOriginal: true,
+        fontPack: 'Komika Hand',
+        externalServerUrl: _koharuEndpoint,
+        onApply: ({
+          required String targetLanguage,
+          required bool includeOsbSfx,
+          required bool cleaningOnly,
+          required bool holdToPeekOriginal,
+          required String fontPack,
+          required String externalServerUrl,
+        }) async {
+          setState(() {
+            _translateTargetLang = targetLanguage;
+            _koharuEndpoint = externalServerUrl;
+          });
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString('v32_comic_lang', targetLanguage);
+          await prefs.setString('v32_comic_koharu_url', externalServerUrl);
+          if (_instantTranslateEnabled) {
+            unawaited(_runPageTranslation());
+          }
+        },
+      ),
+    );
+  }
+
+  Widget _buildPercentLoader(ImageChunkEvent progress) {
+    final total = progress.expectedTotalBytes;
+    final loaded = progress.cumulativeBytesLoaded;
+    final pct = (total != null && total > 0)
+        ? ((loaded / total) * 100).clamp(0, 99).round()
+        : ((loaded / (loaded + 120000)) * 95).clamp(5, 95).round();
+    final value = (total != null && total > 0)
+        ? (loaded / total).clamp(0.0, 1.0)
+        : (pct / 100.0);
+    return SizedBox(
+      height: 240,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 56,
+              height: 56,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CircularProgressIndicator(
+                    value: value,
+                    strokeWidth: 3.5,
+                    backgroundColor: Colors.white12,
+                    color: const Color(0xFF00E5FF),
+                  ),
+                  Text(
+                    '$pct%',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Loading page...',
+              style: TextStyle(color: Colors.white54, fontSize: 11),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Close'),
+      ),
+    );
+  }
+
+  Widget _buildImageErrorRetry(String imageUrl) {
+    return SizedBox(
+      height: 180,
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.broken_image_outlined, color: Colors.white38, size: 36),
+            const SizedBox(height: 8),
+            const Text(
+              'Image failed to load',
+              style: TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: () {
+                setState(() {
+                  _imageRetryNonce[imageUrl] = (_imageRetryNonce[imageUrl] ?? 0) + 1;
+                });
+              },
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _wrapWithTranslationOverlay(String imageUrl, Widget imageWidget) {
+    if (!_instantTranslateEnabled || _peekingOriginal) return imageWidget;
+    final blocks = _translatedBlocksByUrl[imageUrl] ?? const [];
+    if (blocks.isEmpty) return imageWidget;
+    return GestureDetector(
+      onLongPressStart: (_) => setState(() => _peekingOriginal = true),
+      onLongPressEnd: (_) => setState(() => _peekingOriginal = false),
+      child: Stack(
+        children: [
+          imageWidget,
+          ...blocks.map(
+            (b) => Positioned.fill(
+              child: LayoutBuilder(
+                builder: (_, box) => Stack(
+                  children: [
+                    Positioned(
+                      left: b.box.x * box.maxWidth,
+                      top: b.box.y * box.maxHeight,
+                      width: (b.box.width * box.maxWidth).clamp(48.0, box.maxWidth),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.94),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.black87, width: 1),
+                        ),
+                        child: Text(
+                          b.translatedText,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.black,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            height: 1.15,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -286,6 +491,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       _currentUrl = url;
       _currentTitle = title;
       _currentChapterId = chapterId;
+      _readUrls.add(url);
       _pageIndex = 0;
       _loading = true;
     });
@@ -306,6 +512,9 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
         ));
     });
     _precacheAhead(0);
+    if (_instantTranslateEnabled && _autoTranslateAllPages) {
+      unawaited(_runPageTranslation());
+    }
     unawaited(LiveTelemetryService.instance.recordPagesViewed(1, worldId: 'comic'));
     unawaited(
       widget.viewModel.recordHistory(
@@ -610,8 +819,22 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                   ),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.settings_outlined),
-                    title: const Text('Settings'),
+                    leading: const Icon(Icons.translate_rounded),
+                    title: const Text('Instant Translator & OCR Server'),
+                    subtitle: Text(
+                      _koharuEndpoint.trim().isEmpty
+                          ? 'Target: ${_translateTargetLang.toUpperCase()} • Keyless instant overlay'
+                          : 'Koharu/MangaTranslator endpoint active',
+                    ),
+                    onTap: () {
+                      Navigator.pop(sheetCtx);
+                      _openAdvancedTranslatorOptions();
+                    },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.open_in_new_rounded),
+                    title: const Text('Open chapter in browser'),
                     onTap: () {
                       Navigator.pop(sheetCtx);
                       final uri = Uri.tryParse(_currentUrl);
@@ -629,12 +852,332 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     );
   }
 
+  Widget _buildChapterDrawer() {
+    final sorted = ChapterNumberParser.sortStrictly(
+      widget.chapters,
+      titleOf: (c) => c.displayTitle,
+      ascending: _drawerAsc,
+    );
+    final q = _drawerQuery.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? sorted
+        : sorted
+            .where((c) => c.displayTitle.toLowerCase().contains(q))
+            .toList();
+    final downloadedUrls = DownloadQueueService.instance.completedTasks
+        .map((t) => t.itemTitle.toLowerCase())
+        .toSet();
+
+    String pillLabel(ViewerChapterItem ch) {
+      final n = ChapterNumberParser.parse(ch.displayTitle);
+      if (n != null) {
+        return n == n.roundToDouble() ? 'Ch. ${n.round()}' : 'Ch. $n';
+      }
+      final t = ch.displayTitle.trim();
+      return t.length > 10 ? '${t.substring(0, 9)}…' : t;
+    }
+
+    return Drawer(
+      backgroundColor: const Color(0xFF0E121D),
+      width: 320,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Chapters (${filtered.length})',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => setState(() => _drawerAsc = !_drawerAsc),
+                    icon: Icon(
+                      _drawerAsc
+                          ? Icons.arrow_upward_rounded
+                          : Icons.arrow_downward_rounded,
+                      size: 16,
+                    ),
+                    label: Text(_drawerAsc ? 'Asc' : 'Desc'),
+                  ),
+                  IconButton(
+                    tooltip: _drawerGridMode ? 'Compact list' : '4-col grid',
+                    icon: Icon(
+                      _drawerGridMode
+                          ? Icons.view_list_rounded
+                          : Icons.grid_view_rounded,
+                    ),
+                    onPressed: () =>
+                        setState(() => _drawerGridMode = !_drawerGridMode),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: TextField(
+                onChanged: (v) => setState(() => _drawerQuery = v),
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+                decoration: InputDecoration(
+                  isDense: true,
+                  hintText: 'Filter chapters...',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Divider(height: 1),
+            Expanded(
+              child: _drawerGridMode
+                  ? GridView.builder(
+                      padding: const EdgeInsets.all(10),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 4,
+                        childAspectRatio: 1.85,
+                        crossAxisSpacing: 6,
+                        mainAxisSpacing: 6,
+                      ),
+                      itemCount: filtered.length,
+                      itemBuilder: (ctx, i) {
+                        final ch = filtered[i];
+                        final isCurrent = ch.url == _currentUrl;
+                        final isRead = _readUrls.contains(ch.url);
+                        final isDl = downloadedUrls
+                            .any((t) => t.contains(ch.displayTitle.toLowerCase()));
+                        final bg = isCurrent
+                            ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                            : (isRead
+                                ? const Color(0xFF151926)
+                                : const Color(0xFF1F2638));
+                        final border = isCurrent
+                            ? const Color(0xFF00E5FF)
+                            : Colors.white12;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _loadPages(ch.url, ch.title, ch.chapterId);
+                          },
+                          child: Container(
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: bg,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: border),
+                            ),
+                            child: Stack(
+                              children: [
+                                Center(
+                                  child: Text(
+                                    pillLabel(ch),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: isCurrent
+                                          ? FontWeight.w900
+                                          : FontWeight.w600,
+                                      color: isCurrent
+                                          ? const Color(0xFF00E5FF)
+                                          : (isRead
+                                              ? Colors.white54
+                                              : Colors.white),
+                                    ),
+                                  ),
+                                ),
+                                if (isDl)
+                                  const Positioned(
+                                    top: 3,
+                                    right: 3,
+                                    child: CircleAvatar(
+                                      radius: 3,
+                                      backgroundColor: Color(0xFF10B981),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    )
+                  : ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (ctx, i) {
+                        final ch = filtered[i];
+                        final isCurrent = ch.url == _currentUrl;
+                        final isRead = _readUrls.contains(ch.url);
+                        final isDl = downloadedUrls
+                            .any((t) => t.contains(ch.displayTitle.toLowerCase()));
+                        return ListTile(
+                          dense: true,
+                          selected: isCurrent,
+                          title: Text(
+                            ch.displayTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontWeight:
+                                  isCurrent ? FontWeight.w900 : FontWeight.w600,
+                              color: isCurrent
+                                  ? const Color(0xFF00E5FF)
+                                  : (isRead ? Colors.white54 : Colors.white),
+                            ),
+                          ),
+                          trailing: isDl
+                              ? const Icon(
+                                  Icons.offline_pin_rounded,
+                                  size: 16,
+                                  color: Color(0xFF10B981),
+                                )
+                              : null,
+                          onTap: () {
+                            Navigator.pop(ctx);
+                            _loadPages(ch.url, ch.title, ch.chapterId);
+                          },
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInstantTranslateHud() {
+    const langs = ['en', 'es', 'fr', 'de', 'ja', 'ko', 'zh', 'id', 'hi', 'pt'];
+    return Positioned(
+      top: 66,
+      left: 10,
+      right: 10,
+      child: SafeArea(
+        bottom: false,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xEE101624),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: const Color(0xFF00E5FF).withValues(alpha: 0.65),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF00E5FF).withValues(alpha: 0.2),
+                blurRadius: 12,
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.translate_rounded,
+                  size: 16, color: Color(0xFF00E5FF)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _translatingNow
+                      ? 'Translating → ${_translateTargetLang.toUpperCase()}...'
+                      : (_translatedChapterTitle.isNotEmpty
+                          ? _translatedChapterTitle
+                          : 'Instant Translate ON • Hold page to peek'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              DropdownButton<String>(
+                value: langs.contains(_translateTargetLang)
+                    ? _translateTargetLang
+                    : 'en',
+                dropdownColor: const Color(0xFF151C2E),
+                underline: const SizedBox.shrink(),
+                isDense: true,
+                style: const TextStyle(
+                  color: Color(0xFF00E5FF),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                ),
+                items: langs
+                    .map((l) => DropdownMenuItem(
+                          value: l,
+                          child: Text(l.toUpperCase()),
+                        ))
+                    .toList(),
+                onChanged: (v) async {
+                  final next = v ?? 'en';
+                  setState(() {
+                    _translateTargetLang = next;
+                    _translatingNow = true;
+                  });
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setString('v32_comic_lang', next);
+                  unawaited(_runPageTranslation());
+                },
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: _autoTranslateAllPages
+                    ? 'Auto-translate all pages: ON'
+                    : 'Auto-translate all pages: OFF',
+                icon: Icon(
+                  _autoTranslateAllPages
+                      ? Icons.auto_awesome_rounded
+                      : Icons.auto_awesome_outlined,
+                  size: 16,
+                  color: _autoTranslateAllPages
+                      ? const Color(0xFFFFB300)
+                      : Colors.white70,
+                ),
+                onPressed: () async {
+                  final next = !_autoTranslateAllPages;
+                  setState(() => _autoTranslateAllPages = next);
+                  final prefs = await SharedPreferences.getInstance();
+                  await prefs.setBool('v32_comic_auto_translate_all', next);
+                },
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Optional OCR Server',
+                icon: const Icon(Icons.tune_rounded,
+                    size: 16, color: Colors.white70),
+                onPressed: _openAdvancedTranslatorOptions,
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Hide translator bar',
+                icon: const Icon(Icons.close_rounded,
+                    size: 16, color: Colors.white70),
+                onPressed: () =>
+                    setState(() => _instantTranslateEnabled = false),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final idx = widget.chapters.indexWhere((c) => c.url == _currentUrl);
-    final prevItem = idx > 0 ? widget.chapters[idx - 1] : null;
-    final nextItem = (idx >= 0 && idx + 1 < widget.chapters.length)
-        ? widget.chapters[idx + 1]
+    final orderedAsc = _streamCtrl.chronologicalChapters;
+    final idx = orderedAsc.indexWhere((c) => c.url == _currentUrl);
+    final prevItem = idx > 0 ? orderedAsc[idx - 1] : null;
+    final nextItem = (idx >= 0 && idx + 1 < orderedAsc.length)
+        ? orderedAsc[idx + 1]
         : null;
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
@@ -645,26 +1188,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
 
     return Scaffold(
       backgroundColor: Colors.black,
-      endDrawer: widget.chapters.isEmpty
-          ? null
-          : Drawer(
-              child: SafeArea(
-                child: ListView.builder(
-                  itemCount: widget.chapters.length,
-                  itemBuilder: (context, i) {
-                    final ch = widget.chapters[i];
-                    return ListTile(
-                      selected: ch.url == _currentUrl,
-                      title: Text(ch.displayTitle),
-                      onTap: () {
-                        Navigator.pop(context);
-                        _loadPages(ch.url, ch.title, ch.chapterId);
-                      },
-                    );
-                  },
-                ),
-              ),
-            ),
+      endDrawer: widget.chapters.isEmpty ? null : _buildChapterDrawer(),
       body: Stack(
         children: [
           GestureDetector(
@@ -722,9 +1246,14 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Translate page (YoMiTsu-ComicTranslator)',
-                        icon: const Icon(Icons.translate_rounded, color: Colors.white),
-                        onPressed: _openComicTranslatorSheet,
+                        tooltip: 'Instant Translate Overlay',
+                        icon: Icon(
+                          Icons.translate_rounded,
+                          color: _instantTranslateEnabled
+                              ? const Color(0xFF00E5FF)
+                              : Colors.white,
+                        ),
+                        onPressed: _toggleInstantTranslate,
                       ),
                       IconButton(
                         tooltip: 'Reading settings',
@@ -736,6 +1265,8 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                 ),
               ),
             ),
+          // Non-blocking Chrome-style Instant Auto-Translate HUD Pill
+          if (_instantTranslateEnabled) _buildInstantTranslateHud(),
           // Bottom M3 Discrete Page Scrubber Bar matching Screenshot #2
           if (_hudVisible)
             Positioned(
@@ -780,6 +1311,18 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                                 : null,
                           ),
                         ),
+                        if (_pages.imageUrls.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Text(
+                              '${_pageIndex + 1}/${_pages.imageUrls.length}',
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
                         IconButton(
                           tooltip: 'Next chapter',
                           onPressed: nextItem != null
@@ -888,7 +1431,10 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                 ),
               );
             }
-            return RefererAwareNetworkImage(
+            final imgUrl = item.url ?? '';
+            final nonce = _imageRetryNonce[imgUrl] ?? 0;
+            final img = RefererAwareNetworkImage(
+              key: ValueKey('$imgUrl#$nonce'),
               url: item.url,
               sourceUrl: item.srcUrl,
               extraHeaders: item.headers,
@@ -896,16 +1442,11 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
               cacheWidth: null,
               loadingBuilder: (_, child, progress) {
                 if (progress == null) return child;
-                return const SizedBox(
-                  height: 260,
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                );
+                return _buildPercentLoader(progress);
               },
-              fallbackWidget: const SizedBox(
-                height: 140,
-                child: Center(child: Icon(Icons.broken_image, color: Colors.white38)),
-              ),
+              fallbackWidget: _buildImageErrorRetry(imgUrl),
             );
+            return _wrapWithTranslationOverlay(imgUrl, img);
           },
         ),
       );
@@ -967,19 +1508,25 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
             ],
           );
         }
+        final imgUrl = _pages.imageUrls[i];
+        final nonce = _imageRetryNonce[imgUrl] ?? 0;
         return InteractiveViewer(
           minScale: 1.0,
           maxScale: 4.0,
           child: Center(
-            child: RefererAwareNetworkImage(
-              url: _pages.imageUrls[i],
-              sourceUrl: _currentUrl,
-              extraHeaders: _pages.headers,
-              fit: BoxFit.contain,
-              fallbackWidget: const Icon(
-                Icons.broken_image,
-                color: Colors.white38,
-                size: 42,
+            child: _wrapWithTranslationOverlay(
+              imgUrl,
+              RefererAwareNetworkImage(
+                key: ValueKey('$imgUrl#$nonce'),
+                url: imgUrl,
+                sourceUrl: _currentUrl,
+                extraHeaders: _pages.headers,
+                fit: BoxFit.contain,
+                loadingBuilder: (_, child, progress) {
+                  if (progress == null) return child;
+                  return _buildPercentLoader(progress);
+                },
+                fallbackWidget: _buildImageErrorRetry(imgUrl),
               ),
             ),
           ),
@@ -992,7 +1539,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     if (!_seamlessNextChapter || _appendingNext || _loading) return;
     if (_readMode != ComicReadMode.webtoon || !_webtoonScrollCtrl.hasClients) return;
     final pos = _webtoonScrollCtrl.position;
-    if (pos.maxScrollExtent > 0 && pos.pixels >= pos.maxScrollExtent * 0.85) {
+    if (pos.maxScrollExtent > 0 && pos.pixels >= pos.maxScrollExtent * 0.80) {
       unawaited(_appendNextWebtoonChapter());
     }
   }

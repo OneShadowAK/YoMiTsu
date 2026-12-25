@@ -18,6 +18,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "3.2.0",
+          "buildVersion": "12",
+          "date": "2026-12-26",
+          "localizedDescription": "YoMiTsu v3.2.0 — Live HTML/Playwright inspection across 243 sources (175 live, 100% drama online/CF-routed), instant 1-tap Comic auto-translate HUD (zero blocking popups), full RPG Tactical Command Drawer & Kotatsu-grade Settings across all panels, strict numeric ChapterNumberParser sorting, draggable 5-col Kotatsu chapter sheet + ratings + threaded comments, percentage radial image loader + 80% seamless auto-next, Game-Style Wiki Character Dossier, Discord-style rich Discussion hub, and 4-tab YoMiTsu Tracker (Portal, ComicK, AniList, MyAnimeList).",
+          "downloadURL": "https://github.com/YoMitsuApp/YoMiTsu/releases/download/v3.2.0/yomitsu-ios-unsigned.ipa",
+          "size": 0,
+          "minOSVersion": "13.0"
+        },
+        {
           "version": "3.1.0",
           "buildVersion": "11",
           "date": "2026-12-26",

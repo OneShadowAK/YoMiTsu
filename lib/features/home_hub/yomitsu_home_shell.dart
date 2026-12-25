@@ -1,17 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/animations/ambient_background_overlay.dart';
 import '../../core/security/security_gatekeeper.dart';
 import '../../core/theme/yomitsu_themes.dart';
-import '../../ui/features/stats/statistics_wrapped_page.dart';
 import '../../ui/features/tracker/view_models/tracker_view_model.dart';
 import '../../ui/features/tracker/views/history_tab.dart';
-import '../bookmarks/global_bookmarks_page.dart';
 import '../creator_cms/creator_cms_dashboard.dart';
-import '../downloads/offline_downloads_page.dart';
 import '../media_world/media_world_shell.dart';
 import '../portal/animated_portal_carousel.dart';
 import '../portal/media_world_kind.dart';
+import '../portal/rpg_command_drawer.dart';
 import '../portal/whats_new_update_dialog.dart';
 import '../yomitsu_tracker/yomitsu_tracker_page.dart';
 import 'discussion_hub_tab.dart';
@@ -126,7 +123,6 @@ class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
       ]),
       builder: (context, _) {
         final gate = SecurityGatekeeper.instance;
-        final cmsUnlocked = CreatorCmsState.instance.isUnlocked;
 
         final body = switch (_tabIndex) {
           0 => HistoryTab(viewModel: widget.viewModel),
@@ -194,115 +190,14 @@ class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
               ),
             ],
           ),
-          endDrawer: Drawer(
-            child: SafeArea(
-              child: ListView(
-                padding: const EdgeInsets.all(12),
-                children: [
-                  const ListTile(
-                    title: Text(
-                      'YoMiTsu (ヨミツ)',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
-                    ),
-                    subtitle: Text('Read • Watch • Track'),
-                  ),
-                  const Divider(),
-                  ListTile(
-                    key: const Key('drawer_yomitsu_tracker_item'),
-                    leading: const Icon(Icons.track_changes_rounded, color: Color(0xFFE8C068)),
-                    title: const Text('YoMiTsu Tracker'),
-                    subtitle: const Text('7-platform sync, score & diary'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      _enterWorld(MediaWorldKind.yomitsuTracker);
-                    },
-                  ),
-                  ListTile(
-                    key: const Key('drawer_global_bookmarks_item'),
-                    leading: const Icon(Icons.bookmarks_rounded),
-                    title: const Text('Global Bookmarks'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              GlobalBookmarksPage(viewModel: widget.viewModel),
-                        ),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    key: const Key('drawer_offline_downloads_item'),
-                    leading: const Icon(Icons.download_for_offline_rounded),
-                    title: const Text('Offline Downloads'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => const OfflineDownloadsPage(),
-                        ),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.auto_graph_rounded),
-                    title: const Text('Unified Wrapped Statistics'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              StatisticsWrappedPage(viewModel: widget.viewModel),
-                        ),
-                      );
-                    },
-                  ),
-                  SwitchListTile(
-                    secondary: const Icon(Icons.policy_rounded),
-                    title: const Text('Quick Incognito Mode'),
-                    value: gate.quickIncognitoActive,
-                    onChanged: gate.setQuickIncognito,
-                  ),
-                  ListenableBuilder(
-                    listenable: AmbientAnimationController.instance,
-                    builder: (_, _) {
-                      final anim = AmbientAnimationController.instance;
-                      return SwitchListTile(
-                        secondary: const Icon(Icons.auto_awesome_rounded),
-                        title: const Text('Ambient Background FX'),
-                        subtitle: Text(anim.preset.label),
-                        value: anim.enabled,
-                        onChanged: anim.setEnabled,
-                      );
-                    },
-                  ),
-                  if (cmsUnlocked) ...[
-                    const Divider(),
-                    ListTile(
-                      key: const Key('drawer_creator_cms_item'),
-                      leading: const Icon(
-                        Icons.admin_panel_settings_rounded,
-                        color: Color(0xFFFFB300),
-                      ),
-                      title: const Text('Creator CMS Dashboard'),
-                      subtitle: const Text('Publish to yomitsu-originals'),
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => const CreatorCmsDashboard(),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
+          endDrawer: RpgCommandDrawer(
+            activeWorld: null,
+            viewModel: widget.viewModel,
+            trackedCount: widget.viewModel.novels.length,
+            onSelectWorld: _enterWorld,
+            onReturnHome: () => setState(() => _tabIndex = 0),
+            onOpenHistory: () => setState(() => _tabIndex = 0),
+            onOpenSettings: () => setState(() => _tabIndex = 3),
           ),
           body: body,
           bottomNavigationBar: _HomeBottomBar(
