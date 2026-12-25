@@ -212,6 +212,7 @@ jobs:
               "                handleBGContinuedProcessingTask(identifier: identifier, task: task)\n"
           )
           patched = 0
+          already_patched = 0
           for wm in wm_dirs:
               for rel in ("ios", "macos"):
                   base = wm / rel / "workmanager_apple/Sources/workmanager_apple"
@@ -223,7 +224,9 @@ jobs:
                           plugin.write_text(txt.replace(old_branch, "", 1))
                           print(f"Patched {plugin}")
                           patched += 1
-                      elif "BGContinuedProcessingTask" in txt:
+                      elif "BGContinuedProcessingTask" not in txt:
+                          already_patched += 1
+                      else:
                           sys.exit(f"ERROR: Unexpected BGContinuedProcessingTask layout in {plugin}")
                   if sched.exists():
                       txt = sched.read_text()
@@ -254,9 +257,12 @@ jobs:
                           sched.write_text(txt)
                           print(f"Patched {sched}")
                           patched += 1
+                      elif "compiler(>=6.2)" in txt:
+                          already_patched += 1
 
-          if patched == 0:
-              sys.exit("ERROR: No workmanager_apple Swift files patched")
+          if patched == 0 and already_patched == 0:
+              sys.exit("ERROR: No workmanager_apple Swift files found/patched")
+          print(f"workmanager_apple ready (patched={patched}, already_patched={already_patched})")
           PY
 
       - name: Build macOS release bundle
