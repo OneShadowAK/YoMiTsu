@@ -402,3 +402,44 @@ jobs:
           fi
           ls -lh "${FILES[@]}"
           gh release upload "${TAG}" "${FILES[@]}" -R "${REPO}" --clobber
+
+      - name: Refresh SHA256SUMS.txt with all release binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.name }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+
+          repo = os.environ["REPO"]
+          tag = os.environ["TAG"]
+          raw = subprocess.check_output(
+              ["gh", "release", "view", tag, "-R", repo, "--json", "assets"],
+              text=True,
+          )
+          assets = json.loads(raw)["assets"]
+          expected = [
+              "yomitsu-android.apk",
+              "yomitsu-linux-x64.tar.gz",
+              "yomitsu-windows-x64.zip",
+              "yomitsu-macos.dmg",
+              "yomitsu-ios-unsigned.ipa",
+          ]
+          by_name = {a["name"]: a for a in assets}
+          lines = []
+          for name in expected + sorted(n for n in by_name if n not in expected and n != "SHA256SUMS.txt"):
+              if name not in by_name:
+                  continue
+              digest = by_name[name].get("digest") or ""
+              if not digest.startswith("sha256:"):
+                  sys.exit(f"ERROR: Missing sha256 digest for release asset {name}: {digest!r}")
+              lines.append(f"{digest.removeprefix('sha256:')}  {name}")
+          if not lines:
+              sys.exit("ERROR: No release binary assets found to hash")
+          content = "\n".join(lines) + "\n"
+          with open("SHA256SUMS.txt", "w", encoding="utf-8") as f:
+              f.write(content)
+          print(content, end="")
+          PY
+          gh release upload "${TAG}" SHA256SUMS.txt -R "${REPO}" --clobber
