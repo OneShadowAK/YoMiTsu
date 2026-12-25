@@ -1,0 +1,24 @@
+name: Feature Request
+description: Suggest an enhancement for YoMiTsu (KoMitsu)
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Portal / Navigation
+        - Novel Reader & Translator
+        - Comic Reader & Translator
+        - Video Player & Shields
+        - Trackers / Sync
+        - Wiki / Discussion
+        - Settings / Themes
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Describe your idea
+    validations:
+      required: true

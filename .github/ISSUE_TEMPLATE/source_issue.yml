@@ -1,0 +1,42 @@
+name: Source Issue
+description: Report a broken, migrated, or missing source in komitsu-parsers
+labels: ["source", "parsers"]
+body:
+  - type: input
+    id: source_id
+    attributes:
+      label: Source ID & Name
+      placeholder: "e.g., qidian / kisskh / mangadex"
+    validations:
+      required: true
+  - type: dropdown
+    id: world
+    attributes:
+      label: Media World
+      options:
+        - YoMiTsu One Novel
+        - Novel
+        - Comic (General)
+        - Comic (18+)
+        - Anime
+        - Donghua
+        - Drama
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Which stage failed?
+      options:
+        - Catalog / Search Cards
+        - Semantic Detail Page
+        - Chapter / Episode List (Accordion / AJAX)
+        - Reader / Video Stream Playback
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Active URL / Mirror / Error details
+    validations:
+      required: true

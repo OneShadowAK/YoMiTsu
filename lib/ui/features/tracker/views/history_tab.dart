@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/security/security_gatekeeper.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/reading_history_entry.dart';
 import '../../../core/app_theme.dart';
@@ -225,7 +226,13 @@ class _HistoryTabState extends State<HistoryTab> {
   @override
   Widget build(BuildContext context) {
     final vm = widget.viewModel;
-    final items = vm.history;
+    final items = vm.history
+        .where(
+          (entry) => SecurityGatekeeper.instance.isItemVisible(
+            isAdult: entry.mediaType.isAdult,
+          ),
+        )
+        .toList();
     final groups = <String, List<ReadingHistoryEntry>>{};
     for (final entry in items) {
       final bucket = _bucketLabel(entry.lastOpenedAt);

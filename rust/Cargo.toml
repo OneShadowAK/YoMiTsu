@@ -1,0 +1,34 @@
+[package]
+name = "komitsu_core"
+version = "3.0.0"
+edition = "2021"
+description = "Core Rust engine for YoMiTsu / KoMitsu v3.0 (net, adblock-rust, scraper, translator, media, crypto_sync)"
+license = "MIT"
+
+[lib]
+name = "komitsu_core"
+crate-type = ["lib", "cdylib"]
+
+[dependencies]
+adblock = { version = "0.9", default-features = false, features = ["embedded-domain-resolver", "full-regex-handling"] }
+base64 = "0.22"
+chacha20poly1305 = "0.10"
+hex = "0.4"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }
+jxl-oxide = "0.11"
+rand = "0.8"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip", "stream", "socks"] }
+scraper = "0.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "io-util"] }
+url = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+rmp = "=0.8.14"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

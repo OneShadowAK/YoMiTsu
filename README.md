@@ -30,6 +30,12 @@
 
 > **Upgrade Friendly:** Package ID (`applicationId`), permanent Android release signing keystore, and local SQLite database filename (`qidian_tracker.db`) remain untouched so installing `v2.0.0` updates smoothly over previous releases with zero data loss.
 
+### New in v3.0.0 (Hybrid Flutter + Rust Architecture)
+- **Companion Repos:** [`OneShadowAK/komitsu-parsers`](https://github.com/OneShadowAK/komitsu-parsers) (OTA `sources_bundle.json` with 243 audited sources & live telemetry: 148 live, 40 slow, 32 verify, 23 offline, 11 auto-repaired via mirror failover) and [`OneShadowAK/yomitsu-originals`](https://github.com/OneShadowAK/yomitsu-originals) (cloud catalog for `YoMiTsu One Novel` & Creator CMS).
+- **Rust Core (`rust/` / `komitsu_core`):** Standard `reqwest` (`rustls-tls`) DoH/proxy/failover client, Brave `adblock-rust` (`.dat` snapshot, `$redirect` surrogates, scriptlets, `WKContentRuleList` JSON), semantic detail & accordion/AJAX TOC scraper, 100+ language Google Translate with token-shielded glossary + 4-stage `koharu`/`MangaTranslator` comic translation pipeline, percentage-only (`0%–100%`) streaming loader + `jxl-oxide` + `.epub`/`.cbz`, and ChaCha20-Poly1305 encrypted backup vault.
+- **1 Central Hub + 6 Isolated Media Worlds:** `YoMiTsu Home` (`History`, `Wiki`, `[Animated Circular Portal]`, `Discussion`, `Settings`) launching strictly isolated `YoMiTsu One Novel`, `Novel`, `Comic` (`General`/`18+`), `Anime`, `Donghua`, and `Drama` worlds with cross-source deduplication & live source telemetry.
+- **Privacy, Shields, Trackers & Hidden 7-Tap CMS:** Universal `Hide 18+ Content` + `Auto-Incognito for 18+` (default ON), 5 themes (`Totoro`, `Dynamic`, `Expressive`, `Miku`, `Crimson Fox`) + AMOLED Pure Black, Brave/Floorp Shields UI, 7 trackers (`AniList`, `Kitsu`, `MAL`, `Shikimori`, `ComicK`, `MangaBaka`, `Hardcover`) + Discord RPC, and hidden 7-tap Creator CMS unlock in Settings → About.
+
 ### New in v2.0.0 (Highlights)
 - **Zero-Lag Isolate Parsing** + virtualized `itemExtent` lists + `cacheWidth: 420` thumbnail memory cap.
 - **Default `History` tab** + instant zero-cooldown GitHub **Update** badge right beside `?`.

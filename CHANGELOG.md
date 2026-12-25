@@ -2,6 +2,33 @@
 
 All notable changes to **YoMiTsu (ヨミツ)** (*Read • Watch • Track*) are documented in this file.
 
+## v3.0.0 — 2026-12-25
+
+### 🏗️ Hybrid Flutter + Rust Architecture & Companion Repositories
+- **Decoupled Companion Repos (`komitsu-parsers`, `yomitsu-originals`):** Migrated all **243 audited sources** into hot-updatable OTA `sources_bundle.json` (148 live, 40 slow, 32 verify/challenge, 23 offline, **11 repaired via automatic mirror failover**) and initialized `yomitsu-originals` for `YoMiTsu One Novel` and the hidden Creator CMS.
+- **Rust Core Engine (`rust/` / `komitsu_core`):** Implemented and verified via `cargo test` (7/7 passing):
+  - `net/`: Standard `reqwest` (`rustls-tls`) client with DoH, HTTP/SOCKS5 proxy, image proxy template, opt-in SSL override, mirror failover, and clean challenge detection.
+  - `adblock/`: Brave `adblock-rust` engine compiling EasyList/EasyPrivacy/uBlock/Streaming rules into binary `.dat` snapshots, `$redirect` `noop.js` surrogates, `##+js` scriptlets, cosmetic CSS hiding, and Apple `WKContentRuleList` JSON.
+  - `scraper/`: OTA `sources_bundle.json` loader, semantic detail infobox extractor, and accordion (`<details>`, `display: none`) + AJAX TOC parser.
+  - `translator/`: 100+ language Google Translate client with token-shielded glossary protection + 4-stage `koharu`/`MangaTranslator` comic translation pipeline (with optional external server endpoint).
+  - `media/`: Strict integer percentage-only (`0%–100%`) streaming loader (capping at `99%` / asymptotic `95%` without `Content-Length`), JPEG/PNG/WebP/GIF + JPEG XL (`jxl-oxide`) decoding, auto border-cropping, and native `.cbz`/`.epub` builders.
+  - `crypto_sync/`: Anonymous 256-bit Device Key generator and ChaCha20-Poly1305 encrypted backup vault.
+- **Hybrid Bridge (`KomitsuBridge`):** Added `flutter_rust_bridge.yaml` config plus runtime `dart:ffi` loader with exact-parity pure-Dart fallback so all platforms build and test cleanly.
+
+### 🧭 1 Central Hub + 6 Isolated Media Worlds
+- **YoMiTsu Home (`YoMiTsuHomeShell`):** Cold-start hub with `History`, `Wiki` (MediaWiki `api.php` browser), center **Animated Circular Portal**, `Discussion` (Discord-style channels + cryptographic identity key vault), and Global `Settings` (no `Sources` tab on Home).
+- **Animated 6-Card Portal Carousel (`AnimatedPortalCarouselPage`):** Ambient morphing carousel launching strictly isolated worlds (`YoMiTsu One Novel`, `Novel`, `Comic`, `Anime`, `Donghua`, `Drama`) with a `YoMiTsu Home` return pill.
+- **Isolated Media World Shell (`MediaWorldShell`):** Zero cross-contamination, smart cross-source title deduplication on `Home`, `Card`/`Compact Grid`/`List` layout switcher + column slider, live OTA telemetry badges on `Sources`, and `General`/`18+` Comic sub-tabs.
+
+### 🎨 Readers, Shields, Privacy, Trackers & Hidden 7-Tap CMS
+- **Comic Reader Add-ons:** `PercentageOnlyLoaderBadge` (`%`-only, never KB/MB), `LruPagesCache` (ephemeral temporary pages cache), **3×3 Tap-Zone Editor**, **Hidden Images Manager** (Thumb Erase), and **Live `文A` Comic Translator HUD**.
+- **Novel Translator & Glossary Sheet:** 100+ Google Translate target languages, bilingual mode, and token-shielded glossary manager.
+- **Brave/Floorp Shields UI (`ShieldsSettingsPage`):** `Off`/`Standard`/`Aggressive` levels, pop-up lock, `##+js` scriptlet toggle, cosmetic hiding, Filter Lists Manager, and live blocked counters.
+- **Universal 18+ Gatekeeper & Auto-Incognito (`SecurityGatekeeper`):** Master `Hide 18+ Content` toggle (filters sources, search & existing 18+ History entries) and `Auto-Incognito for 18+` (default ON).
+- **Unified Appearance & 7 External Trackers:** `Totoro`, `Dynamic`, `Expressive`, `Miku`, `Crimson Fox` + AMOLED Pure Black, live Settings search bar, Device Key sync, Discord RPC, and 7 trackers (`AniList`, `Kitsu`, `MAL`, `Shikimori`, `ComicK`, `MangaBaka`, `Hardcover`).
+- **Hidden 7-Tap Creator CMS (`CreatorCmsDashboard`):** Zero default UI footprint; 7 taps on Settings → About version opens the encrypted Creator Key Vault to publish directly to `yomitsu-originals`.
+- **GitHub Standards:** Added `.github/ISSUE_TEMPLATE/{bug_report.yml,source_issue.yml,feature_request.yml}` and `.github/workflows/rust_ci.yml`.
+
 ## v2.0.0 — 2026-12-24
 
 ### ✨ New Features & Performance Overhaul

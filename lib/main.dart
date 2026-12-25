@@ -16,10 +16,11 @@ import 'data/services/notification_service.dart';
 import 'data/services/providers/universal_scraper_service.dart';
 import 'data/services/translation_service.dart';
 import 'domain/models/app_settings.dart';
+import 'core/theme/komitsu_themes.dart';
+import 'features/home_hub/yomitsu_home_shell.dart';
 import 'ui/core/app_theme.dart';
 import 'ui/features/splash/yomitsu_launch_screen.dart';
 import 'ui/features/tracker/view_models/tracker_view_model.dart';
-import 'ui/features/tracker/views/tracker_home_page.dart';
 
 bool get _isDesktop =>
     Platform.isLinux || Platform.isWindows || Platform.isMacOS;
@@ -70,6 +71,8 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
   final List<tray.MenuItem> _menuItems = [];
   bool _trayReady = false;
   bool _isQuitting = false;
+  KoMitsuPalette _v3Palette = KoMitsuPalette.crimsonFox;
+  bool _v3Amoled = false;
 
   @override
   void initState() {
@@ -252,11 +255,17 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
             accent: s.accentPreset,
             cardStyle: s.cardStyle,
           ),
-          darkTheme: AppTheme.dark(
-            accent: s.accentPreset,
-            cardStyle: s.cardStyle,
-            amoled: isAmoled,
-          ),
+          darkTheme: _v3Amoled
+              ? KoMitsuThemeFactory.build(
+                  palette: _v3Palette,
+                  brightness: Brightness.dark,
+                  amoled: true,
+                )
+              : AppTheme.dark(
+                  accent: s.accentPreset,
+                  cardStyle: s.cardStyle,
+                  amoled: isAmoled,
+                ),
           themeMode: mode,
           builder: (context, child) {
             final mq = MediaQuery.of(context);
@@ -269,7 +278,13 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
           },
           home: YoMiTsuLaunchScreen(
             fastMode: s.fastLaunchAnimation,
-            nextChild: TrackerHomePage(viewModel: widget.viewModel),
+            nextChild: YoMiTsuHomeShell(
+              viewModel: widget.viewModel,
+              activePalette: _v3Palette,
+              onPaletteChanged: (p) => setState(() => _v3Palette = p),
+              amoledEnabled: _v3Amoled,
+              onAmoledChanged: (v) => setState(() => _v3Amoled = v),
+            ),
           ),
         );
       },

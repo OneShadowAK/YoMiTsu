@@ -1,0 +1,230 @@
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:qidian_tracker_app/core/bridge/komitsu_bridge.dart';
+import 'package:qidian_tracker_app/core/security/security_gatekeeper.dart';
+import 'package:qidian_tracker_app/core/storage/lru_pages_cache.dart';
+import 'package:qidian_tracker_app/core/theme/komitsu_themes.dart';
+import 'package:qidian_tracker_app/domain/models/media_type.dart';
+import 'package:qidian_tracker_app/domain/models/novel.dart';
+import 'package:qidian_tracker_app/features/comic_reader/comic_reader_addons.dart';
+import 'package:qidian_tracker_app/features/creator_cms/creator_cms_dashboard.dart';
+import 'package:qidian_tracker_app/features/home_hub/global_settings_v3_page.dart';
+import 'package:qidian_tracker_app/features/media_world/media_world_shell.dart';
+import 'package:qidian_tracker_app/features/portal/animated_portal_carousel.dart';
+import 'package:qidian_tracker_app/features/portal/media_world_kind.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  group('KomitsuBridge & Ephemeral LRU Cache', () {
+    test('percentage-only progress respects 99% and 95% asymptotic caps', () {
+      final b = KomitsuBridge.instance;
+      expect(b.computeImageProgressPercent(bytesReceived: 0, contentLength: 1000), 0);
+      expect(b.computeImageProgressPercent(bytesReceived: 500, contentLength: 1000), 50);
+      expect(b.computeImageProgressPercent(bytesReceived: 1000, contentLength: 1000), 99);
+      expect(
+        b.computeImageProgressPercent(bytesReceived: 1000, contentLength: 1000, isFinished: true),
+        100,
+      );
+      final unknown = b.computeImageProgressPercent(
+        bytesReceived: 10000000,
+        contentLength: null,
+        rollingAvgBytes: 200000,
+      );
+      expect(unknown, lessThanOrEqualTo(95));
+      expect(
+        b.computeImageProgressPercent(bytesReceived: 5, contentLength: null, isFinished: true),
+        100,
+      );
+    });
+
+    test('supports 100+ Google Translate target languages and glossary token protection', () {
+      expect(kKomitsuSupportedLanguages.length, greaterThanOrEqualTo(100));
+      final b = KomitsuBridge.instance;
+      const rules = [
+        GlossaryRule(sourceTerm: 'Qi Condensation', targetTerm: 'Qi Refinement'),
+      ];
+      final (shielded, tokens) = b.protectGlossaryTerms(
+        'Breakthrough to qi condensation realm.',
+        rules,
+      );
+      expect(shielded, contains('[[KMT0]]'));
+      expect(
+        b.restoreGlossaryTerms(shielded, tokens),
+        'Breakthrough to Qi Refinement realm.',
+      );
+    });
+
+    test('LRU temporary pages cache evicts oldest entries cleanly', () {
+      final cache = LruPagesCache(maxBytes: 10);
+      cache.put('p1', Uint8List(4));
+      cache.put('p2', Uint8List(4));
+      expect(cache.get('p1'), isNotNull); // touch p1
+      cache.put('p3', Uint8List(4)); // evicts p2
+      expect(cache.get('p1'), isNotNull);
+      expect(cache.get('p2'), isNull);
+      expect(cache.get('p3'), isNotNull);
+    });
+
+    test('device key & backup envelope round-trip', () {
+      final b = KomitsuBridge.instance;
+      final key = b.generateDeviceKey();
+      expect(key.length, 64);
+      final enc = b.encodeDevicePayload('{"ok":true}', key);
+      expect(b.decodeDevicePayload(enc, key), '{"ok":true}');
+    });
+
+    test('challenge detector flags Turnstile/Cloudflare cleanly', () {
+      final b = KomitsuBridge.instance;
+      expect(b.detectChallenge(403, 'Checking your browser - Cloudflare'), isTrue);
+      expect(b.detectChallenge(200, '<html>Regular catalog</html>'), isFalse);
+    });
+  });
+
+  group('Media World Isolation & Deduplication', () {
+    test('zero cross-contamination between Novel, Comic, Anime, Donghua & Drama', () {
+      expect(MediaWorldKind.novel.acceptsMediaType(MediaType.novel), isTrue);
+      expect(MediaWorldKind.novel.acceptsMediaType(MediaType.drama), isFalse);
+      expect(MediaWorldKind.drama.acceptsMediaType(MediaType.drama), isTrue);
+      expect(MediaWorldKind.drama.acceptsMediaType(MediaType.novel), isFalse);
+      expect(
+        MediaWorldKind.comic.acceptsMediaType(MediaType.hentaiReading, includeAdult: false),
+        isFalse,
+      );
+      expect(
+        MediaWorldKind.comic.acceptsMediaType(MediaType.hentaiReading, includeAdult: true),
+        isTrue,
+      );
+    });
+
+    test('deduplicates identical titles across sources keeping highest chapter count', () {
+      final now = DateTime.now().toIso8601String();
+      final a = Novel(
+        id: 1,
+        bookId: 'src1-1',
+        sourceUrl: 'https://a.example/1',
+        aliasEn: 'Night Without Borders',
+        titleCn: '长夜无疆',
+        chapterCount: 120,
+        createdAt: now,
+        updatedAt: now,
+      );
+      final b = Novel(
+        id: 2,
+        bookId: 'src2-1',
+        sourceUrl: 'https://b.example/1',
+        aliasEn: 'Night Without Borders!',
+        titleCn: '长夜无疆',
+        chapterCount: 145,
+        coverUrl: 'https://b.example/cover.jpg',
+        createdAt: now,
+        updatedAt: now,
+      );
+      final deduped = deduplicateSeriesForWorld([a, b]);
+      expect(deduped.length, 1);
+      expect(deduped.first.chapterCount, 145);
+    });
+  });
+
+  group('Universal 18+ Gatekeeper & Auto-Incognito', () {
+    test('auto-incognito defaults ON and suppresses history/stats/Discord RPC for 18+', () async {
+      final gate = SecurityGatekeeper.instance;
+      expect(gate.autoIncognitoFor18Plus, isTrue);
+      expect(gate.shouldRecordActivity(isAdult: true), isFalse);
+      expect(gate.shouldRecordActivity(isAdult: false), isTrue);
+      expect(gate.shouldBroadcastDiscord(isAdult: true), isFalse);
+
+      await gate.setHide18Content(true);
+      expect(gate.isItemVisible(isAdult: true), isFalse);
+      expect(gate.isItemVisible(isAdult: false), isTrue);
+      await gate.setHide18Content(false);
+    });
+  });
+
+  group('v3.0 Widget Smoke Tests', () {
+    testWidgets('AnimatedPortalCarouselPage renders all 6 worlds and Home return pill', (tester) async {
+      MediaWorldKind? picked;
+      var returnedHome = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: KoMitsuThemeFactory.build(
+            palette: KoMitsuPalette.crimsonFox,
+            brightness: Brightness.dark,
+          ),
+          home: AnimatedPortalCarouselPage(
+            activeWorld: MediaWorldKind.novel,
+            onSelectWorld: (w) => picked = w,
+            onReturnHome: () => returnedHome = true,
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('portal_return_home_pill')), findsOneWidget);
+      expect(find.text('YoMiTsu Novel'), findsOneWidget);
+      expect(MediaWorldKind.values.length, 6);
+      await tester.tap(find.text('Enter Novel'));
+      await tester.pump();
+      expect(picked, MediaWorldKind.novel);
+      expect(returnedHome, isFalse);
+    });
+
+    testWidgets('PercentageOnlyLoaderBadge shows % only and never KB/MB', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: PercentageOnlyLoaderBadge(percent: 64)),
+        ),
+      );
+      expect(find.text('64%'), findsOneWidget);
+      expect(find.textContaining('KB'), findsNothing);
+      expect(find.textContaining('MB'), findsNothing);
+      expect(find.textContaining('/s'), findsNothing);
+    });
+
+    testWidgets('GlobalSettingsV3Page filters live search and triggers 7-tap hidden CMS dialog', (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: KoMitsuThemeFactory.build(
+            palette: KoMitsuPalette.miku,
+            brightness: Brightness.dark,
+          ),
+          home: Scaffold(
+            body: GlobalSettingsV3Page(
+              activePalette: KoMitsuPalette.miku,
+              onPaletteChanged: (_) {},
+            ),
+          ),
+        ),
+      );
+      // Zero Creator CMS footprint by default.
+      expect(CreatorCmsState.instance.isUnlocked, isFalse);
+      expect(find.text('Creator CMS Dashboard'), findsNothing);
+
+      // Live search narrows entries down.
+      await tester.enterText(
+        find.byKey(const Key('settings_live_search_field')),
+        'changelog',
+      );
+      await tester.pump();
+      expect(find.byKey(const Key('settings_about_version_tile')), findsOneWidget);
+      expect(find.byKey(const Key('settings_hide_18_toggle')), findsNothing);
+
+      // 7 taps on YoMiTsu version tile opens hidden Creator Key Vault dialog.
+      for (var i = 0; i < 7; i++) {
+        await tester.tap(find.byKey(const Key('settings_about_version_tile')));
+        await tester.pump();
+      }
+      expect(find.byKey(const Key('creator_key_vault_dialog')), findsOneWidget);
+    });
+  });
+}
