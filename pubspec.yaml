@@ -94,6 +94,7 @@ flutter:
     - assets/tray_icon.ico
     - assets/source_banners/
     - assets/ui_backgrounds/
+    - assets/images/
     - assets/sources_bundle.json
     - CHANGELOG.md
 

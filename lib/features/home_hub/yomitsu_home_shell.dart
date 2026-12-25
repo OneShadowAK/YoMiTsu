@@ -9,6 +9,7 @@ import '../creator_cms/creator_cms_dashboard.dart';
 import '../media_world/media_world_shell.dart';
 import '../portal/animated_portal_carousel.dart';
 import '../portal/media_world_kind.dart';
+import '../portal/whats_new_update_dialog.dart';
 import 'discussion_hub_tab.dart';
 import 'global_settings_v3_page.dart';
 import 'ota_sources_service.dart';
@@ -25,6 +26,8 @@ class YoMiTsuHomeShell extends StatefulWidget {
     required this.onPaletteChanged,
     required this.amoledEnabled,
     required this.onAmoledChanged,
+    this.initialWorld,
+    this.showWhatsNewOnMount = false,
   });
 
   final TrackerViewModel viewModel;
@@ -32,6 +35,8 @@ class YoMiTsuHomeShell extends StatefulWidget {
   final ValueChanged<YoMiTsuPalette> onPaletteChanged;
   final bool amoledEnabled;
   final ValueChanged<bool> onAmoledChanged;
+  final MediaWorldKind? initialWorld;
+  final bool showWhatsNewOnMount;
 
   @override
   State<YoMiTsuHomeShell> createState() => _YoMiTsuHomeShellState();
@@ -47,6 +52,14 @@ class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
     SecurityGatekeeper.instance.ensureLoaded();
     CreatorCmsState.instance.refreshUnlockState();
     OtaSourcesService.instance.ensureLoaded();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (widget.showWhatsNewOnMount) {
+        WhatsNewUpdateDialog.show(context);
+      } else if (widget.initialWorld != null) {
+        _enterWorld(widget.initialWorld!);
+      }
+    });
   }
 
   @override

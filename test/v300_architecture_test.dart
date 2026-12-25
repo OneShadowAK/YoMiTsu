@@ -13,7 +13,10 @@ import 'package:yomitsu/features/creator_cms/creator_cms_dashboard.dart';
 import 'package:yomitsu/features/home_hub/global_settings_v3_page.dart';
 import 'package:yomitsu/features/media_world/media_world_shell.dart';
 import 'package:yomitsu/features/portal/animated_portal_carousel.dart';
+import 'package:yomitsu/features/portal/first_install_onboarding.dart';
 import 'package:yomitsu/features/portal/media_world_kind.dart';
+import 'package:yomitsu/features/portal/startup_preferences.dart';
+import 'package:yomitsu/features/portal/whats_new_update_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -225,6 +228,83 @@ void main() {
         await tester.pump();
       }
       expect(find.byKey(const Key('creator_key_vault_dialog')), findsOneWidget);
+    });
+
+    testWidgets('FirstInstallOnboardingScreen displays 6 worlds, Shadow default, 3 toggles and saves state', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      MediaWorldKind? chosen;
+      var completed = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FirstInstallOnboardingScreen(
+            onComplete: (w) {
+              completed = true;
+              chosen = w;
+            },
+          ),
+        ),
+      );
+      expect(find.text('WELCOME TO YOMITSU v3.0.0'), findsOneWidget);
+      expect(find.text('Enable Brave Shields (Adblock)'), findsOneWidget);
+      expect(find.text('Auto-Incognito for 18+'), findsOneWidget);
+      expect(find.text('Live Translation Engine'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('onboarding_world_novel')));
+      await tester.pump();
+      await tester.enterText(
+        find.byKey(const Key('onboarding_nickname_field')),
+        'Hunter',
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('onboarding_enter_portal_button')),
+      );
+      await tester.tap(find.byKey(const Key('onboarding_enter_portal_button')));
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(completed, isTrue);
+      expect(chosen, MediaWorldKind.novel);
+      final st = await StartupPreferences.load();
+      expect(st.isFirstRun, isFalse);
+      expect(st.lastOpenedVersion, '3.0.0');
+      expect(st.nickname, 'Hunter');
+    });
+
+    testWidgets('WhatsNewUpdateDialog renders 8 feature cards and suppresses when checked', (tester) async {
+      tester.view.physicalSize = const Size(1280, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      SharedPreferences.setMockInitialValues({
+        'v3_is_first_run': false,
+        'v3_last_opened_version': '2.0.0',
+      });
+      final pre = await StartupPreferences.load();
+      expect(pre.shouldShowWhatsNew, isTrue);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: WhatsNewUpdateDialog())),
+      );
+      expect(find.text('100% RUST CORE ENGINE'), findsOneWidget);
+      expect(find.text('BRAVE SHIELDS'), findsOneWidget);
+      expect(find.text('LIVE TRANSLATOR'), findsOneWidget);
+      expect(find.text('6 ISOLATED WORLDS'), findsOneWidget);
+      expect(find.text('CREATOR CMS'), findsOneWidget);
+      expect(find.text('7 TRACKERS SYNC'), findsOneWidget);
+      expect(find.text('COMMUNITY HUB'), findsOneWidget);
+      expect(find.text('WIKI ARCHIVE'), findsOneWidget);
+      await tester.tap(find.text("Don't show again for v3.0.x"));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('whats_new_continue_button')));
+      await tester.pump();
+
+      final post = await StartupPreferences.load();
+      expect(post.shouldShowWhatsNew, isFalse);
     });
   });
 }

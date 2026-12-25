@@ -18,6 +18,9 @@ import 'data/services/translation_service.dart';
 import 'domain/models/app_settings.dart';
 import 'core/theme/yomitsu_themes.dart';
 import 'features/home_hub/yomitsu_home_shell.dart';
+import 'features/portal/first_install_onboarding.dart';
+import 'features/portal/media_world_kind.dart';
+import 'features/portal/startup_preferences.dart';
 import 'ui/core/app_theme.dart';
 import 'ui/features/splash/yomitsu_launch_screen.dart';
 import 'ui/features/tracker/view_models/tracker_view_model.dart';
@@ -49,14 +52,20 @@ Future<void> main() async {
   );
   final viewModel = TrackerViewModel(repository: repository);
   await viewModel.initialize();
+  final startupState = await StartupPreferences.load();
 
-  runApp(UniversalTrackerApp(viewModel: viewModel));
+  runApp(UniversalTrackerApp(viewModel: viewModel, startupState: startupState));
 }
 
 class UniversalTrackerApp extends StatefulWidget {
-  const UniversalTrackerApp({super.key, required this.viewModel});
+  const UniversalTrackerApp({
+    super.key,
+    required this.viewModel,
+    required this.startupState,
+  });
 
   final TrackerViewModel viewModel;
+  final StartupState startupState;
 
   @override
   State<UniversalTrackerApp> createState() => _UniversalTrackerAppState();
@@ -73,6 +82,9 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
   bool _isQuitting = false;
   YoMiTsuPalette _v3Palette = YoMiTsuPalette.crimsonFox;
   bool _v3Amoled = false;
+  late bool _showOnboarding = widget.startupState.isFirstRun;
+  late bool _showWhatsNew = widget.startupState.shouldShowWhatsNew;
+  MediaWorldKind? _initialWorld;
 
   @override
   void initState() {
@@ -276,16 +288,28 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
               child: child ?? const SizedBox.shrink(),
             );
           },
-          home: YoMiTsuLaunchScreen(
-            fastMode: s.fastLaunchAnimation,
-            nextChild: YoMiTsuHomeShell(
-              viewModel: widget.viewModel,
-              activePalette: _v3Palette,
-              onPaletteChanged: (p) => setState(() => _v3Palette = p),
-              amoledEnabled: _v3Amoled,
-              onAmoledChanged: (v) => setState(() => _v3Amoled = v),
-            ),
-          ),
+          home: _showOnboarding
+              ? FirstInstallOnboardingScreen(
+                  onComplete: (chosenWorld) {
+                    setState(() {
+                      _showOnboarding = false;
+                      _showWhatsNew = false;
+                      _initialWorld = chosenWorld;
+                    });
+                  },
+                )
+              : YoMiTsuLaunchScreen(
+                  fastMode: s.fastLaunchAnimation,
+                  nextChild: YoMiTsuHomeShell(
+                    viewModel: widget.viewModel,
+                    activePalette: _v3Palette,
+                    onPaletteChanged: (p) => setState(() => _v3Palette = p),
+                    amoledEnabled: _v3Amoled,
+                    onAmoledChanged: (v) => setState(() => _v3Amoled = v),
+                    initialWorld: _initialWorld,
+                    showWhatsNewOnMount: _showWhatsNew,
+                  ),
+                ),
         );
       },
     );
