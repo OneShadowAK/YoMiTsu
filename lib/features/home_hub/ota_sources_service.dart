@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
-import '../../core/github_config.dart';
+import '../../core/config/github_config.dart';
 
 class SourceTelemetrySnapshot {
   const SourceTelemetrySnapshot({
@@ -47,7 +47,7 @@ class SourceTelemetrySnapshot {
   }
 }
 
-/// Loads `sources_bundle.json` (bundled offline-first + live OTA sync from `komitsu-parsers`).
+/// Loads `sources_bundle.json` (bundled offline-first + live OTA sync from `yomitsu-parsers`).
 class OtaSourcesService {
   OtaSourcesService._();
   static final OtaSourcesService instance = OtaSourcesService._();

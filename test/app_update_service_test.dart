@@ -4,39 +4,39 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:qidian_tracker_app/data/services/app_update_service.dart';
+import 'package:yomitsu/data/services/app_update_service.dart';
 
 void main() {
   group('AppUpdateService (5-platform asset matching)', () {
     final sampleRelease = jsonEncode({
       'tag_name': 'v1.3.0',
       'body': '- Kotatsu UI overhaul\n- Windows, macOS & iOS builds',
-      'html_url': 'https://github.com/OneShadowAK/universal-release-tracker/releases/tag/v1.3.0',
+      'html_url': 'https://github.com/YoMiTsuApp/universal-release-tracker/releases/tag/v1.3.0',
       'assets': [
         {
           'name': 'universal-release-tracker-android.apk',
           'browser_download_url':
-              'https://github.com/OneShadowAK/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-android.apk',
+              'https://github.com/YoMiTsuApp/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-android.apk',
         },
         {
           'name': 'universal-release-tracker-linux-x64.tar.gz',
           'browser_download_url':
-              'https://github.com/OneShadowAK/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-linux-x64.tar.gz',
+              'https://github.com/YoMiTsuApp/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-linux-x64.tar.gz',
         },
         {
           'name': 'universal-release-tracker-windows-x64.zip',
           'browser_download_url':
-              'https://github.com/OneShadowAK/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-windows-x64.zip',
+              'https://github.com/YoMiTsuApp/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-windows-x64.zip',
         },
         {
           'name': 'universal-release-tracker-macos-universal.zip',
           'browser_download_url':
-              'https://github.com/OneShadowAK/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-macos-universal.zip',
+              'https://github.com/YoMiTsuApp/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-macos-universal.zip',
         },
         {
           'name': 'universal-release-tracker-ios-unsigned.ipa',
           'browser_download_url':
-              'https://github.com/OneShadowAK/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-ios-unsigned.ipa',
+              'https://github.com/YoMiTsuApp/universal-release-tracker/releases/download/v1.3.0/universal-release-tracker-ios-unsigned.ipa',
         },
       ],
     });
@@ -88,7 +88,7 @@ void main() {
       final noAssets = jsonEncode({
         'tag_name': 'v1.2.0',
         'body': 'Release',
-        'html_url': 'https://github.com/OneShadowAK/universal-release-tracker/releases/tag/v1.2.0',
+        'html_url': 'https://github.com/YoMiTsuApp/universal-release-tracker/releases/tag/v1.2.0',
         'assets': <Object>[],
       });
       final upToDate = parseGitHubReleaseJson(
@@ -162,7 +162,7 @@ void main() {
           'draft': false,
           'published_at': '2026-12-23T15:00:00Z',
           'html_url':
-              'https://github.com/OneShadowAK/universal-release-tracker/releases/tag/v1.2.0',
+              'https://github.com/YoMiTsuApp/universal-release-tracker/releases/tag/v1.2.0',
           'body': '### ✨ New Features\n- Kotatsu UI',
         },
       ]);

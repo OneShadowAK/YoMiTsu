@@ -6,17 +6,17 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
-import 'package:qidian_tracker_app/data/repositories/tracker_repository.dart';
-import 'package:qidian_tracker_app/data/services/app_update_service.dart';
-import 'package:qidian_tracker_app/data/services/local_database_service.dart';
-import 'package:qidian_tracker_app/data/services/notification_service.dart';
-import 'package:qidian_tracker_app/data/services/providers/universal_scraper_service.dart';
-import 'package:qidian_tracker_app/domain/models/media_type.dart';
-import 'package:qidian_tracker_app/ui/core/app_theme.dart';
-import 'package:qidian_tracker_app/ui/core/formatted_markdown_view.dart';
-import 'package:qidian_tracker_app/ui/features/tracker/view_models/tracker_view_model.dart';
-import 'package:qidian_tracker_app/ui/features/tracker/views/history_tab.dart';
-import 'package:qidian_tracker_app/ui/features/tracker/views/tracker_home_page.dart';
+import 'package:yomitsu/data/repositories/tracker_repository.dart';
+import 'package:yomitsu/data/services/app_update_service.dart';
+import 'package:yomitsu/data/services/local_database_service.dart';
+import 'package:yomitsu/data/services/notification_service.dart';
+import 'package:yomitsu/data/services/providers/universal_scraper_service.dart';
+import 'package:yomitsu/domain/models/media_type.dart';
+import 'package:yomitsu/ui/core/app_theme.dart';
+import 'package:yomitsu/ui/core/formatted_markdown_view.dart';
+import 'package:yomitsu/ui/features/tracker/view_models/tracker_view_model.dart';
+import 'package:yomitsu/ui/features/tracker/views/history_tab.dart';
+import 'package:yomitsu/ui/features/tracker/views/tracker_home_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -29,7 +29,7 @@ void main() {
   group('Markdown formatting', () {
     test('stripMarkdown removes #, *, _, backticks, and markdown link syntax', () {
       const raw =
-          '## **Update** _v1.5.0_! See [`changelog`](https://github.com/OneShadowAK/YoMiTsu)';
+          '## **Update** _v1.5.0_! See [`changelog`](https://github.com/YoMiTsuApp/YoMiTsu)';
       final stripped = stripMarkdown(raw);
       expect(stripped.contains('#'), isFalse);
       expect(stripped.contains('*'), isFalse);
@@ -66,10 +66,10 @@ void main() {
         {
           "tag_name": "v1.5.0",
           "body": "Notes",
-          "html_url": "https://github.com/OneShadowAK/YoMiTsu/releases/tag/v1.5.0",
+          "html_url": "https://github.com/YoMiTsuApp/YoMiTsu/releases/tag/v1.5.0",
           "assets": [
-            {"name": "yomitsu-android.apk", "browser_download_url": "https://github.com/OneShadowAK/YoMiTsu/releases/download/v1.5.0/yomitsu-android.apk"},
-            {"name": "yomitsu-linux-x64.tar.gz", "browser_download_url": "https://github.com/OneShadowAK/YoMiTsu/releases/download/v1.5.0/yomitsu-linux-x64.tar.gz"}
+            {"name": "yomitsu-android.apk", "browser_download_url": "https://github.com/YoMiTsuApp/YoMiTsu/releases/download/v1.5.0/yomitsu-android.apk"},
+            {"name": "yomitsu-linux-x64.tar.gz", "browser_download_url": "https://github.com/YoMiTsuApp/YoMiTsu/releases/download/v1.5.0/yomitsu-linux-x64.tar.gz"}
           ]
         }''',
         currentVersion: '1.4.1',

@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/github_config.dart';
+import '../../core/config/github_config.dart';
 import '../../core/storage/secure_vault.dart';
 
 /// Tracks unlocked state of the hidden 7-tap Creator CMS.

@@ -61,4 +61,4 @@ android/app/release.jks
 *.db-wal
 /rust/target/
 .vault_key
-.komitsu_vault.enc
+.yomitsu_vault.enc

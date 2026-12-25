@@ -1,7 +1,7 @@
 import 'dart:collection';
 import 'dart:typed_data';
 
-import '../bridge/komitsu_bridge.dart';
+import '../bridge/yomitsu_bridge.dart';
 
 enum PreloadPolicy {
   always('Always'),
@@ -61,7 +61,7 @@ class LruPagesCache {
     int rollingAvgBytes = 250000,
     bool finished = false,
   }) {
-    return KomitsuBridge.instance.computeImageProgressPercent(
+    return YoMiTsuBridge.instance.computeImageProgressPercent(
       bytesReceived: received,
       contentLength: contentLength,
       rollingAvgBytes: rollingAvgBytes,

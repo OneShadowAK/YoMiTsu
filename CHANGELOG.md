@@ -5,15 +5,15 @@ All notable changes to **YoMiTsu (ヨミツ)** (*Read • Watch • Track*) are 
 ## v3.0.0 — 2026-12-25
 
 ### 🏗️ Hybrid Flutter + Rust Architecture & Companion Repositories
-- **Decoupled Companion Repos (`komitsu-parsers`, `yomitsu-originals`):** Migrated all **243 audited sources** into hot-updatable OTA `sources_bundle.json` (148 live, 40 slow, 32 verify/challenge, 23 offline, **11 repaired via automatic mirror failover**) and initialized `yomitsu-originals` for `YoMiTsu One Novel` and the hidden Creator CMS.
-- **Rust Core Engine (`rust/` / `komitsu_core`):** Implemented and verified via `cargo test` (7/7 passing):
+- **Decoupled Companion Repos (`yomitsu-parsers`, `yomitsu-originals`):** Migrated all **243 audited sources** into hot-updatable OTA `sources_bundle.json` (148 live, 40 slow, 32 verify/challenge, 23 offline, **11 repaired via automatic mirror failover**) and initialized `yomitsu-originals` for `YoMiTsu One Novel` and the hidden Creator CMS.
+- **Rust Core Engine (`rust/` / `yomitsu_core`):** Implemented and verified via `cargo test` (7/7 passing):
   - `net/`: Standard `reqwest` (`rustls-tls`) client with DoH, HTTP/SOCKS5 proxy, image proxy template, opt-in SSL override, mirror failover, and clean challenge detection.
   - `adblock/`: Brave `adblock-rust` engine compiling EasyList/EasyPrivacy/uBlock/Streaming rules into binary `.dat` snapshots, `$redirect` `noop.js` surrogates, `##+js` scriptlets, cosmetic CSS hiding, and Apple `WKContentRuleList` JSON.
   - `scraper/`: OTA `sources_bundle.json` loader, semantic detail infobox extractor, and accordion (`<details>`, `display: none`) + AJAX TOC parser.
   - `translator/`: 100+ language Google Translate client with token-shielded glossary protection + 4-stage `koharu`/`MangaTranslator` comic translation pipeline (with optional external server endpoint).
   - `media/`: Strict integer percentage-only (`0%–100%`) streaming loader (capping at `99%` / asymptotic `95%` without `Content-Length`), JPEG/PNG/WebP/GIF + JPEG XL (`jxl-oxide`) decoding, auto border-cropping, and native `.cbz`/`.epub` builders.
   - `crypto_sync/`: Anonymous 256-bit Device Key generator and ChaCha20-Poly1305 encrypted backup vault.
-- **Hybrid Bridge (`KomitsuBridge`):** Added `flutter_rust_bridge.yaml` config plus runtime `dart:ffi` loader with exact-parity pure-Dart fallback so all platforms build and test cleanly.
+- **Hybrid Bridge (`YoMiTsuBridge`):** Added `flutter_rust_bridge.yaml` config plus runtime `dart:ffi` loader with exact-parity pure-Dart fallback so all platforms build and test cleanly.
 
 ### 🧭 1 Central Hub + 6 Isolated Media Worlds
 - **YoMiTsu Home (`YoMiTsuHomeShell`):** Cold-start hub with `History`, `Wiki` (MediaWiki `api.php` browser), center **Animated Circular Portal**, `Discussion` (Discord-style channels + cryptographic identity key vault), and Global `Settings` (no `Sources` tab on Home).

@@ -6,8 +6,8 @@
     <strong>Cross-platform tracker, live-verified catalog browser, and native reader &amp; multi-server episode player for Novels, Comics (Manga / Manhwa / Manhua), Donghua, Anime, Drama, Audiobooks &amp; Creator Feeds.</strong>
   </p>
   <p>
-    <a href="https://github.com/OneShadowAK/YoMiTsu/releases/latest">
-      <img src="https://img.shields.io/github/v/release/OneShadowAK/YoMiTsu?style=flat-square&color=00E5FF" alt="Latest Release" />
+    <a href="https://github.com/YoMiTsuApp/YoMiTsu/releases/latest">
+      <img src="https://img.shields.io/github/v/release/YoMiTsuApp/YoMiTsu?style=flat-square&color=00E5FF" alt="Latest Release" />
     </a>
     <img src="https://img.shields.io/badge/Platforms-Android%20%7C%20Linux%20%7C%20Windows%20%7C%20macOS%20%7C%20iOS-FFB300?style=flat-square" alt="Platforms" />
     <img src="https://img.shields.io/badge/Sources-243%20Configured%20(232%20DNS%20Live)-10B981?style=flat-square" alt="243 Sources" />
@@ -31,8 +31,8 @@
 > **Upgrade Friendly:** Package ID (`applicationId`), permanent Android release signing keystore, and local SQLite database filename (`qidian_tracker.db`) remain untouched so installing `v2.0.0` updates smoothly over previous releases with zero data loss.
 
 ### New in v3.0.0 (Hybrid Flutter + Rust Architecture)
-- **Companion Repos:** [`OneShadowAK/komitsu-parsers`](https://github.com/OneShadowAK/komitsu-parsers) (OTA `sources_bundle.json` with 243 audited sources & live telemetry: 148 live, 40 slow, 32 verify, 23 offline, 11 auto-repaired via mirror failover) and [`OneShadowAK/yomitsu-originals`](https://github.com/OneShadowAK/yomitsu-originals) (cloud catalog for `YoMiTsu One Novel` & Creator CMS).
-- **Rust Core (`rust/` / `komitsu_core`):** Standard `reqwest` (`rustls-tls`) DoH/proxy/failover client, Brave `adblock-rust` (`.dat` snapshot, `$redirect` surrogates, scriptlets, `WKContentRuleList` JSON), semantic detail & accordion/AJAX TOC scraper, 100+ language Google Translate with token-shielded glossary + 4-stage `koharu`/`MangaTranslator` comic translation pipeline, percentage-only (`0%–100%`) streaming loader + `jxl-oxide` + `.epub`/`.cbz`, and ChaCha20-Poly1305 encrypted backup vault.
+- **Companion Repos:** [`YoMiTsuApp/yomitsu-parsers`](https://github.com/YoMiTsuApp/yomitsu-parsers) (OTA `sources_bundle.json` with 243 audited sources & live telemetry: 148 live, 40 slow, 32 verify, 23 offline, 11 auto-repaired via mirror failover) and [`YoMiTsuApp/yomitsu-originals`](https://github.com/YoMiTsuApp/yomitsu-originals) (cloud catalog for `YoMiTsu One Novel` & Creator CMS).
+- **Rust Core (`rust/` / `yomitsu_core`):** Standard `reqwest` (`rustls-tls`) DoH/proxy/failover client, Brave `adblock-rust` (`.dat` snapshot, `$redirect` surrogates, scriptlets, `WKContentRuleList` JSON), semantic detail & accordion/AJAX TOC scraper, 100+ language Google Translate with token-shielded glossary + 4-stage `koharu`/`MangaTranslator` comic translation pipeline, percentage-only (`0%–100%`) streaming loader + `jxl-oxide` + `.epub`/`.cbz`, and ChaCha20-Poly1305 encrypted backup vault.
 - **1 Central Hub + 6 Isolated Media Worlds:** `YoMiTsu Home` (`History`, `Wiki`, `[Animated Circular Portal]`, `Discussion`, `Settings`) launching strictly isolated `YoMiTsu One Novel`, `Novel`, `Comic` (`General`/`18+`), `Anime`, `Donghua`, and `Drama` worlds with cross-source deduplication & live source telemetry.
 - **Privacy, Shields, Trackers & Hidden 7-Tap CMS:** Universal `Hide 18+ Content` + `Auto-Incognito for 18+` (default ON), 5 themes (`Totoro`, `Dynamic`, `Expressive`, `Miku`, `Crimson Fox`) + AMOLED Pure Black, Brave/Floorp Shields UI, 7 trackers (`AniList`, `Kitsu`, `MAL`, `Shikimori`, `ComicK`, `MangaBaka`, `Hardcover`) + Discord RPC, and hidden 7-tap Creator CMS unlock in Settings → About.
 
@@ -44,7 +44,7 @@
 - **243 Sources across 7 Category Hubs** (`Novels: 29`, `Comics: 87`, `Donghua & Anime: 17`, `Drama: 17`, `Video & Creators: 6`, `Hentai Reading: 36`, `Hentai Streaming: 51`) with mirror failover, cross-source search, and **Hide Adult (18+) Sources** toggle.
 - **Seamless Comic Auto-Next Chapter** + **Offline `.epub` & `.cbz` Downloader**.
 - **Kotatsu-Style Grouped Settings**, **Appearance Themes (`AMOLED Black`, 5 Accents, Card Styles)**, and **Game-Like Statistics & 2026 Reading Wrap** (PNG export!).
-- **macOS `.dmg` (`xattr -cr /Applications/YoMiTsu.app`)** & **iOS AltStore/SideStore Feed:** `https://raw.githubusercontent.com/OneShadowAK/YoMiTsu/main/altstore-source.json`
+- **macOS `.dmg` (`xattr -cr /Applications/YoMiTsu.app`)** & **iOS AltStore/SideStore Feed:** `https://raw.githubusercontent.com/YoMiTsuApp/YoMiTsu/main/altstore-source.json`
 - Community & Security files: [SECURITY.md](SECURITY.md) • [CONTRIBUTING.md](CONTRIBUTING.md) • [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 ---
@@ -117,15 +117,15 @@ _\* Supports interactive **Verify in App** (`VerificationWebViewDialog`) when Cl
 
 ## Downloads &amp; Installation
 
-Get the latest release from [**GitHub Releases**](https://github.com/OneShadowAK/YoMiTsu/releases/latest):
+Get the latest release from [**GitHub Releases**](https://github.com/YoMiTsuApp/YoMiTsu/releases/latest):
 
 | Platform | Release Asset | Installation |
 | :--- | :--- | :--- |
 | **Android** | `yomitsu-android.apk` | Tap to install (updates seamlessly over older versions). Set Battery to **Unrestricted** under App Info for timely alerts. |
-| **Arch / Linux (x64)** | `yomitsu-linux-x64.tar.gz` | `tar -xzf yomitsu-linux-x64.tar.gz && ./bundle/qidian_tracker_app`. Closing minimizes to the system tray. |
-| **Windows (x64)** | `yomitsu-windows-x64.zip` | Unzip and launch `qidian_tracker_app.exe`. |
+| **Arch / Linux (x64)** | `yomitsu-linux-x64.tar.gz` | `tar -xzf yomitsu-linux-x64.tar.gz && ./bundle/YoMiTsu`. Closing minimizes to the system tray. |
+| **Windows (x64)** | `yomitsu-windows-x64.zip` | Unzip and launch `YoMiTsu.exe`. |
 | **macOS (Universal DMG)** | `yomitsu-macos.dmg` | Mount and drag `YoMiTsu.app` into `/Applications`. If Gatekeeper warns on ad-hoc signing, run `xattr -cr /Applications/YoMiTsu.app`. |
-| **iOS / iPadOS (AltStore / SideStore / Sideloadly)** | `yomitsu-ios-unsigned.ipa` | Add one-tap source feed `https://raw.githubusercontent.com/OneShadowAK/YoMiTsu/main/altstore-source.json` in **AltStore / SideStore**, or sideload the `.ipa` with **Sideloadly / TrollStore**. |
+| **iOS / iPadOS (AltStore / SideStore / Sideloadly)** | `yomitsu-ios-unsigned.ipa` | Add one-tap source feed `https://raw.githubusercontent.com/YoMiTsuApp/YoMiTsu/main/altstore-source.json` in **AltStore / SideStore**, or sideload the `.ipa` with **Sideloadly / TrollStore**. |
 
 ---
 
@@ -144,7 +144,7 @@ python3 scripts/generate_source_banners.py
 
 # Linux Desktop release bundle
 flutter build linux --release
-./build/linux/x64/release/bundle/qidian_tracker_app
+./build/linux/x64/release/bundle/YoMiTsu
 
 # Android release APK (signed if android/key.properties is present)
 ./build_apk.sh

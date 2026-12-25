@@ -232,7 +232,7 @@ def build_release_notes(
     lines.append('- **Linux (x64):** `yomitsu-linux-x64.tar.gz`')
     lines.append('- **Windows (x64):** `yomitsu-windows-x64.zip`')
     lines.append('- **macOS (Universal DMG):** `yomitsu-macos.dmg` — drag `YoMiTsu.app` into `/Applications`, then run `xattr -cr /Applications/YoMiTsu.app` if Gatekeeper warns')
-    lines.append('- **iOS / iPadOS (AltStore / SideStore / Sideloadly / TrollStore):** `yomitsu-ios-unsigned.ipa` or add feed `https://raw.githubusercontent.com/OneShadowAK/YoMiTsu/main/altstore-source.json`')
+    lines.append('- **iOS / iPadOS (AltStore / SideStore / Sideloadly / TrollStore):** `yomitsu-ios-unsigned.ipa` or add feed `https://raw.githubusercontent.com/YoMiTsuApp/YoMiTsu/main/altstore-source.json`')
     lines.append("")
     return "\n".join(lines)
 
@@ -281,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
                 if bm:
                     build_ver = bm.group(1)
             today = datetime.date.today().isoformat()
-            dl_url = f"https://github.com/OneShadowAK/YoMiTsu/releases/download/{version}/yomitsu-ios-unsigned.ipa"
+            dl_url = f"https://github.com/YoMiTsuApp/YoMiTsu/releases/download/{version}/yomitsu-ios-unsigned.ipa"
             summary = re.sub(r"[#*_`]+", "", notes).strip()[:320]
             apps = data.get("apps", [])
             if apps:

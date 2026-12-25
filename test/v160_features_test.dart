@@ -6,26 +6,26 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
-import 'package:qidian_tracker_app/data/repositories/tracker_repository.dart';
-import 'package:qidian_tracker_app/data/services/ad_block_service.dart';
-import 'package:qidian_tracker_app/data/services/anti_bot_http_client.dart';
-import 'package:qidian_tracker_app/data/services/app_update_service.dart';
-import 'package:qidian_tracker_app/data/services/catalogs/catalog_service.dart';
-import 'package:qidian_tracker_app/data/services/catalogs/source_registry.dart';
-import 'package:qidian_tracker_app/data/services/local_database_service.dart';
-import 'package:qidian_tracker_app/data/services/notification_service.dart';
-import 'package:qidian_tracker_app/data/services/parsers/verified_parsers.dart';
-import 'package:qidian_tracker_app/data/services/providers/anilist_provider.dart';
-import 'package:qidian_tracker_app/data/services/providers/universal_scraper_service.dart';
-import 'package:qidian_tracker_app/domain/models/media_type.dart';
-import 'package:qidian_tracker_app/ui/core/app_theme.dart';
-import 'package:qidian_tracker_app/ui/core/chapter_episode_list_view.dart';
-import 'package:qidian_tracker_app/ui/core/kotatsu_detail_scaffold.dart';
-import 'package:qidian_tracker_app/ui/features/tracker/view_models/tracker_view_model.dart';
-import 'package:qidian_tracker_app/ui/features/tracker/views/comic_reader_page.dart';
-import 'package:qidian_tracker_app/ui/features/tracker/views/episode_player_page.dart';
-import 'package:qidian_tracker_app/ui/features/tracker/views/history_tab.dart';
-import 'package:qidian_tracker_app/ui/features/tracker/views/novel_reader_page.dart';
+import 'package:yomitsu/data/repositories/tracker_repository.dart';
+import 'package:yomitsu/data/services/ad_block_service.dart';
+import 'package:yomitsu/data/services/anti_bot_http_client.dart';
+import 'package:yomitsu/data/services/app_update_service.dart';
+import 'package:yomitsu/data/services/catalogs/catalog_service.dart';
+import 'package:yomitsu/data/services/catalogs/source_registry.dart';
+import 'package:yomitsu/data/services/local_database_service.dart';
+import 'package:yomitsu/data/services/notification_service.dart';
+import 'package:yomitsu/data/services/parsers/verified_parsers.dart';
+import 'package:yomitsu/data/services/providers/anilist_provider.dart';
+import 'package:yomitsu/data/services/providers/universal_scraper_service.dart';
+import 'package:yomitsu/domain/models/media_type.dart';
+import 'package:yomitsu/ui/core/app_theme.dart';
+import 'package:yomitsu/ui/core/chapter_episode_list_view.dart';
+import 'package:yomitsu/ui/core/kotatsu_detail_scaffold.dart';
+import 'package:yomitsu/ui/features/tracker/view_models/tracker_view_model.dart';
+import 'package:yomitsu/ui/features/tracker/views/comic_reader_page.dart';
+import 'package:yomitsu/ui/features/tracker/views/episode_player_page.dart';
+import 'package:yomitsu/ui/features/tracker/views/history_tab.dart';
+import 'package:yomitsu/ui/features/tracker/views/novel_reader_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -172,12 +172,12 @@ void main() {
         jsonBody: jsonEncode({
           'tag_name': 'v1.6.0',
           'body': 'Notes',
-          'html_url': 'https://github.com/OneShadowAK/YoMiTsu/releases/tag/v1.6.0',
+          'html_url': 'https://github.com/YoMiTsuApp/YoMiTsu/releases/tag/v1.6.0',
           'assets': [
             {
               'name': 'yomitsu-macos.dmg',
               'browser_download_url':
-                  'https://github.com/OneShadowAK/YoMiTsu/releases/download/v1.6.0/yomitsu-macos.dmg',
+                  'https://github.com/YoMiTsuApp/YoMiTsu/releases/download/v1.6.0/yomitsu-macos.dmg',
             },
           ],
         }),

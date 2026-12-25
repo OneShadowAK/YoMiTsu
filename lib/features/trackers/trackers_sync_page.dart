@@ -2,7 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../core/bridge/komitsu_bridge.dart';
+import '../../core/bridge/yomitsu_bridge.dart';
 import '../../core/storage/secure_vault.dart';
 
 /// Anonymous Device Key Sync, Discord Rich Presence, and 7 External Trackers.
@@ -39,7 +39,7 @@ class _TrackersSyncPageState extends State<TrackersSyncPage> {
     final prefs = await SharedPreferences.getInstance();
     var key = await SecureVault.instance.read(SecureVault.keySyncDeviceKey);
     if (key == null || key.isEmpty) {
-      key = KomitsuBridge.instance.generateDeviceKey();
+      key = YoMiTsuBridge.instance.generateDeviceKey();
       await SecureVault.instance.write(SecureVault.keySyncDeviceKey, key);
     }
     if (!mounted) return;
@@ -121,7 +121,7 @@ class _TrackersSyncPageState extends State<TrackersSyncPage> {
                       const SizedBox(width: 8),
                       TextButton(
                         onPressed: () async {
-                          final fresh = KomitsuBridge.instance.generateDeviceKey();
+                          final fresh = YoMiTsuBridge.instance.generateDeviceKey();
                           await SecureVault.instance
                               .write(SecureVault.keySyncDeviceKey, fresh);
                           if (mounted) setState(() => _deviceKey = fresh);

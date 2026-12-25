@@ -1,12 +1,12 @@
 use std::fs;
 use std::path::Path;
 
-use komitsu_core::adblock::{AdblockEngine, ShieldsLevel};
-use komitsu_core::crypto_sync::{decrypt_backup, encrypt_backup, generate_device_key};
-use komitsu_core::media::{build_cbz_bytes, build_epub_bytes, compute_stream_percent, detect_border_crop, EpubChapterInput};
-use komitsu_core::net::{apply_image_proxy, detect_challenge, NetConfig};
-use komitsu_core::scraper::{extract_semantic_detail, extract_toc_chapters, parse_sources_bundle};
-use komitsu_core::translator::{
+use yomitsu_core::adblock::{AdblockEngine, ShieldsLevel};
+use yomitsu_core::crypto_sync::{decrypt_backup, encrypt_backup, generate_device_key};
+use yomitsu_core::media::{build_cbz_bytes, build_epub_bytes, compute_stream_percent, detect_border_crop, EpubChapterInput};
+use yomitsu_core::net::{apply_image_proxy, detect_challenge, NetConfig};
+use yomitsu_core::scraper::{extract_semantic_detail, extract_toc_chapters, parse_sources_bundle};
+use yomitsu_core::translator::{
     apply_glossary_shields, restore_glossary_shields, run_comic_translation_pipeline,
     ComicTranslationConfig, GlossaryEntry, SUPPORTED_LANGUAGES,
 };
@@ -161,7 +161,7 @@ fn net_helpers_and_source_bundle_audit() {
 
     let candidates = [
         Path::new("../assets/sources_bundle.json"),
-        Path::new("../../komitsu-parsers/sources_bundle.json"),
+        Path::new("../../yomitsu-parsers/sources_bundle.json"),
     ];
     for path in candidates {
         if path.exists() {

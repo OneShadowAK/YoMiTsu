@@ -1,8 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/bridge/komitsu_bridge.dart';
+import '../../core/bridge/yomitsu_bridge.dart';
+import '../../core/config/github_config.dart';
 import '../../core/security/security_gatekeeper.dart';
-import '../../core/theme/komitsu_themes.dart';
+import '../../core/theme/yomitsu_themes.dart';
 import '../creator_cms/creator_cms_dashboard.dart';
 import '../home_hub/ota_sources_service.dart';
 import '../trackers/trackers_sync_page.dart';
@@ -13,13 +16,13 @@ class GlobalSettingsV3Page extends StatefulWidget {
   const GlobalSettingsV3Page({
     super.key,
     required this.onPaletteChanged,
-    this.activePalette = KoMitsuPalette.crimsonFox,
+    this.activePalette = YoMiTsuPalette.crimsonFox,
     this.amoledEnabled = false,
     this.onAmoledChanged,
   });
 
-  final KoMitsuPalette activePalette;
-  final ValueChanged<KoMitsuPalette> onPaletteChanged;
+  final YoMiTsuPalette activePalette;
+  final ValueChanged<YoMiTsuPalette> onPaletteChanged;
   final bool amoledEnabled;
   final ValueChanged<bool>? onAmoledChanged;
 
@@ -110,7 +113,7 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: KoMitsuPalette.values
+                    children: YoMiTsuPalette.values
                         .map(
                           (p) => ChoiceChip(
                             label: Text(p.label),
@@ -156,7 +159,7 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
             tile: ListTile(
               leading: const Icon(Icons.shield_rounded),
               title: const Text('Brave / Floorp Shields & Network'),
-              subtitle: Text('Backend: ${KomitsuBridge.instance.backendLabel}'),
+              subtitle: Text('Backend: ${YoMiTsuBridge.instance.backendLabel}'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.push(
                 context,
@@ -239,6 +242,39 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
                 },
               ),
               onTap: _handleAboutTap,
+            ),
+          ),
+          (
+            search: 'contact dmca support email copyright takedown help yomitsu.app@gmail.com',
+            tile: ListTile(
+              key: const Key('settings_contact_dmca_tile'),
+              leading: const Icon(Icons.mail_outline_rounded),
+              title: const Text('Contact & DMCA / Support'),
+              subtitle: const Text(GitHubConfig.contactEmail),
+              trailing: IconButton(
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                tooltip: 'Copy email address',
+                onPressed: () async {
+                  await Clipboard.setData(
+                    const ClipboardData(text: GitHubConfig.contactEmail),
+                  );
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Copied ${GitHubConfig.contactEmail}'),
+                      ),
+                    );
+                  }
+                },
+              ),
+              onTap: () => launchUrl(
+                Uri(
+                  scheme: 'mailto',
+                  path: GitHubConfig.contactEmail,
+                  queryParameters: {'subject': 'YoMiTsu Support / DMCA Inquiry'},
+                ),
+                mode: LaunchMode.externalApplication,
+              ),
             ),
           ),
         ];

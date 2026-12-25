@@ -13,4 +13,4 @@ We pledge to make participation in **YoMiTsu** a harassment-free experience for 
 - Posting malicious links, pirated credentials, or intentionally bypassing security controls.
 
 ## Enforcement
-Maintainers (`OneShadowAK`) may remove, edit, or close comments, issues, or pull requests that violate this Code of Conduct. Report concerns via GitHub Issues or Private Security Reporting.
+Maintainers (`YoMiTsuApp`) may remove, edit, or close comments, issues, or pull requests that violate this Code of Conduct. Report concerns via GitHub Issues or Private Security Reporting.

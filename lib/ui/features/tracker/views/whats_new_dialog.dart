@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../core/github_config.dart';
+import '../../../../core/config/github_config.dart';
 import '../../../../data/services/app_update_service.dart';
 import '../../../core/formatted_markdown_view.dart';
 

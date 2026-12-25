@@ -1,13 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:qidian_tracker_app/data/services/providers/anilist_provider.dart';
-import 'package:qidian_tracker_app/data/services/providers/custom_html_provider.dart';
-import 'package:qidian_tracker_app/data/services/providers/mangadex_provider.dart';
-import 'package:qidian_tracker_app/data/services/providers/rss_provider.dart';
-import 'package:qidian_tracker_app/data/services/providers/series_identifier.dart';
-import 'package:qidian_tracker_app/data/services/providers/smart_web_provider.dart';
-import 'package:qidian_tracker_app/domain/models/media_type.dart';
+import 'package:yomitsu/data/services/providers/anilist_provider.dart';
+import 'package:yomitsu/data/services/providers/custom_html_provider.dart';
+import 'package:yomitsu/data/services/providers/mangadex_provider.dart';
+import 'package:yomitsu/data/services/providers/rss_provider.dart';
+import 'package:yomitsu/data/services/providers/series_identifier.dart';
+import 'package:yomitsu/data/services/providers/smart_web_provider.dart';
+import 'package:yomitsu/domain/models/media_type.dart';
 
 void main() {
   group('classifySeriesInput', () {

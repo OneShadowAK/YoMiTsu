@@ -11,4 +11,4 @@ PRODUCT_NAME = YoMiTsu
 PRODUCT_BUNDLE_IDENTIFIER = com.qidiantracker.qidianTrackerApp
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.qidiantracker. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 YoMiTsu. All rights reserved.

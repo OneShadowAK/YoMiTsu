@@ -139,16 +139,16 @@ pub fn validate_net_config(config_json: String) -> Result<NetConfig, String> {
 }
 
 /// C-ABI entry point returning a heap-allocated JSON string describing core capabilities.
-/// Callers must release the returned pointer using [`komitsu_free_string`].
+/// Callers must release the returned pointer using [`yomitsu_free_string`].
 #[no_mangle]
-pub extern "C" fn komitsu_capabilities_json() -> *mut c_char {
+pub extern "C" fn yomitsu_capabilities_json() -> *mut c_char {
     let json = serde_json::to_string(&get_core_capabilities()).unwrap_or_else(|_| "{}".to_string());
     CString::new(json).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
 /// C-ABI percentage-only progress helper (never returns byte strings).
 #[no_mangle]
-pub extern "C" fn komitsu_stream_percent(
+pub extern "C" fn yomitsu_stream_percent(
     bytes_received: u64,
     content_length: u64,
     rolling_avg_bytes: u64,
@@ -158,12 +158,12 @@ pub extern "C" fn komitsu_stream_percent(
     compute_stream_percent(bytes_received, cl, rolling_avg_bytes, is_finished)
 }
 
-/// Releases a C string previously returned by `komitsu_*`.
+/// Releases a C string previously returned by `yomitsu_*`.
 ///
 /// # Safety
 /// `ptr` must be null or a valid pointer returned by `CString::into_raw` from this crate.
 #[no_mangle]
-pub unsafe extern "C" fn komitsu_free_string(ptr: *mut c_char) {
+pub unsafe extern "C" fn yomitsu_free_string(ptr: *mut c_char) {
     if !ptr.is_null() {
         let _ = unsafe { CString::from_raw(ptr) };
     }
@@ -174,7 +174,7 @@ pub unsafe extern "C" fn komitsu_free_string(ptr: *mut c_char) {
 /// # Safety
 /// `body_ptr` must be null or a valid NUL-terminated UTF-8 C string.
 #[no_mangle]
-pub unsafe extern "C" fn komitsu_detect_challenge(status_code: u16, body_ptr: *const c_char) -> bool {
+pub unsafe extern "C" fn yomitsu_detect_challenge(status_code: u16, body_ptr: *const c_char) -> bool {
     if body_ptr.is_null() {
         return detect_challenge(status_code, "");
     }

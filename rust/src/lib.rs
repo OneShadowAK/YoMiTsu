@@ -1,4 +1,4 @@
-//! `komitsu_core` — Hybrid Rust engine for YoMiTsu / KoMitsu v3.0.
+//! `yomitsu_core` — Hybrid Rust engine for YoMiTsu v3.0.
 //!
 //! Modules:
 //! - [`net`]: Standard `rustls` HTTP client with DoH, HTTP/SOCKS5 proxy, image optimization proxy,

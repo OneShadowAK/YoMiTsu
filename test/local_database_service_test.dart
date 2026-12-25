@@ -3,12 +3,12 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
-import 'package:qidian_tracker_app/data/services/local_database_service.dart';
-import 'package:qidian_tracker_app/data/services/translation_service.dart';
-import 'package:qidian_tracker_app/domain/models/app_settings.dart';
-import 'package:qidian_tracker_app/domain/models/chapter_release.dart';
-import 'package:qidian_tracker_app/domain/models/media_type.dart';
-import 'package:qidian_tracker_app/domain/models/scrape_result.dart';
+import 'package:yomitsu/data/services/local_database_service.dart';
+import 'package:yomitsu/data/services/translation_service.dart';
+import 'package:yomitsu/domain/models/app_settings.dart';
+import 'package:yomitsu/domain/models/chapter_release.dart';
+import 'package:yomitsu/domain/models/media_type.dart';
+import 'package:yomitsu/domain/models/scrape_result.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {

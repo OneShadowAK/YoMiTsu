@@ -7,23 +7,23 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
-import 'package:qidian_tracker_app/data/repositories/tracker_repository.dart';
-import 'package:qidian_tracker_app/data/services/ad_block_service.dart';
-import 'package:qidian_tracker_app/data/services/anti_bot_http_client.dart';
-import 'package:qidian_tracker_app/data/services/app_update_service.dart';
-import 'package:qidian_tracker_app/data/services/catalogs/source_registry.dart';
-import 'package:qidian_tracker_app/data/services/isolate_parser_runner.dart';
-import 'package:qidian_tracker_app/data/services/local_database_service.dart';
-import 'package:qidian_tracker_app/data/services/notification_service.dart';
-import 'package:qidian_tracker_app/data/services/offline_download_service.dart';
-import 'package:qidian_tracker_app/data/services/providers/universal_scraper_service.dart';
-import 'package:qidian_tracker_app/data/services/qidian_parser.dart';
-import 'package:qidian_tracker_app/domain/models/media_type.dart';
-import 'package:qidian_tracker_app/domain/models/reading_stats.dart';
-import 'package:qidian_tracker_app/ui/core/app_theme.dart';
-import 'package:qidian_tracker_app/ui/features/stats/statistics_wrapped_page.dart';
-import 'package:qidian_tracker_app/ui/features/tracker/view_models/tracker_view_model.dart';
-import 'package:qidian_tracker_app/ui/features/tracker/views/tracker_home_page.dart';
+import 'package:yomitsu/data/repositories/tracker_repository.dart';
+import 'package:yomitsu/data/services/ad_block_service.dart';
+import 'package:yomitsu/data/services/anti_bot_http_client.dart';
+import 'package:yomitsu/data/services/app_update_service.dart';
+import 'package:yomitsu/data/services/catalogs/source_registry.dart';
+import 'package:yomitsu/data/services/isolate_parser_runner.dart';
+import 'package:yomitsu/data/services/local_database_service.dart';
+import 'package:yomitsu/data/services/notification_service.dart';
+import 'package:yomitsu/data/services/offline_download_service.dart';
+import 'package:yomitsu/data/services/providers/universal_scraper_service.dart';
+import 'package:yomitsu/data/services/qidian_parser.dart';
+import 'package:yomitsu/domain/models/media_type.dart';
+import 'package:yomitsu/domain/models/reading_stats.dart';
+import 'package:yomitsu/ui/core/app_theme.dart';
+import 'package:yomitsu/ui/features/stats/statistics_wrapped_page.dart';
+import 'package:yomitsu/ui/features/tracker/view_models/tracker_view_model.dart';
+import 'package:yomitsu/ui/features/tracker/views/tracker_home_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -141,7 +141,7 @@ void main() {
       final dl = OfflineDownloadService();
       final epubBytes = dl.buildEpubBytes(
         title: 'Test Novel',
-        author: 'OneShadowAK',
+        author: 'YoMiTsuApp',
         chapters: const [
           EpubChapterPayload(
             title: 'Chapter 1',
@@ -292,7 +292,7 @@ void main() {
             jsonEncode({
               'tag_name': 'v9.9.9',
               'body': 'Major test release',
-              'html_url': 'https://github.com/OneShadowAK/YoMiTsu/releases/tag/v9.9.9',
+              'html_url': 'https://github.com/YoMiTsuApp/YoMiTsu/releases/tag/v9.9.9',
               'assets': [
                 {
                   'name': 'yomitsu-linux-x64.tar.gz',

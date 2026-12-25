@@ -4,14 +4,14 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
-import '../bridge/komitsu_bridge.dart';
+import '../bridge/yomitsu_bridge.dart';
 
 /// Encrypted local vault storing sensitive user secrets (Device Key, optional
 /// 7-tap Creator CMS Admin PAT, external tracker tokens, discussion identity key).
 ///
 /// Values are persisted outside SharedPreferences in a dedicated vault file
 /// (`0600` POSIX permissions) using the device-key envelope (and ChaCha20-Poly1305
-/// when native `libkomitsu_core` is linked). Secrets are never printed to logs.
+/// when native `libyomitsu_core` is linked). Secrets are never printed to logs.
 class SecureVault {
   SecureVault._();
   static final SecureVault instance = SecureVault._();
@@ -33,15 +33,15 @@ class SecureVault {
     if (await keyFile.exists()) {
       _vaultKey = (await keyFile.readAsString()).trim();
     } else {
-      _vaultKey = KomitsuBridge.instance.generateDeviceKey();
+      _vaultKey = YoMiTsuBridge.instance.generateDeviceKey();
       await keyFile.writeAsString(_vaultKey!, flush: true);
     }
-    _vaultFile = File(p.join(dir.path, '.komitsu_vault.enc'));
+    _vaultFile = File(p.join(dir.path, '.yomitsu_vault.enc'));
     if (await _vaultFile!.exists()) {
       try {
         final raw = await _vaultFile!.readAsString();
         final decoded =
-            KomitsuBridge.instance.decodeDevicePayload(raw, _vaultKey!);
+            YoMiTsuBridge.instance.decodeDevicePayload(raw, _vaultKey!);
         final map = jsonDecode(decoded) as Map<String, dynamic>;
         _cache = map.map((k, v) => MapEntry(k, v.toString()));
       } catch (_) {
@@ -78,7 +78,7 @@ class SecureVault {
   Future<void> _persist() async {
     final jsonStr = jsonEncode(_cache ?? {});
     final encoded =
-        KomitsuBridge.instance.encodeDevicePayload(jsonStr, _vaultKey ?? '');
+        YoMiTsuBridge.instance.encodeDevicePayload(jsonStr, _vaultKey ?? '');
     await _vaultFile!.writeAsString(encoded, flush: true);
   }
 }

@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/bridge/komitsu_bridge.dart';
+import '../../core/bridge/yomitsu_bridge.dart';
 
 /// Multi-language Novel Translator & Custom Glossary Manager sheet.
 class NovelTranslatorSheet extends StatefulWidget {
@@ -75,7 +75,7 @@ class _NovelTranslatorSheetState extends State<NovelTranslatorSheet> {
                 decoration: const InputDecoration(
                   labelText: 'Google Translate Target Language (100+)',
                 ),
-                items: kKomitsuSupportedLanguages
+                items: kYoMiTsuSupportedLanguages
                     .map(
                       (l) => DropdownMenuItem(
                         value: l.code,

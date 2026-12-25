@@ -1,29 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 
 /// v3.0 color palettes matching the unified appearance specification.
-enum KoMitsuPalette {
+enum YoMiTsuPalette {
   totoro('totoro', 'Totoro', Color(0xFF4ADE80), Color(0xFF1E3A2F)),
   dynamic('dynamic', 'Dynamic', Color(0xFF60A5FA), Color(0xFF1E293B)),
   expressive('expressive', 'Expressive', Color(0xFFA78BFA), Color(0xFF2E1065)),
   miku('miku', 'Miku', Color(0xFF2DD4BF), Color(0xFF042F2E)),
   crimsonFox('crimson_fox', 'Crimson Fox', Color(0xFFF43F5E), Color(0xFF3F121D));
 
-  const KoMitsuPalette(this.dbValue, this.label, this.primary, this.tint);
+  const YoMiTsuPalette(this.dbValue, this.label, this.primary, this.tint);
   final String dbValue;
   final String label;
   final Color primary;
   final Color tint;
 
-  static KoMitsuPalette fromDb(String? raw) => values.firstWhere(
+  static YoMiTsuPalette fromDb(String? raw) => values.firstWhere(
         (p) => p.dbValue == raw,
-        orElse: () => KoMitsuPalette.crimsonFox,
+        orElse: () => YoMiTsuPalette.crimsonFox,
       );
 }
 
-/// Builds light, dark, and AMOLED themes from a [KoMitsuPalette].
-abstract final class KoMitsuThemeFactory {
+/// Builds light, dark, and AMOLED themes from a [YoMiTsuPalette].
+abstract final class YoMiTsuThemeFactory {
   static ThemeData build({
-    required KoMitsuPalette palette,
+    required YoMiTsuPalette palette,
     required Brightness brightness,
     bool amoled = false,
   }) {

@@ -6,7 +6,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 /// 100+ target language codes matching `rust/src/translator/mod.rs`.
-const List<({String code, String name})> kKomitsuSupportedLanguages = [
+const List<({String code, String name})> kYoMiTsuSupportedLanguages = [
   (code: 'en', name: 'English'),
   (code: 'zh-CN', name: 'Chinese (Simplified)'),
   (code: 'zh-TW', name: 'Chinese (Traditional)'),
@@ -163,14 +163,14 @@ typedef _StreamPercentDart = int Function(
   bool isFinished,
 );
 
-/// Hybrid Flutter↔Rust bridge backed by `libkomitsu_core` when compiled and
+/// Hybrid Flutter↔Rust bridge backed by `libyomitsu_core` when compiled and
 /// falling back seamlessly to exact-parity pure-Dart implementations otherwise.
-class KomitsuBridge {
-  KomitsuBridge._() {
+class YoMiTsuBridge {
+  YoMiTsuBridge._() {
     _tryOpenNativeLibrary();
   }
 
-  static final KomitsuBridge instance = KomitsuBridge._();
+  static final YoMiTsuBridge instance = YoMiTsuBridge._();
 
   ffi.DynamicLibrary? _dylib;
   _StreamPercentDart? _nativeStreamPercent;
@@ -180,10 +180,10 @@ class KomitsuBridge {
   void _tryOpenNativeLibrary() {
     try {
       final libName = Platform.isWindows
-          ? 'komitsu_core.dll'
+          ? 'yomitsu_core.dll'
           : Platform.isMacOS || Platform.isIOS
-              ? 'libkomitsu_core.dylib'
-              : 'libkomitsu_core.so';
+              ? 'libyomitsu_core.dylib'
+              : 'libyomitsu_core.so';
       final candidates = <String>[
         libName,
         'rust/target/release/$libName',
@@ -194,7 +194,7 @@ class KomitsuBridge {
           final lib = ffi.DynamicLibrary.open(path);
           _nativeStreamPercent = lib
               .lookupFunction<_StreamPercentNative, _StreamPercentDart>(
-                'komitsu_stream_percent',
+                'yomitsu_stream_percent',
               );
           _dylib = lib;
           return;
@@ -295,7 +295,7 @@ class KomitsuBridge {
   /// Simple portable XOR+base64 payload envelope for offline sync tests when native Rust `.so` is absent.
   /// Native builds use `ChaCha20-Poly1305` inside `rust/src/crypto_sync/mod.rs`.
   String encodeDevicePayload(String plaintextJson, String deviceKey) {
-    final keyBytes = utf8.encode(deviceKey.isEmpty ? 'komitsu-default' : deviceKey);
+    final keyBytes = utf8.encode(deviceKey.isEmpty ? 'yomitsu-default' : deviceKey);
     final pt = utf8.encode(plaintextJson);
     final out = List<int>.generate(
       pt.length,
@@ -305,7 +305,7 @@ class KomitsuBridge {
   }
 
   String decodeDevicePayload(String encodedB64, String deviceKey) {
-    final keyBytes = utf8.encode(deviceKey.isEmpty ? 'komitsu-default' : deviceKey);
+    final keyBytes = utf8.encode(deviceKey.isEmpty ? 'yomitsu-default' : deviceKey);
     final raw = base64Decode(encodedB64.trim());
     final out = List<int>.generate(
       raw.length,
@@ -315,6 +315,6 @@ class KomitsuBridge {
   }
 
   String get backendLabel => isNativeRustLoaded
-      ? 'Native Rust (komitsu_core)'
+      ? 'Native Rust (yomitsu_core)'
       : 'Pure Dart Fallback (CI enables Rust FFI)';
 }

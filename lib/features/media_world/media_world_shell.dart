@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/bridge/komitsu_bridge.dart';
-import '../../core/github_config.dart';
+import '../../core/bridge/yomitsu_bridge.dart';
+import '../../core/config/github_config.dart';
 import '../../core/security/security_gatekeeper.dart';
 import '../../data/services/catalogs/source_registry.dart';
 import '../../domain/models/novel.dart';

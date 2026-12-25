@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:qidian_tracker_app/data/services/qidian_parser.dart';
-import 'package:qidian_tracker_app/domain/models/scrape_result.dart';
+import 'package:yomitsu/data/services/qidian_parser.dart';
+import 'package:yomitsu/domain/models/scrape_result.dart';
 
 void main() {
   group('parseQidianBookId', () {

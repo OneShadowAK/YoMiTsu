@@ -1090,29 +1090,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "komitsu_core"
-version = "3.0.0"
-dependencies = [
- "adblock",
- "base64 0.22.1",
- "chacha20poly1305",
- "hex",
- "image",
- "jxl-oxide",
- "rand 0.8.8",
- "regex",
- "reqwest",
- "rmp",
- "scraper",
- "serde",
- "serde_json",
- "sha2",
- "tokio",
- "url",
- "zip",
-]
-
-[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2481,6 +2458,29 @@ dependencies = [
  "quote",
  "syn 3.0.10",
  "synstructure",
+]
+
+[[package]]
+name = "yomitsu_core"
+version = "3.0.0"
+dependencies = [
+ "adblock",
+ "base64 0.22.1",
+ "chacha20poly1305",
+ "hex",
+ "image",
+ "jxl-oxide",
+ "rand 0.8.8",
+ "regex",
+ "reqwest",
+ "rmp",
+ "scraper",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "url",
+ "zip",
 ]
 
 [[package]]

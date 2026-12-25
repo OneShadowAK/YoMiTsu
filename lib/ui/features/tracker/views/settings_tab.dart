@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../../../core/github_config.dart';
+import '../../../../core/config/github_config.dart';
 import '../../../../data/services/ad_block_service.dart';
 import '../../../../data/services/catalogs/source_registry.dart';
 import '../../../../data/services/system_bridge.dart';

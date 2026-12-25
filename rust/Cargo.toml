@@ -1,12 +1,12 @@
 [package]
-name = "komitsu_core"
+name = "yomitsu_core"
 version = "3.0.0"
 edition = "2021"
-description = "Core Rust engine for YoMiTsu / KoMitsu v3.0 (net, adblock-rust, scraper, translator, media, crypto_sync)"
+description = "Core Rust engine for YoMiTsu v3.0 (net, adblock-rust, scraper, translator, media, crypto_sync)"
 license = "MIT"
 
 [lib]
-name = "komitsu_core"
+name = "yomitsu_core"
 crate-type = ["lib", "cdylib"]
 
 [dependencies]

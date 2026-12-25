@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/bridge/komitsu_bridge.dart';
+import '../../core/bridge/yomitsu_bridge.dart';
 import '../../data/services/ad_block_service.dart';
 
 /// Brave / Floorp-grade Shields Quick-Panel & Filter Lists Manager.

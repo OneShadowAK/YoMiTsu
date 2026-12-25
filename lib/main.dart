@@ -16,7 +16,7 @@ import 'data/services/notification_service.dart';
 import 'data/services/providers/universal_scraper_service.dart';
 import 'data/services/translation_service.dart';
 import 'domain/models/app_settings.dart';
-import 'core/theme/komitsu_themes.dart';
+import 'core/theme/yomitsu_themes.dart';
 import 'features/home_hub/yomitsu_home_shell.dart';
 import 'ui/core/app_theme.dart';
 import 'ui/features/splash/yomitsu_launch_screen.dart';
@@ -71,7 +71,7 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
   final List<tray.MenuItem> _menuItems = [];
   bool _trayReady = false;
   bool _isQuitting = false;
-  KoMitsuPalette _v3Palette = KoMitsuPalette.crimsonFox;
+  YoMiTsuPalette _v3Palette = YoMiTsuPalette.crimsonFox;
   bool _v3Amoled = false;
 
   @override
@@ -256,7 +256,7 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
             cardStyle: s.cardStyle,
           ),
           darkTheme: _v3Amoled
-              ? KoMitsuThemeFactory.build(
+              ? YoMiTsuThemeFactory.build(
                   palette: _v3Palette,
                   brightness: Brightness.dark,
                   amoled: true,

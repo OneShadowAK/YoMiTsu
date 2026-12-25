@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../core/bridge/komitsu_bridge.dart';
+import '../../core/bridge/yomitsu_bridge.dart';
 import '../../core/storage/secure_vault.dart';
 
 class DiscussionMessage {
@@ -83,7 +83,7 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
       author: 'Audit Bot',
       badge: 'Telemetry',
       body:
-          'v3.0 source audit complete: 243 sources migrated to komitsu-parsers/sources_bundle.json (148 live, 11 auto-repaired via mirror failover).',
+          'v3.0 source audit complete: 243 sources migrated to yomitsu-parsers/sources_bundle.json (148 live, 11 auto-repaired via mirror failover).',
       timestamp: 'Now',
     ),
   ];
@@ -106,7 +106,7 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
     final rawMsgs = prefs.getString(_kMessages);
     var idKey = await SecureVault.instance.read(SecureVault.keyDiscussionIdentity);
     if (idKey == null || idKey.isEmpty) {
-      idKey = KomitsuBridge.instance.generateDeviceKey();
+      idKey = YoMiTsuBridge.instance.generateDeviceKey();
       await SecureVault.instance.write(SecureVault.keyDiscussionIdentity, idKey);
     }
     if (!mounted) return;
@@ -185,7 +185,7 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
           ),
           TextButton(
             onPressed: () async {
-              final fresh = KomitsuBridge.instance.generateDeviceKey();
+              final fresh = YoMiTsuBridge.instance.generateDeviceKey();
               await SecureVault.instance
                   .write(SecureVault.keyDiscussionIdentity, fresh);
               if (mounted) setState(() => _identityKey = fresh);

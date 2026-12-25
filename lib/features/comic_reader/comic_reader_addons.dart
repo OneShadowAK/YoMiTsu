@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/bridge/komitsu_bridge.dart';
+import '../../core/bridge/yomitsu_bridge.dart';
 
 /// Strict percentage-only (`0%` to `100%`) page loader pill.
 /// NEVER formats or displays KB, MB, or transfer speeds anywhere in the comic reader UI.
@@ -316,7 +316,7 @@ class _ComicTranslatorHudSheetState extends State<ComicTranslatorHudSheet> {
               DropdownButtonFormField<String>(
                 initialValue: _lang,
                 decoration: const InputDecoration(labelText: 'Target Language (100+)'),
-                items: kKomitsuSupportedLanguages
+                items: kYoMiTsuSupportedLanguages
                     .map(
                       (l) => DropdownMenuItem(
                         value: l.code,

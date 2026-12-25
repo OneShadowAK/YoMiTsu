@@ -10,7 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pub_semver/pub_semver.dart';
 
-import '../../core/github_config.dart';
+import '../../core/config/github_config.dart';
 import 'system_bridge.dart';
 
 enum UpdatePlatform { android, linux, windows, macos, ios }

@@ -3,11 +3,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as html_parser;
-import 'package:qidian_tracker_app/data/services/catalogs/catalog_service.dart';
-import 'package:qidian_tracker_app/data/services/catalogs/source_registry.dart';
-import 'package:qidian_tracker_app/data/services/html_image_extractor.dart';
-import 'package:qidian_tracker_app/data/services/parsers/verified_parsers.dart';
-import 'package:qidian_tracker_app/ui/core/cover_image.dart';
+import 'package:yomitsu/data/services/catalogs/catalog_service.dart';
+import 'package:yomitsu/data/services/catalogs/source_registry.dart';
+import 'package:yomitsu/data/services/html_image_extractor.dart';
+import 'package:yomitsu/data/services/parsers/verified_parsers.dart';
+import 'package:yomitsu/ui/core/cover_image.dart';
 
 void main() {
   group('SourceRegistry & Halftone Banners', () {

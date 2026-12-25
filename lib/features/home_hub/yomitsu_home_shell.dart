@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/security/security_gatekeeper.dart';
-import '../../core/theme/komitsu_themes.dart';
+import '../../core/theme/yomitsu_themes.dart';
 import '../../ui/features/stats/statistics_wrapped_page.dart';
 import '../../ui/features/tracker/view_models/tracker_view_model.dart';
 import '../../ui/features/tracker/views/history_tab.dart';
@@ -28,8 +28,8 @@ class YoMiTsuHomeShell extends StatefulWidget {
   });
 
   final TrackerViewModel viewModel;
-  final KoMitsuPalette activePalette;
-  final ValueChanged<KoMitsuPalette> onPaletteChanged;
+  final YoMiTsuPalette activePalette;
+  final ValueChanged<YoMiTsuPalette> onPaletteChanged;
   final bool amoledEnabled;
   final ValueChanged<bool> onAmoledChanged;
 

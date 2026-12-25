@@ -1,5 +1,5 @@
 name: Source Issue
-description: Report a broken, migrated, or missing source in komitsu-parsers
+description: Report a broken, migrated, or missing source in yomitsu-parsers
 labels: ["source", "parsers"]
 body:
   - type: input

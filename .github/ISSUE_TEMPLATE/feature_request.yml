@@ -1,5 +1,5 @@
 name: Feature Request
-description: Suggest an enhancement for YoMiTsu (KoMitsu)
+description: Suggest an enhancement for YoMiTsu
 labels: ["enhancement"]
 body:
   - type: dropdown

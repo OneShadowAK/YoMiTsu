@@ -2,18 +2,18 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:qidian_tracker_app/core/bridge/komitsu_bridge.dart';
-import 'package:qidian_tracker_app/core/security/security_gatekeeper.dart';
-import 'package:qidian_tracker_app/core/storage/lru_pages_cache.dart';
-import 'package:qidian_tracker_app/core/theme/komitsu_themes.dart';
-import 'package:qidian_tracker_app/domain/models/media_type.dart';
-import 'package:qidian_tracker_app/domain/models/novel.dart';
-import 'package:qidian_tracker_app/features/comic_reader/comic_reader_addons.dart';
-import 'package:qidian_tracker_app/features/creator_cms/creator_cms_dashboard.dart';
-import 'package:qidian_tracker_app/features/home_hub/global_settings_v3_page.dart';
-import 'package:qidian_tracker_app/features/media_world/media_world_shell.dart';
-import 'package:qidian_tracker_app/features/portal/animated_portal_carousel.dart';
-import 'package:qidian_tracker_app/features/portal/media_world_kind.dart';
+import 'package:yomitsu/core/bridge/yomitsu_bridge.dart';
+import 'package:yomitsu/core/security/security_gatekeeper.dart';
+import 'package:yomitsu/core/storage/lru_pages_cache.dart';
+import 'package:yomitsu/core/theme/yomitsu_themes.dart';
+import 'package:yomitsu/domain/models/media_type.dart';
+import 'package:yomitsu/domain/models/novel.dart';
+import 'package:yomitsu/features/comic_reader/comic_reader_addons.dart';
+import 'package:yomitsu/features/creator_cms/creator_cms_dashboard.dart';
+import 'package:yomitsu/features/home_hub/global_settings_v3_page.dart';
+import 'package:yomitsu/features/media_world/media_world_shell.dart';
+import 'package:yomitsu/features/portal/animated_portal_carousel.dart';
+import 'package:yomitsu/features/portal/media_world_kind.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -23,9 +23,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('KomitsuBridge & Ephemeral LRU Cache', () {
+  group('YoMiTsuBridge & Ephemeral LRU Cache', () {
     test('percentage-only progress respects 99% and 95% asymptotic caps', () {
-      final b = KomitsuBridge.instance;
+      final b = YoMiTsuBridge.instance;
       expect(b.computeImageProgressPercent(bytesReceived: 0, contentLength: 1000), 0);
       expect(b.computeImageProgressPercent(bytesReceived: 500, contentLength: 1000), 50);
       expect(b.computeImageProgressPercent(bytesReceived: 1000, contentLength: 1000), 99);
@@ -46,8 +46,8 @@ void main() {
     });
 
     test('supports 100+ Google Translate target languages and glossary token protection', () {
-      expect(kKomitsuSupportedLanguages.length, greaterThanOrEqualTo(100));
-      final b = KomitsuBridge.instance;
+      expect(kYoMiTsuSupportedLanguages.length, greaterThanOrEqualTo(100));
+      final b = YoMiTsuBridge.instance;
       const rules = [
         GlossaryRule(sourceTerm: 'Qi Condensation', targetTerm: 'Qi Refinement'),
       ];
@@ -74,7 +74,7 @@ void main() {
     });
 
     test('device key & backup envelope round-trip', () {
-      final b = KomitsuBridge.instance;
+      final b = YoMiTsuBridge.instance;
       final key = b.generateDeviceKey();
       expect(key.length, 64);
       final enc = b.encodeDevicePayload('{"ok":true}', key);
@@ -82,7 +82,7 @@ void main() {
     });
 
     test('challenge detector flags Turnstile/Cloudflare cleanly', () {
-      final b = KomitsuBridge.instance;
+      final b = YoMiTsuBridge.instance;
       expect(b.detectChallenge(403, 'Checking your browser - Cloudflare'), isTrue);
       expect(b.detectChallenge(200, '<html>Regular catalog</html>'), isFalse);
     });
@@ -154,8 +154,8 @@ void main() {
       var returnedHome = false;
       await tester.pumpWidget(
         MaterialApp(
-          theme: KoMitsuThemeFactory.build(
-            palette: KoMitsuPalette.crimsonFox,
+          theme: YoMiTsuThemeFactory.build(
+            palette: YoMiTsuPalette.crimsonFox,
             brightness: Brightness.dark,
           ),
           home: AnimatedPortalCarouselPage(
@@ -194,13 +194,13 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: KoMitsuThemeFactory.build(
-            palette: KoMitsuPalette.miku,
+          theme: YoMiTsuThemeFactory.build(
+            palette: YoMiTsuPalette.miku,
             brightness: Brightness.dark,
           ),
           home: Scaffold(
             body: GlobalSettingsV3Page(
-              activePalette: KoMitsuPalette.miku,
+              activePalette: YoMiTsuPalette.miku,
               onPaletteChanged: (_) {},
             ),
           ),
