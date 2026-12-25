@@ -6,7 +6,7 @@
   <h1>YoMiTsu (ヨミツ) v3.0.0</h1>
   <h3><em>READ • WATCH • TRANSLATE • TRACK • CREATE</em></h3>
   <p>
-    <strong>A hybrid Flutter + Rust cross-platform universe for Novels, Comics, Anime, Donghua, and Asian Live-Action Drama — featuring 7 Portal Worlds (including <em>YoKitsu Tracker</em>), 25 Themes, 15 Ambient Background Animations, Brave <code>adblock-rust</code> Shields, 100+ language live translation, Wiki &amp; Guild chat, and a hidden 7-tap Creator CMS.</strong>
+    <strong>A hybrid Flutter + Rust cross-platform universe for Novels, Comics, Anime, Donghua, and Asian Live-Action Drama — featuring 7 Portal Worlds (including <em>YoMiTsu Tracker</em>), 25 Themes, 18 Ambient Background Animations, Brave <code>adblock-rust</code> Shields, 100+ language live translation, Wiki &amp; Guild chat, and a hidden 7-tap Creator CMS.</strong>
   </p>
   <p>
     <a href="https://github.com/YoMitsuApp"><img src="https://img.shields.io/badge/Org-YoMiTsuApp-E8C068?style=for-the-badge&logo=github" alt="YoMiTsuApp Org" /></a>
@@ -38,18 +38,18 @@ On first launch (`isFirstRun == true`), YoMiTsu opens an ornate celestial **Star
 ## 📸 Live App Screenshots (Android • iOS • macOS • Windows • Linux)
 
 ### Mobile Platforms (`Android` & `iOS`)
-| Android Portal Hub | Android YoKitsu Tracker | Android Themes & FX | iOS Portal Hub | iOS YoKitsu Tracker |
+| Android Portal Hub | Android YoMiTsu Tracker | Android Themes & FX | iOS Portal Hub | iOS YoMiTsu Tracker |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="assets/screenshots/android/android_portal_hub.png" width="180" alt="Android Portal Hub" /> | <img src="assets/screenshots/android/android_yokitsu_tracker.png" width="180" alt="Android YoKitsu Tracker" /> | <img src="assets/screenshots/android/android_themes_animations.png" width="180" alt="Android Themes & Animations" /> | <img src="assets/screenshots/ios/ios_portal_hub.png" width="180" alt="iOS Portal Hub" /> | <img src="assets/screenshots/ios/ios_yokitsu_tracker.png" width="180" alt="iOS YoKitsu Tracker" /> |
+| <img src="assets/screenshots/android/android_portal_hub.png" width="180" alt="Android Portal Hub" /> | <img src="assets/screenshots/android/android_yomitsu_tracker.png" width="180" alt="Android YoMiTsu Tracker" /> | <img src="assets/screenshots/android/android_themes_animations.png" width="180" alt="Android Themes & Animations" /> | <img src="assets/screenshots/ios/ios_portal_hub.png" width="180" alt="iOS Portal Hub" /> | <img src="assets/screenshots/ios/ios_yomitsu_tracker.png" width="180" alt="iOS YoMiTsu Tracker" /> |
 
 ### Desktop Platforms (`macOS`, `Windows` & `Linux`)
-| macOS YoKitsu Tracker | macOS 7-World Portal | Windows Portal Hub (Snow FX) |
+| macOS YoMiTsu Tracker | macOS 7-World Portal | Windows Portal Hub (Snow FX) |
 | :---: | :---: | :---: |
-| <img src="assets/screenshots/macos/macos_yokitsu_tracker.png" width="300" alt="macOS YoKitsu Tracker" /> | <img src="assets/screenshots/macos/macos_portal_worlds.png" width="300" alt="macOS 7-World Portal" /> | <img src="assets/screenshots/windows/windows_portal_hub.png" width="300" alt="Windows Portal Hub" /> |
+| <img src="assets/screenshots/macos/macos_yomitsu_tracker.png" width="300" alt="macOS YoMiTsu Tracker" /> | <img src="assets/screenshots/macos/macos_portal_worlds.png" width="300" alt="macOS 7-World Portal" /> | <img src="assets/screenshots/windows/windows_portal_hub.png" width="300" alt="Windows Portal Hub" /> |
 
-| Windows YoKitsu + Inspector | Linux Portal Hub (Spirit Qi FX) | Linux YoKitsu Tracker |
+| Windows YoMiTsu + Inspector | Linux Portal Hub (Spirit Qi FX) | Linux YoMiTsu Tracker |
 | :---: | :---: | :---: |
-| <img src="assets/screenshots/windows/windows_yokitsu_tracker.png" width="300" alt="Windows YoKitsu Tracker & Inspector" /> | <img src="assets/screenshots/linux/linux_portal_hub.png" width="300" alt="Linux Portal Hub" /> | <img src="https://raw.githubusercontent.com/YoMitsuApp/YoMiTsu/main/assets/screenshots/linux/linux_yokitsu_tracker.png" width="300" alt="Linux YoKitsu Tracker" /> |
+| <img src="assets/screenshots/windows/windows_yomitsu_tracker.png" width="300" alt="Windows YoMiTsu Tracker & Inspector" /> | <img src="assets/screenshots/linux/linux_portal_hub.png" width="300" alt="Linux Portal Hub" /> | <img src="https://raw.githubusercontent.com/YoMitsuApp/YoMiTsu/main/assets/screenshots/linux/linux_yomitsu_tracker.png" width="300" alt="Linux YoMiTsu Tracker" /> |
 
 ---
 
@@ -65,21 +65,21 @@ Reach any world anytime via the **Animated Circular Portal** at the center of th
 | **Anime** | Japanese animation tracking, ad-shielded streaming, subtitles & direct storage downloads |
 | **Donghua** | Chinese 3D/2D animation with mirror failover, episode extraction & Shields |
 | **Drama** | Asian live-action dramas (`KissKH` / mirrors) with direct `.mp4`/`.m3u8` save pills |
-| **YoKitsu Tracker** | **7th World!** 7-platform live sync (`AniList`, `MAL`, `Kitsu`, `Shikimori`, `ComicK`, `MangaBaka`, `Hardcover`), KPI cards, `+1` auto-complete, 4 scoring scales, custom shelves, diary notes, airing countdowns, and XML/JSON/CSV import & export |
+| **YoMiTsu Tracker** | **7th World!** 7-platform live sync (`AniList`, `MAL`, `Kitsu`, `Shikimori`, `ComicK`, `MangaBaka`, `Hardcover`), KPI cards, `+1` auto-complete, 4 scoring scales, custom shelves, diary notes, airing countdowns, and XML/JSON/CSV import & export |
 
 **YoMiTsu Home** hosts your unified cross-media **History**, built-in **Wiki Archive** (`api.php` MediaWiki / Fandom browser), Discord-style **Community Hub**, and **Global Settings**.
 
 <p align="center">
-  <img src="assets/images/yokitsu_tracker_banner.jpg" width="49%" alt="YoKitsu Tracker Dashboard Concept" />
-  <img src="assets/images/yokitsu_portal_inspector.jpg" width="49%" alt="YoKitsu 7-World Portal & Inspector Concept" />
+  <img src="assets/images/yomitsu_tracker_banner.jpg" width="49%" alt="YoMiTsu Tracker Dashboard Concept" />
+  <img src="assets/images/yomitsu_portal_inspector.jpg" width="49%" alt="YoMiTsu 7-World Portal & Inspector Concept" />
 </p>
 
 ---
 
-## 🎨 25 Curated Themes & 15 Ambient Background Animations
+## 🎨 25 Curated Themes & 18 Ambient Background Animations
 
 - **25 Themes** (`Settings → Appearance & Themes`): `Totoro`, `Dynamic`, `Expressive`, `Miku`, `Crimson Fox`, `Mihon / Tachiyomi Midnight`, `Catppuccin Mocha`, `Catppuccin Latte`, `Dracula Vampire`, `Nord Arctic Frost`, `Tokyo Night Storm`, `Gruvbox Warm Dark`, `Solarized Deep`, `Rosé Pine`, `Cyberpunk 2077 Neon`, `Sakura Blossom`, `Jade Immortal Cultivation`, `Celestial Xianxia Gold`, `Abyssal Void Obsidian`, `AMOLED Pitch Black`, `Crimson Akatsuki`, `Lavender Twilight`, `Oceanic Deep Teal`, `Monokai Pro`, and `Ancient Parchment Sepia`.
-- **15 Ambient Animations** (60fps `IgnorePointer` overlay with `Low`/`Medium`/`High` density & **Auto-Pause During Video Playback / Reading**): `Off`, `Falling Snow`, `Sakura Cherry Blossoms`, `Cosmic Stardust`, `Spirit Qi Orbs`, `Golden Fireflies`, `Cyberpunk Neon Rain`, `Autumn Maple Leaves`, `Phoenix Ember Sparks`, `Aurora Borealis Waves`, `Floating Sky Lanterns`, `Arcane Void Runes`, `Deep Sea Bubbles`, `Matrix Digital Rain`, and `Dandelion Wisps`.
+- **18 Ambient Animations** (3-layer parallax 60fps `IgnorePointer` overlay with `Low`/`Medium`/`High` density, live preview card, subtle pointer wind-gust deflection & **Auto-Pause During Video Playback / Reading**): `Off`, `Falling Snow`, `Sakura Cherry Blossoms`, `Cosmic Nebula & Stardust`, `Spirit Qi Cultivation Orbs`, `Golden Forest Fireflies`, `Cyberpunk Neon Rain & Bokeh`, `Autumn Maple Leaves`, `Phoenix Ember Sparks`, `Aurora Borealis Ribbons`, `Floating Sky Lanterns`, `Arcane Cultivation Runes`, `Bioluminescent Deep Sea`, `Matrix Digital Cascade`, `Dandelion Sunset Wisps`, `Lightning Storm & Rain`, `Constellation Network`, and `Petal & Gold Leaf Banquet`.
 
 ---
 

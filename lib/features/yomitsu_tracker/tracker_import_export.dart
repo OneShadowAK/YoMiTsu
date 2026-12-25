@@ -2,36 +2,36 @@ import 'dart:convert';
 
 import 'package:xml/xml.dart';
 
-import 'yokitsu_models.dart';
+import 'yomitsu_tracker_models.dart';
 
-/// Universal import/export codecs for `YoKitsu Tracker`:
+/// Universal import/export codecs for `YoMiTsu Tracker`:
 /// MyAnimeList XML (`.xml`), AniList JSON, CSV (`.csv`), and YoMiTsu Backup JSON (`.json`).
 abstract final class TrackerImportExport {
-  static String exportYoMiTsuJson(List<YoKitsuEntry> entries) {
+  static String exportYoMiTsuJson(List<YoMiTsuTrackerEntry> entries) {
     return const JsonEncoder.withIndent('  ').convert({
-      'format': 'yomitsu_yokitsu_backup',
+      'format': 'yomitsu_yomitsu_backup',
       'version': 1,
       'exported_at': DateTime.now().toUtc().toIso8601String(),
       'entries': entries.map((e) => e.toJson()).toList(),
     });
   }
 
-  static String exportAniListJson(List<YoKitsuEntry> entries) {
+  static String exportAniListJson(List<YoMiTsuTrackerEntry> entries) {
     return const JsonEncoder.withIndent('  ').convert({
       'data': {
         'MediaListCollection': {
           'lists': [
             {
-              'name': 'YoKitsu Export',
+              'name': 'YoMiTsu Tracker Export',
               'entries': entries
                   .map(
                     (e) => {
                       'status': switch (e.status) {
-                        YoKitsuStatus.completed => 'COMPLETED',
-                        YoKitsuStatus.planToStart => 'PLANNING',
-                        YoKitsuStatus.onHold => 'PAUSED',
-                        YoKitsuStatus.dropped => 'DROPPED',
-                        YoKitsuStatus.rewatchingRereading => 'REPEATING',
+                        YoMiTsuTrackerStatus.completed => 'COMPLETED',
+                        YoMiTsuTrackerStatus.planToStart => 'PLANNING',
+                        YoMiTsuTrackerStatus.onHold => 'PAUSED',
+                        YoMiTsuTrackerStatus.dropped => 'DROPPED',
+                        YoMiTsuTrackerStatus.rewatchingRereading => 'REPEATING',
                         _ => 'CURRENT',
                       },
                       'progress': e.progress,
@@ -53,7 +53,7 @@ abstract final class TrackerImportExport {
     });
   }
 
-  static String exportMalXml(List<YoKitsuEntry> entries) {
+  static String exportMalXml(List<YoMiTsuTrackerEntry> entries) {
     final builder = XmlBuilder();
     builder.processing('xml', 'version="1.0" encoding="UTF-8"');
     builder.element('myanimelist', nest: () {
@@ -76,7 +76,7 @@ abstract final class TrackerImportExport {
     return builder.buildDocument().toXmlString(pretty: true);
   }
 
-  static String exportCsv(List<YoKitsuEntry> entries) {
+  static String exportCsv(List<YoMiTsuTrackerEntry> entries) {
     String esc(String s) => '"${s.replaceAll('"', '""')}"';
     final buf = StringBuffer()
       ..writeln('id,title,world,status,progress,total,unit,score10,rewatches,shelves,notes');
@@ -98,7 +98,7 @@ abstract final class TrackerImportExport {
     return buf.toString();
   }
 
-  static List<YoKitsuEntry> importAny(String raw) {
+  static List<YoMiTsuTrackerEntry> importAny(String raw) {
     final trimmed = raw.trim();
     if (trimmed.startsWith('<')) {
       return _importMalXml(trimmed);
@@ -109,19 +109,19 @@ abstract final class TrackerImportExport {
     return _importCsv(trimmed);
   }
 
-  static List<YoKitsuEntry> _importJson(String raw) {
+  static List<YoMiTsuTrackerEntry> _importJson(String raw) {
     final decoded = jsonDecode(raw);
     final now = DateTime.now().toUtc().toIso8601String();
     if (decoded is Map<String, dynamic> && decoded['entries'] is List) {
       return (decoded['entries'] as List<dynamic>)
-          .map((e) => YoKitsuEntry.fromJson(e as Map<String, dynamic>))
+          .map((e) => YoMiTsuTrackerEntry.fromJson(e as Map<String, dynamic>))
           .toList();
     }
     if (decoded is Map<String, dynamic> && decoded['data'] is Map) {
       final lists = (((decoded['data'] as Map)['MediaListCollection']
               as Map?)?['lists'] as List<dynamic>?) ??
           const [];
-      final out = <YoKitsuEntry>[];
+      final out = <YoMiTsuTrackerEntry>[];
       for (final lst in lists) {
         final items = ((lst as Map)['entries'] as List<dynamic>?) ?? const [];
         for (final item in items) {
@@ -130,7 +130,7 @@ abstract final class TrackerImportExport {
           final title = ((media['title'] as Map?)?['romaji'] as String?) ?? 'Untitled';
           final isEp = media['episodes'] != null;
           out.add(
-            YoKitsuEntry(
+            YoMiTsuTrackerEntry(
               id: 'al-${title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}',
               title: title,
               worldId: isEp ? 'anime' : 'comic',
@@ -151,17 +151,17 @@ abstract final class TrackerImportExport {
     return const [];
   }
 
-  static List<YoKitsuEntry> _importMalXml(String raw) {
+  static List<YoMiTsuTrackerEntry> _importMalXml(String raw) {
     final doc = XmlDocument.parse(raw);
     final now = DateTime.now().toUtc().toIso8601String();
-    final out = <YoKitsuEntry>[];
+    final out = <YoMiTsuTrackerEntry>[];
     for (final node in doc.findAllElements('anime')) {
       final title = node.getElement('series_title')?.innerText.trim() ?? 'Untitled';
       final total = int.tryParse(node.getElement('series_episodes')?.innerText.trim() ?? '') ?? 0;
       final prog = int.tryParse(node.getElement('my_watched_episodes')?.innerText.trim() ?? '') ?? 0;
       final score = double.tryParse(node.getElement('my_score')?.innerText.trim() ?? '') ?? 0.0;
       out.add(
-        YoKitsuEntry(
+        YoMiTsuTrackerEntry(
           id: 'mal-${title.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-')}',
           title: title,
           worldId: 'anime',
@@ -177,20 +177,20 @@ abstract final class TrackerImportExport {
     return out;
   }
 
-  static List<YoKitsuEntry> _importCsv(String raw) {
+  static List<YoMiTsuTrackerEntry> _importCsv(String raw) {
     final lines = raw.split(RegExp(r'\r?\n')).where((l) => l.trim().isNotEmpty).toList();
     if (lines.length <= 1) return const [];
     final now = DateTime.now().toUtc().toIso8601String();
-    final out = <YoKitsuEntry>[];
+    final out = <YoMiTsuTrackerEntry>[];
     for (final line in lines.skip(1)) {
       final cols = _parseCsvLine(line);
       if (cols.length < 5) continue;
       out.add(
-        YoKitsuEntry(
+        YoMiTsuTrackerEntry(
           id: cols[0],
           title: cols[1],
           worldId: cols[2],
-          status: YoKitsuStatus.fromDb(cols[3]),
+          status: YoMiTsuTrackerStatus.fromDb(cols[3]),
           progress: int.tryParse(cols[4]) ?? 0,
           totalUnits: cols.length > 5 ? (int.tryParse(cols[5]) ?? 0) : 0,
           unitLabel: cols.length > 6 && cols[6].isNotEmpty ? cols[6] : 'Ch',

@@ -18,8 +18,8 @@ import 'package:yomitsu/features/portal/first_install_onboarding.dart';
 import 'package:yomitsu/features/portal/media_world_kind.dart';
 import 'package:yomitsu/features/portal/startup_preferences.dart';
 import 'package:yomitsu/features/portal/whats_new_update_dialog.dart';
-import 'package:yomitsu/features/yokitsu_tracker/tracker_import_export.dart';
-import 'package:yomitsu/features/yokitsu_tracker/yokitsu_models.dart';
+import 'package:yomitsu/features/yomitsu_tracker/tracker_import_export.dart';
+import 'package:yomitsu/features/yomitsu_tracker/yomitsu_tracker_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -310,15 +310,15 @@ void main() {
       expect(post.shouldShowWhatsNew, isFalse);
     });
 
-    test('YoKitsu Tracker, 25 themes & 15 ambient animations work end-to-end', () async {
+    test('YoMiTsu Tracker, 25 themes & 18 ambient animations work end-to-end', () async {
       // 25 themes (5 core + 20 curated)
       expect(YoMiTsuPalette.values.length, greaterThanOrEqualTo(25));
       for (final p in YoMiTsuPalette.values) {
         expect(YoMiTsuThemeFactory.build(palette: p).colorScheme.primary, p.primary);
       }
 
-      // 15 ambient animation presets
-      expect(AmbientAnimationPreset.values.length, 15);
+      // 18 ambient animation presets
+      expect(AmbientAnimationPreset.values.length, 18);
       final anim = AmbientAnimationController.instance;
       await anim.setPreset(AmbientAnimationPreset.fallingSnow);
       expect(anim.isActivelyAnimating, isTrue);
@@ -326,10 +326,10 @@ void main() {
       expect(anim.isActivelyAnimating, isFalse);
       anim.setMediaPlaybackActive(false);
 
-      // YoKitsu Tracker +1 auto-completion, import/export & incognito scrobble skip
-      final store = YoKitsuStore.instance;
+      // YoMiTsu Tracker +1 auto-completion, import/export & incognito scrobble skip
+      final store = YoMiTsuTrackerStore.instance;
       store.seedForScreenshots();
-      final e = YoKitsuEntry(
+      final e = YoMiTsuTrackerEntry(
         id: 'yk-test',
         title: 'Test Novel',
         worldId: 'novel',
@@ -342,7 +342,7 @@ void main() {
       await store.upsertEntry(e);
       final bumped = await store.incrementProgress('yk-test');
       expect(bumped?.progress, 10);
-      expect(bumped?.status, YoKitsuStatus.completed);
+      expect(bumped?.status, YoMiTsuTrackerStatus.completed);
 
       // Auto-scrobble skipped for 18+ when Auto-Incognito ON
       await SecurityGatekeeper.instance.setAutoIncognitoFor18Plus(true);

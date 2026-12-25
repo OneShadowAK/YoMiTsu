@@ -11,7 +11,7 @@ import '../media_world/media_world_shell.dart';
 import '../portal/animated_portal_carousel.dart';
 import '../portal/media_world_kind.dart';
 import '../portal/whats_new_update_dialog.dart';
-import '../yokitsu_tracker/yokitsu_tracker_page.dart';
+import '../yomitsu_tracker/yomitsu_tracker_page.dart';
 import 'discussion_hub_tab.dart';
 import 'global_settings_v3_page.dart';
 import 'ota_sources_service.dart';
@@ -71,10 +71,10 @@ class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
   }
 
   void _enterWorld(MediaWorldKind world) {
-    if (world == MediaWorldKind.yokitsuTracker) {
+    if (world == MediaWorldKind.yomitsuTracker) {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => YoKitsuTrackerPage(
+          builder: (_) => YoMiTsuTrackerPage(
             onOpenPortal: () {
               Navigator.of(context).pop();
               _openPortal();
@@ -206,13 +206,13 @@ class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
                   ),
                   const Divider(),
                   ListTile(
-                    key: const Key('drawer_yokitsu_tracker_item'),
+                    key: const Key('drawer_yomitsu_tracker_item'),
                     leading: const Icon(Icons.track_changes_rounded, color: Color(0xFFE8C068)),
-                    title: const Text('YoKitsu Tracker'),
+                    title: const Text('YoMiTsu Tracker'),
                     subtitle: const Text('7-platform sync, score & diary'),
                     onTap: () {
                       Navigator.pop(context);
-                      _enterWorld(MediaWorldKind.yokitsuTracker);
+                      _enterWorld(MediaWorldKind.yomitsuTracker);
                     },
                   ),
                   ListTile(

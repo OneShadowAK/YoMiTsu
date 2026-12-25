@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'yokitsu_models.dart';
+import 'yomitsu_tracker_models.dart';
 
 /// Detailed Series Tracking Inspector & Private Diary modal modeled on the
-/// YoKitsu Tracker desktop/mobile RPG inspector mockup.
+/// YoMiTsu Tracker desktop/mobile RPG inspector mockup.
 class TrackerSeriesInspector extends StatefulWidget {
   const TrackerSeriesInspector({
     super.key,
@@ -13,8 +13,8 @@ class TrackerSeriesInspector extends StatefulWidget {
     this.onContinue,
   });
 
-  final YoKitsuEntry entry;
-  final ValueChanged<YoKitsuEntry> onSave;
+  final YoMiTsuTrackerEntry entry;
+  final ValueChanged<YoMiTsuTrackerEntry> onSave;
   final VoidCallback onDelete;
   final VoidCallback? onContinue;
 
@@ -27,7 +27,7 @@ class _TrackerSeriesInspectorState extends State<TrackerSeriesInspector> {
   static const Color _cyan = Color(0xFF22D3EE);
   static const Color _emerald = Color(0xFF10B981);
 
-  late YoKitsuStatus _status = widget.entry.status;
+  late YoMiTsuTrackerStatus _status = widget.entry.status;
   late int _progress = widget.entry.progress;
   late double _score10 = widget.entry.score10;
   late int _rewatch = widget.entry.rewatchCount;
@@ -35,7 +35,7 @@ class _TrackerSeriesInspectorState extends State<TrackerSeriesInspector> {
   late final Set<String> _shelves = Set.from(widget.entry.shelves);
   late String? _startDate = widget.entry.startDate;
   late String? _finishDate = widget.entry.finishDate;
-  YoKitsuScoreScale _scoreScale = YoKitsuScoreScale.decimal10;
+  YoMiTsuScoreScale _scoreScale = YoMiTsuScoreScale.decimal10;
   late final _notesCtrl = TextEditingController(text: widget.entry.diaryNotes);
 
   @override
@@ -82,7 +82,7 @@ class _TrackerSeriesInspectorState extends State<TrackerSeriesInspector> {
       ),
     );
     if (name != null && name.isNotEmpty) {
-      await YoKitsuStore.instance.addCustomShelf(name);
+      await YoMiTsuTrackerStore.instance.addCustomShelf(name);
       setState(() => _shelves.add(name));
     }
   }
@@ -170,7 +170,7 @@ class _TrackerSeriesInspectorState extends State<TrackerSeriesInspector> {
             Wrap(
               spacing: 6,
               runSpacing: 6,
-              children: YoKitsuPlatform.values.map((p) {
+              children: YoMiTsuTrackerPlatform.values.map((p) {
                 final on = _linked.contains(p.id);
                 return FilterChip(
                   label: Text(p.name, style: const TextStyle(fontSize: 11)),
@@ -194,10 +194,10 @@ class _TrackerSeriesInspectorState extends State<TrackerSeriesInspector> {
                   style: TextStyle(color: _gold, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.0),
                 ),
                 const Spacer(),
-                DropdownButton<YoKitsuScoreScale>(
+                DropdownButton<YoMiTsuScoreScale>(
                   value: _scoreScale,
                   isDense: true,
-                  items: YoKitsuScoreScale.values
+                  items: YoMiTsuScoreScale.values
                       .map((s) => DropdownMenuItem(value: s, child: Text(s.label, style: const TextStyle(fontSize: 11))))
                       .toList(),
                   onChanged: (v) => setState(() => _scoreScale = v ?? _scoreScale),
@@ -227,9 +227,9 @@ class _TrackerSeriesInspectorState extends State<TrackerSeriesInspector> {
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                DropdownButton<YoKitsuStatus>(
+                DropdownButton<YoMiTsuTrackerStatus>(
                   value: _status,
-                  items: YoKitsuStatus.values
+                  items: YoMiTsuTrackerStatus.values
                       .map((s) => DropdownMenuItem(value: s, child: Text(s.label)))
                       .toList(),
                   onChanged: (v) => setState(() => _status = v ?? _status),
@@ -294,7 +294,7 @@ class _TrackerSeriesInspectorState extends State<TrackerSeriesInspector> {
               spacing: 6,
               runSpacing: 6,
               children: [
-                ...YoKitsuStore.instance.customShelves.map(
+                ...YoMiTsuTrackerStore.instance.customShelves.map(
                   (s) => FilterChip(
                     label: Text(s, style: const TextStyle(fontSize: 11)),
                     selected: _shelves.contains(s),
@@ -347,7 +347,7 @@ class _TrackerSeriesInspectorState extends State<TrackerSeriesInspector> {
                     label: const Text('Continue'),
                   ),
                 FilledButton.icon(
-                  key: const Key('yokitsu_save_entry_button'),
+                  key: const Key('yomitsu_save_entry_button'),
                   onPressed: () {
                     widget.onSave(
                       e.copyWith(

@@ -4,7 +4,7 @@ import '../../data/services/catalogs/source_registry.dart';
 import '../../domain/models/media_type.dart';
 
 /// The 7 isolated Worlds reachable from the Animated Circular Portal
-/// (6 content media worlds + `YoKitsu Tracker`).
+/// (6 content media worlds + `YoMiTsu Tracker`).
 enum MediaWorldKind {
   yomitsuOneNovel(
     id: 'yomitsu_one_novel',
@@ -78,10 +78,10 @@ enum MediaWorldKind {
     ambientEnd: Color(0xFF0A0D14),
     sourcesTabLabel: 'Sources',
   ),
-  yokitsuTracker(
-    id: 'yokitsu_tracker',
-    title: 'YoKitsu Tracker',
-    shortLabel: 'YoKitsu',
+  yomitsuTracker(
+    id: 'yomitsu_tracker',
+    title: 'YoMiTsu Tracker',
+    shortLabel: 'YoMiTsu',
     description:
         'Global 7-platform sync hub (AniList, MAL, Kitsu, Shikimori, ComicK, MangaBaka, Hardcover) with RPG analytics, shelves & diary.',
     icon: Icons.track_changes_rounded,
@@ -130,7 +130,7 @@ enum MediaWorldKind {
         type == MediaType.anime || (includeAdult && type == MediaType.hentaiStreaming),
       MediaWorldKind.donghua => type == MediaType.donghua,
       MediaWorldKind.drama => type == MediaType.drama,
-      MediaWorldKind.yokitsuTracker => !type.isAdult || includeAdult,
+      MediaWorldKind.yomitsuTracker => !type.isAdult || includeAdult,
     };
   }
 
@@ -151,7 +151,7 @@ enum MediaWorldKind {
         src.category == SourceCategories.donghuaAnime &&
             src.mediaType == MediaType.donghua,
       MediaWorldKind.drama => src.category == SourceCategories.drama,
-      MediaWorldKind.yokitsuTracker => false, // Uses 7-platform YoKitsuStore
+      MediaWorldKind.yomitsuTracker => false, // Uses 7-platform YoMiTsuTrackerStore
     };
   }
 }

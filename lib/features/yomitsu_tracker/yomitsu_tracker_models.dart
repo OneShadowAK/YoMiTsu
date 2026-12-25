@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/security/security_gatekeeper.dart';
 
-enum YoKitsuStatus {
+enum YoMiTsuTrackerStatus {
   watchingReading('watching', 'Watching/Reading'),
   planToStart('plan', 'Plan to Start'),
   completed('completed', 'Completed'),
@@ -13,49 +13,49 @@ enum YoKitsuStatus {
   dropped('dropped', 'Dropped'),
   rewatchingRereading('rewatching', 'Rewatching/Rereading');
 
-  const YoKitsuStatus(this.dbValue, this.label);
+  const YoMiTsuTrackerStatus(this.dbValue, this.label);
   final String dbValue;
   final String label;
 
-  static YoKitsuStatus fromDb(String? raw) => values.firstWhere(
+  static YoMiTsuTrackerStatus fromDb(String? raw) => values.firstWhere(
         (s) => s.dbValue == raw,
-        orElse: () => YoKitsuStatus.watchingReading,
+        orElse: () => YoMiTsuTrackerStatus.watchingReading,
       );
 }
 
-enum YoKitsuScoreScale {
+enum YoMiTsuScoreScale {
   decimal10('decimal10', '10-Point (8.5/10)'),
   points100('points100', '100-Point (85/100)'),
   stars5('stars5', '5-Star'),
   smiley3('smiley3', '3-State Smiley');
 
-  const YoKitsuScoreScale(this.dbValue, this.label);
+  const YoMiTsuScoreScale(this.dbValue, this.label);
   final String dbValue;
   final String label;
 
   String formatScore(double score10) {
     final s = score10.clamp(0.0, 10.0);
     return switch (this) {
-      YoKitsuScoreScale.decimal10 => '${s.toStringAsFixed(1)} / 10',
-      YoKitsuScoreScale.points100 => '${(s * 10).round()} / 100',
-      YoKitsuScoreScale.stars5 => '${(s / 2).toStringAsFixed(1)} ★',
-      YoKitsuScoreScale.smiley3 => s >= 7.5
+      YoMiTsuScoreScale.decimal10 => '${s.toStringAsFixed(1)} / 10',
+      YoMiTsuScoreScale.points100 => '${(s * 10).round()} / 100',
+      YoMiTsuScoreScale.stars5 => '${(s / 2).toStringAsFixed(1)} ★',
+      YoMiTsuScoreScale.smiley3 => s >= 7.5
           ? '😊 Liked'
           : (s >= 4.5 ? '😐 Mixed' : '😕 Disliked'),
     };
   }
 }
 
-enum YoKitsuConflictPolicy {
+enum YoMiTsuConflictPolicy {
   highestProgressWins('Highest Progress Wins'),
   localWins('Local Wins'),
   remoteWins('Remote Wins');
 
-  const YoKitsuConflictPolicy(this.label);
+  const YoMiTsuConflictPolicy(this.label);
   final String label;
 }
 
-enum YoKitsuPlatform {
+enum YoMiTsuTrackerPlatform {
   anilist('anilist', 'AniList', 'AL', 0xFF02A9FF),
   mal('mal', 'MyAnimeList', 'MAL', 0xFF2E51A2),
   kitsu('kitsu', 'Kitsu', 'KT', 0xFFFD755C),
@@ -64,7 +64,7 @@ enum YoKitsuPlatform {
   mangabaka('mangabaka', 'MangaBaka', 'MB', 0xFFA855F7),
   hardcover('hardcover', 'Hardcover', 'HC', 0xFF10B981);
 
-  const YoKitsuPlatform(this.id, this.name, this.shortCode, this.argb);
+  const YoMiTsuTrackerPlatform(this.id, this.name, this.shortCode, this.argb);
   final String id;
   final String name;
   final String shortCode;
@@ -72,13 +72,13 @@ enum YoKitsuPlatform {
 }
 
 @immutable
-class YoKitsuEntry {
-  const YoKitsuEntry({
+class YoMiTsuTrackerEntry {
+  const YoMiTsuTrackerEntry({
     required this.id,
     required this.title,
     required this.worldId,
     this.coverUrl,
-    this.status = YoKitsuStatus.watchingReading,
+    this.status = YoMiTsuTrackerStatus.watchingReading,
     this.progress = 0,
     this.totalUnits = 0,
     this.unitLabel = 'Ch',
@@ -99,7 +99,7 @@ class YoKitsuEntry {
   final String title;
   final String worldId; // yomitsu_one_novel | novel | comic | anime | donghua | drama
   final String? coverUrl;
-  final YoKitsuStatus status;
+  final YoMiTsuTrackerStatus status;
   final int progress;
   final int totalUnits;
   final String unitLabel; // Ch | Ep
@@ -123,11 +123,11 @@ class YoKitsuEntry {
   String get progressText =>
       totalUnits > 0 ? '$unitLabel $progress / $totalUnits' : '$unitLabel $progress';
 
-  YoKitsuEntry copyWith({
+  YoMiTsuTrackerEntry copyWith({
     String? title,
     String? worldId,
     String? coverUrl,
-    YoKitsuStatus? status,
+    YoMiTsuTrackerStatus? status,
     int? progress,
     int? totalUnits,
     String? unitLabel,
@@ -143,7 +143,7 @@ class YoKitsuEntry {
     String? nextReleaseLabel,
     String? updatedAtIso,
   }) {
-    return YoKitsuEntry(
+    return YoMiTsuTrackerEntry(
       id: id,
       title: title ?? this.title,
       worldId: worldId ?? this.worldId,
@@ -188,12 +188,12 @@ class YoKitsuEntry {
         'updatedAtIso': updatedAtIso,
       };
 
-  factory YoKitsuEntry.fromJson(Map<String, dynamic> m) => YoKitsuEntry(
+  factory YoMiTsuTrackerEntry.fromJson(Map<String, dynamic> m) => YoMiTsuTrackerEntry(
         id: m['id'] as String? ?? '',
         title: m['title'] as String? ?? 'Untitled',
         worldId: m['worldId'] as String? ?? 'novel',
         coverUrl: m['coverUrl'] as String?,
-        status: YoKitsuStatus.fromDb(m['status'] as String?),
+        status: YoMiTsuTrackerStatus.fromDb(m['status'] as String?),
         progress: (m['progress'] as num?)?.toInt() ?? 0,
         totalUnits: (m['totalUnits'] as num?)?.toInt() ?? 0,
         unitLabel: m['unitLabel'] as String? ?? 'Ch',
@@ -215,8 +215,8 @@ class YoKitsuEntry {
 }
 
 @immutable
-class YoKitsuSyncActivity {
-  const YoKitsuSyncActivity({
+class YoMiTsuSyncActivity {
+  const YoMiTsuSyncActivity({
     required this.message,
     required this.timestampLabel,
   });
@@ -224,24 +224,24 @@ class YoKitsuSyncActivity {
   final String timestampLabel;
 }
 
-/// Centralized persistent store for `YoKitsu Tracker`, supporting 7 platforms,
+/// Centralized persistent store for `YoMiTsu Tracker`, supporting 7 platforms,
 /// conflict policies, custom shelves, and incognito-aware auto-scrobbling.
-class YoKitsuStore extends ChangeNotifier {
-  YoKitsuStore._();
-  static final YoKitsuStore instance = YoKitsuStore._();
+class YoMiTsuTrackerStore extends ChangeNotifier {
+  YoMiTsuTrackerStore._();
+  static final YoMiTsuTrackerStore instance = YoMiTsuTrackerStore._();
 
-  static const String _kEntriesPref = 'yokitsu_tracker_entries_v1';
-  static const String _kShelvesPref = 'yokitsu_custom_shelves_v1';
-  static const String _kPolicyPref = 'yokitsu_conflict_policy_v1';
+  static const String _kEntriesPref = 'yomitsu_tracker_entries_v1';
+  static const String _kShelvesPref = 'yomitsu_custom_shelves_v1';
+  static const String _kPolicyPref = 'yomitsu_conflict_policy_v1';
 
-  List<YoKitsuEntry> _entries = [];
+  List<YoMiTsuTrackerEntry> _entries = [];
   List<String> _customShelves = [
     'Favorite',
     'High Priority',
     'Hidden Gems',
     'Translation Reference',
   ];
-  List<YoKitsuSyncActivity> _activity = [];
+  List<YoMiTsuSyncActivity> _activity = [];
   final Set<String> _connectedPlatforms = {
     'anilist',
     'mal',
@@ -251,25 +251,25 @@ class YoKitsuStore extends ChangeNotifier {
     'mangabaka',
     'hardcover',
   };
-  YoKitsuConflictPolicy _conflictPolicy = YoKitsuConflictPolicy.highestProgressWins;
+  YoMiTsuConflictPolicy _conflictPolicy = YoMiTsuConflictPolicy.highestProgressWins;
   bool _loaded = false;
 
-  List<YoKitsuEntry> get entries => List.unmodifiable(_entries);
+  List<YoMiTsuTrackerEntry> get entries => List.unmodifiable(_entries);
   List<String> get customShelves => List.unmodifiable(_customShelves);
-  List<YoKitsuSyncActivity> get activity => List.unmodifiable(_activity);
+  List<YoMiTsuSyncActivity> get activity => List.unmodifiable(_activity);
   Set<String> get connectedPlatforms => Set.unmodifiable(_connectedPlatforms);
-  YoKitsuConflictPolicy get conflictPolicy => _conflictPolicy;
+  YoMiTsuConflictPolicy get conflictPolicy => _conflictPolicy;
 
   int get activeCount => _entries
       .where(
         (e) =>
-            e.status == YoKitsuStatus.watchingReading ||
-            e.status == YoKitsuStatus.rewatchingRereading,
+            e.status == YoMiTsuTrackerStatus.watchingReading ||
+            e.status == YoMiTsuTrackerStatus.rewatchingRereading,
       )
       .length;
 
   int get completedCount =>
-      _entries.where((e) => e.status == YoKitsuStatus.completed).length;
+      _entries.where((e) => e.status == YoMiTsuTrackerStatus.completed).length;
 
   int get totalUnitsLogged =>
       _entries.fold<int>(0, (sum, e) => sum + e.progress);
@@ -289,7 +289,7 @@ class YoKitsuStore extends ChangeNotifier {
       if (raw != null && raw.isNotEmpty) {
         final decoded = jsonDecode(raw) as List<dynamic>;
         _entries = decoded
-            .map((e) => YoKitsuEntry.fromJson(e as Map<String, dynamic>))
+            .map((e) => YoMiTsuTrackerEntry.fromJson(e as Map<String, dynamic>))
             .toList();
       } else if (seedDefaultsIfEmpty) {
         _entries = _defaultSeedEntries();
@@ -301,8 +301,8 @@ class YoKitsuStore extends ChangeNotifier {
       final policyIdx = prefs.getInt(_kPolicyPref);
       if (policyIdx != null &&
           policyIdx >= 0 &&
-          policyIdx < YoKitsuConflictPolicy.values.length) {
-        _conflictPolicy = YoKitsuConflictPolicy.values[policyIdx];
+          policyIdx < YoMiTsuConflictPolicy.values.length) {
+        _conflictPolicy = YoMiTsuConflictPolicy.values[policyIdx];
       }
     } catch (_) {
       if (seedDefaultsIfEmpty && _entries.isEmpty) {
@@ -311,19 +311,19 @@ class YoKitsuStore extends ChangeNotifier {
     }
     if (_activity.isEmpty) {
       _activity = const [
-        YoKitsuSyncActivity(
+        YoMiTsuSyncActivity(
           message: 'Synced to AniList: read Ch. 194 of Omniscient Reader',
           timestampLabel: '4m ago',
         ),
-        YoKitsuSyncActivity(
+        YoMiTsuSyncActivity(
           message: 'Synced to MAL: watched Ep. 12 of King\'s Avatar S3',
           timestampLabel: '22m ago',
         ),
-        YoKitsuSyncActivity(
+        YoMiTsuSyncActivity(
           message: 'Synced 7 platforms via Sync All',
           timestampLabel: '1h ago',
         ),
-        YoKitsuSyncActivity(
+        YoMiTsuSyncActivity(
           message: 'Synced to ComicK: Solo Leveling marked Completed',
           timestampLabel: '2h ago',
         ),
@@ -338,14 +338,14 @@ class YoKitsuStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  static List<YoKitsuEntry> _defaultSeedEntries() {
+  static List<YoMiTsuTrackerEntry> _defaultSeedEntries() {
     final now = DateTime.now().toUtc().toIso8601String();
     return [
-      YoKitsuEntry(
+      YoMiTsuTrackerEntry(
         id: 'yk-frieren',
         title: "Frieren: Beyond Journey's End",
         worldId: 'anime',
-        status: YoKitsuStatus.watchingReading,
+        status: YoMiTsuTrackerStatus.watchingReading,
         progress: 24,
         totalUnits: 28,
         unitLabel: 'Ep',
@@ -356,11 +356,11 @@ class YoKitsuStore extends ChangeNotifier {
         nextReleaseLabel: 'In 6h 30m',
         updatedAtIso: now,
       ),
-      YoKitsuEntry(
+      YoMiTsuTrackerEntry(
         id: 'yk-orv',
         title: 'Omniscient Reader',
         worldId: 'comic',
-        status: YoKitsuStatus.watchingReading,
+        status: YoMiTsuTrackerStatus.watchingReading,
         progress: 194,
         totalUnits: 210,
         unitLabel: 'Ch',
@@ -370,11 +370,11 @@ class YoKitsuStore extends ChangeNotifier {
         linkedPlatforms: const {'anilist', 'comick', 'mangabaka', 'kitsu'},
         updatedAtIso: now,
       ),
-      YoKitsuEntry(
+      YoMiTsuTrackerEntry(
         id: 'yk-kings-avatar',
         title: "The King's Avatar S3",
         worldId: 'donghua',
-        status: YoKitsuStatus.watchingReading,
+        status: YoMiTsuTrackerStatus.watchingReading,
         progress: 12,
         totalUnits: 18,
         unitLabel: 'Ep',
@@ -384,11 +384,11 @@ class YoKitsuStore extends ChangeNotifier {
         nextReleaseLabel: 'In 1d 4h',
         updatedAtIso: now,
       ),
-      YoKitsuEntry(
+      YoMiTsuTrackerEntry(
         id: 'yk-lotm',
         title: 'Lord of the Mysteries',
         worldId: 'novel',
-        status: YoKitsuStatus.watchingReading,
+        status: YoMiTsuTrackerStatus.watchingReading,
         progress: 1354,
         totalUnits: 1432,
         unitLabel: 'Ch',
@@ -398,11 +398,11 @@ class YoKitsuStore extends ChangeNotifier {
         linkedPlatforms: const {'hardcover', 'anilist'},
         updatedAtIso: now,
       ),
-      YoKitsuEntry(
+      YoMiTsuTrackerEntry(
         id: 'yk-solo-leveling',
         title: 'Solo Leveling',
         worldId: 'comic',
-        status: YoKitsuStatus.completed,
+        status: YoMiTsuTrackerStatus.completed,
         progress: 179,
         totalUnits: 179,
         unitLabel: 'Ch',
@@ -423,11 +423,11 @@ class YoKitsuStore extends ChangeNotifier {
         },
         updatedAtIso: now,
       ),
-      YoKitsuEntry(
+      YoMiTsuTrackerEntry(
         id: 'yk-awe',
         title: 'A Will Eternal',
         worldId: 'donghua',
-        status: YoKitsuStatus.watchingReading,
+        status: YoMiTsuTrackerStatus.watchingReading,
         progress: 98,
         totalUnits: 108,
         unitLabel: 'Ep',
@@ -437,11 +437,11 @@ class YoKitsuStore extends ChangeNotifier {
         nextReleaseLabel: 'In 2h 15m',
         updatedAtIso: now,
       ),
-      YoKitsuEntry(
+      YoMiTsuTrackerEntry(
         id: 'yk-joy-of-life',
         title: 'Joy of Life S2',
         worldId: 'drama',
-        status: YoKitsuStatus.watchingReading,
+        status: YoMiTsuTrackerStatus.watchingReading,
         progress: 32,
         totalUnits: 36,
         unitLabel: 'Ep',
@@ -452,11 +452,11 @@ class YoKitsuStore extends ChangeNotifier {
         nextReleaseLabel: 'In 3d 12h',
         updatedAtIso: now,
       ),
-      YoKitsuEntry(
+      YoMiTsuTrackerEntry(
         id: 'yk-shadow-slave',
         title: 'Shadow Slave',
         worldId: 'yomitsu_one_novel',
-        status: YoKitsuStatus.watchingReading,
+        status: YoMiTsuTrackerStatus.watchingReading,
         progress: 1420,
         totalUnits: 1600,
         unitLabel: 'Ch',
@@ -481,7 +481,7 @@ class YoKitsuStore extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> setConflictPolicy(YoKitsuConflictPolicy policy) async {
+  Future<void> setConflictPolicy(YoMiTsuConflictPolicy policy) async {
     _conflictPolicy = policy;
     notifyListeners();
     await _persist();
@@ -504,7 +504,7 @@ class YoKitsuStore extends ChangeNotifier {
     await _persist();
   }
 
-  Future<void> upsertEntry(YoKitsuEntry entry) async {
+  Future<void> upsertEntry(YoMiTsuTrackerEntry entry) async {
     final idx = _entries.indexWhere((e) => e.id == entry.id);
     if (idx >= 0) {
       _entries[idx] = entry;
@@ -522,7 +522,7 @@ class YoKitsuStore extends ChangeNotifier {
   }
 
   /// 1-Tap `+1` increment; automatically marks Completed when reaching `totalUnits`.
-  Future<YoKitsuEntry?> incrementProgress(String id) async {
+  Future<YoMiTsuTrackerEntry?> incrementProgress(String id) async {
     final idx = _entries.indexWhere((e) => e.id == id);
     if (idx < 0) return null;
     final cur = _entries[idx];
@@ -532,7 +532,7 @@ class YoKitsuStore extends ChangeNotifier {
     final reachedMax = cur.totalUnits > 0 && nextProg >= cur.totalUnits;
     final updated = cur.copyWith(
       progress: nextProg,
-      status: reachedMax ? YoKitsuStatus.completed : cur.status,
+      status: reachedMax ? YoMiTsuTrackerStatus.completed : cur.status,
       finishDate: reachedMax && cur.finishDate == null
           ? DateTime.now().toIso8601String().split('T').first
           : cur.finishDate,
@@ -540,7 +540,7 @@ class YoKitsuStore extends ChangeNotifier {
     );
     _entries[idx] = updated;
     _activity = [
-      YoKitsuSyncActivity(
+      YoMiTsuSyncActivity(
         message:
             'Updated ${cur.title} → ${updated.unitLabel} $nextProg'
             '${reachedMax ? ' (Completed!)' : ''}',
@@ -557,7 +557,7 @@ class YoKitsuStore extends ChangeNotifier {
   Future<int> syncAll() async {
     final count = _connectedPlatforms.length;
     _activity = [
-      YoKitsuSyncActivity(
+      YoMiTsuSyncActivity(
         message: 'Synced $count platforms (${_conflictPolicy.label})',
         timestampLabel: 'Just now',
       ),
@@ -588,7 +588,7 @@ class YoKitsuStore extends ChangeNotifier {
         final done = cur.totalUnits > 0 && unitNumber >= cur.totalUnits;
         _entries[idx] = cur.copyWith(
           progress: unitNumber,
-          status: done ? YoKitsuStatus.completed : cur.status,
+          status: done ? YoMiTsuTrackerStatus.completed : cur.status,
           updatedAtIso: now,
         );
         notifyListeners();
@@ -597,11 +597,11 @@ class YoKitsuStore extends ChangeNotifier {
       return true;
     }
     await upsertEntry(
-      YoKitsuEntry(
+      YoMiTsuTrackerEntry(
         id: seriesId,
         title: title,
         worldId: worldId,
-        status: YoKitsuStatus.watchingReading,
+        status: YoMiTsuTrackerStatus.watchingReading,
         progress: unitNumber,
         unitLabel:
             worldId == 'anime' || worldId == 'donghua' || worldId == 'drama'
@@ -614,7 +614,7 @@ class YoKitsuStore extends ChangeNotifier {
     return true;
   }
 
-  Future<int> replaceOrMergeEntries(List<YoKitsuEntry> incoming) async {
+  Future<int> replaceOrMergeEntries(List<YoMiTsuTrackerEntry> incoming) async {
     var merged = 0;
     for (final item in incoming) {
       final idx = _entries.indexWhere(
@@ -626,9 +626,9 @@ class YoKitsuStore extends ChangeNotifier {
       } else {
         final local = _entries[idx];
         final useRemote = switch (_conflictPolicy) {
-          YoKitsuConflictPolicy.remoteWins => true,
-          YoKitsuConflictPolicy.localWins => false,
-          YoKitsuConflictPolicy.highestProgressWins => item.progress >= local.progress,
+          YoMiTsuConflictPolicy.remoteWins => true,
+          YoMiTsuConflictPolicy.localWins => false,
+          YoMiTsuConflictPolicy.highestProgressWins => item.progress >= local.progress,
         };
         if (useRemote) {
           _entries[idx] = item;

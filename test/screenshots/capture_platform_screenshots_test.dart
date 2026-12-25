@@ -9,9 +9,9 @@ import 'package:yomitsu/core/theme/yomitsu_themes.dart';
 import 'package:yomitsu/features/home_hub/global_settings_v3_page.dart';
 import 'package:yomitsu/features/portal/animated_portal_carousel.dart';
 import 'package:yomitsu/features/portal/media_world_kind.dart';
-import 'package:yomitsu/features/yokitsu_tracker/tracker_series_inspector.dart';
-import 'package:yomitsu/features/yokitsu_tracker/yokitsu_models.dart';
-import 'package:yomitsu/features/yokitsu_tracker/yokitsu_tracker_page.dart';
+import 'package:yomitsu/features/yomitsu_tracker/tracker_series_inspector.dart';
+import 'package:yomitsu/features/yomitsu_tracker/yomitsu_tracker_models.dart';
+import 'package:yomitsu/features/yomitsu_tracker/yomitsu_tracker_page.dart';
 
 Future<void> _loadFontsForGoldens() async {
   // Load bundled system/Flutter Roboto + MaterialIcons fonts if present on host.
@@ -109,7 +109,7 @@ void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await _loadFontsForGoldens();
-    YoKitsuStore.instance.seedForScreenshots();
+    YoMiTsuTrackerStore.instance.seedForScreenshots();
   });
 
   // ---------------------------------------------------------------------------
@@ -122,9 +122,9 @@ void main() {
       widget: _wrapPlatform(
         platform: TargetPlatform.android,
         palette: YoMiTsuPalette.abyssalVoid,
-        ambient: AmbientAnimationPreset.cosmicStardust,
+        ambient: AmbientAnimationPreset.constellationNetwork,
         child: AnimatedPortalCarouselPage(
-          activeWorld: MediaWorldKind.yokitsuTracker,
+          activeWorld: MediaWorldKind.yomitsuTracker,
           onSelectWorld: (_) {},
           onReturnHome: () {},
         ),
@@ -133,16 +133,17 @@ void main() {
     );
   });
 
-  testWidgets('android_yokitsu_tracker', (tester) async {
+  testWidgets('android_yomitsu_tracker', (tester) async {
     await _capture(
       tester,
       size: const Size(412, 915),
       widget: _wrapPlatform(
         platform: TargetPlatform.android,
         palette: YoMiTsuPalette.celestialXianxia,
-        child: const YoKitsuTrackerPage(),
+        ambient: AmbientAnimationPreset.fallingSnow,
+        child: const YoMiTsuTrackerPage(),
       ),
-      goldenPath: '../../assets/screenshots/android/android_yokitsu_tracker.png',
+      goldenPath: '../../assets/screenshots/android/android_yomitsu_tracker.png',
     );
   });
 
@@ -188,7 +189,7 @@ void main() {
     );
   });
 
-  testWidgets('ios_yokitsu_tracker', (tester) async {
+  testWidgets('ios_yomitsu_tracker', (tester) async {
     await _capture(
       tester,
       size: const Size(430, 932),
@@ -196,16 +197,17 @@ void main() {
         platform: TargetPlatform.iOS,
         showIosBar: true,
         palette: YoMiTsuPalette.jadeImmortal,
-        child: const YoKitsuTrackerPage(),
+        ambient: AmbientAnimationPreset.sakuraBlossoms,
+        child: const YoMiTsuTrackerPage(),
       ),
-      goldenPath: '../../assets/screenshots/ios/ios_yokitsu_tracker.png',
+      goldenPath: '../../assets/screenshots/ios/ios_yomitsu_tracker.png',
     );
   });
 
   // ---------------------------------------------------------------------------
   // macOS (1440x900)
   // ---------------------------------------------------------------------------
-  testWidgets('macos_yokitsu_tracker', (tester) async {
+  testWidgets('macos_yomitsu_tracker', (tester) async {
     await _capture(
       tester,
       size: const Size(1440, 900),
@@ -213,9 +215,9 @@ void main() {
         platform: TargetPlatform.macOS,
         palette: YoMiTsuPalette.celestialXianxia,
         ambient: AmbientAnimationPreset.goldenFireflies,
-        child: const YoKitsuTrackerPage(showSidebarAlways: true),
+        child: const YoMiTsuTrackerPage(showSidebarAlways: true),
       ),
-      goldenPath: '../../assets/screenshots/macos/macos_yokitsu_tracker.png',
+      goldenPath: '../../assets/screenshots/macos/macos_yomitsu_tracker.png',
     );
   });
 
@@ -226,9 +228,9 @@ void main() {
       widget: _wrapPlatform(
         platform: TargetPlatform.macOS,
         palette: YoMiTsuPalette.abyssalVoid,
-        ambient: AmbientAnimationPreset.auroraBorealisWaves,
+        ambient: AmbientAnimationPreset.auroraBorealisRibbons,
         child: AnimatedPortalCarouselPage(
-          activeWorld: MediaWorldKind.yokitsuTracker,
+          activeWorld: MediaWorldKind.yomitsuTracker,
           onSelectWorld: (_) {},
           onReturnHome: () {},
         ),
@@ -258,10 +260,10 @@ void main() {
     );
   });
 
-  testWidgets('windows_yokitsu_tracker', (tester) async {
-    final sample = YoKitsuStore.instance.entries.firstWhere(
+  testWidgets('windows_yomitsu_tracker', (tester) async {
+    final sample = YoMiTsuTrackerStore.instance.entries.firstWhere(
       (e) => e.id == 'yk-solo-leveling',
-      orElse: () => YoKitsuStore.instance.entries.first,
+      orElse: () => YoMiTsuTrackerStore.instance.entries.first,
     );
     await _capture(
       tester,
@@ -269,11 +271,12 @@ void main() {
       widget: _wrapPlatform(
         platform: TargetPlatform.windows,
         palette: YoMiTsuPalette.celestialXianxia,
+        ambient: AmbientAnimationPreset.constellationNetwork,
         child: Scaffold(
           backgroundColor: const Color(0xFF070B14),
           body: Row(
             children: [
-              const Expanded(flex: 3, child: YoKitsuTrackerPage()),
+              const Expanded(flex: 3, child: YoMiTsuTrackerPage()),
               SizedBox(
                 width: 440,
                 child: Padding(
@@ -289,7 +292,7 @@ void main() {
           ),
         ),
       ),
-      goldenPath: '../../assets/screenshots/windows/windows_yokitsu_tracker.png',
+      goldenPath: '../../assets/screenshots/windows/windows_yomitsu_tracker.png',
     );
   });
 
@@ -314,7 +317,7 @@ void main() {
     );
   });
 
-  testWidgets('linux_yokitsu_tracker', (tester) async {
+  testWidgets('linux_yomitsu_tracker', (tester) async {
     await _capture(
       tester,
       size: const Size(1366, 768),
@@ -322,9 +325,9 @@ void main() {
         platform: TargetPlatform.linux,
         palette: YoMiTsuPalette.celestialXianxia,
         ambient: AmbientAnimationPreset.fallingSnow,
-        child: const YoKitsuTrackerPage(showSidebarAlways: true),
+        child: const YoMiTsuTrackerPage(showSidebarAlways: true),
       ),
-      goldenPath: '../../assets/screenshots/linux/linux_yokitsu_tracker.png',
+      goldenPath: '../../assets/screenshots/linux/linux_yomitsu_tracker.png',
     );
   });
 }

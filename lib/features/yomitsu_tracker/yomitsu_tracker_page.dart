@@ -4,16 +4,16 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/security/security_gatekeeper.dart';
 import 'tracker_import_export.dart';
 import 'tracker_series_inspector.dart';
-import 'yokitsu_models.dart';
+import 'yomitsu_tracker_models.dart';
 
-enum _YoKitsuViewMode { cards, grid, table }
+enum _YoMiTsuViewMode { cards, grid, table }
 
-enum _YoKitsuSort { lastUpdated, score, progressPct, titleAz, nextRelease }
+enum _YoMiTsuSort { lastUpdated, score, progressPct, titleAz, nextRelease }
 
-/// `YoKitsu Tracker` — 7th Circular Portal World dashboard modeled on the
+/// `YoMiTsu Tracker` — 7th Circular Portal World dashboard modeled on the
 /// cosmic gold-and-cyan RPG HUD specification.
-class YoKitsuTrackerPage extends StatefulWidget {
-  const YoKitsuTrackerPage({
+class YoMiTsuTrackerPage extends StatefulWidget {
+  const YoMiTsuTrackerPage({
     super.key,
     this.onOpenPortal,
     this.showSidebarAlways = false,
@@ -23,25 +23,25 @@ class YoKitsuTrackerPage extends StatefulWidget {
   final bool showSidebarAlways;
 
   @override
-  State<YoKitsuTrackerPage> createState() => _YoKitsuTrackerPageState();
+  State<YoMiTsuTrackerPage> createState() => _YoMiTsuTrackerPageState();
 }
 
-class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
+class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
   static const Color _gold = Color(0xFFE8C068);
   static const Color _goldBright = Color(0xFFFFE29A);
   static const Color _emerald = Color(0xFF10B981);
   static const Color _cyan = Color(0xFF22D3EE);
 
   final _searchCtrl = TextEditingController();
-  YoKitsuStatus? _statusFilter; // null = All
+  YoMiTsuTrackerStatus? _statusFilter; // null = All
   String _worldFilter = 'all';
-  _YoKitsuSort _sort = _YoKitsuSort.lastUpdated;
-  _YoKitsuViewMode _viewMode = _YoKitsuViewMode.cards;
+  _YoMiTsuSort _sort = _YoMiTsuSort.lastUpdated;
+  _YoMiTsuViewMode _viewMode = _YoMiTsuViewMode.cards;
 
   @override
   void initState() {
     super.initState();
-    YoKitsuStore.instance.ensureLoaded();
+    YoMiTsuTrackerStore.instance.ensureLoaded();
   }
 
   @override
@@ -50,7 +50,7 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
     super.dispose();
   }
 
-  List<YoKitsuEntry> _filtered(List<YoKitsuEntry> raw) {
+  List<YoMiTsuTrackerEntry> _filtered(List<YoMiTsuTrackerEntry> raw) {
     final hideAdult = SecurityGatekeeper.instance.hide18Content;
     final q = _searchCtrl.text.trim().toLowerCase();
     final list = raw.where((e) {
@@ -65,15 +65,15 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
     }).toList();
 
     switch (_sort) {
-      case _YoKitsuSort.lastUpdated:
+      case _YoMiTsuSort.lastUpdated:
         list.sort((a, b) => b.updatedAtIso.compareTo(a.updatedAtIso));
-      case _YoKitsuSort.score:
+      case _YoMiTsuSort.score:
         list.sort((a, b) => b.score10.compareTo(a.score10));
-      case _YoKitsuSort.progressPct:
+      case _YoMiTsuSort.progressPct:
         list.sort((a, b) => b.progressRatio.compareTo(a.progressRatio));
-      case _YoKitsuSort.titleAz:
+      case _YoMiTsuSort.titleAz:
         list.sort((a, b) => a.title.compareTo(b.title));
-      case _YoKitsuSort.nextRelease:
+      case _YoMiTsuSort.nextRelease:
         list.sort(
           (a, b) => (a.nextReleaseLabel ?? 'zzz').compareTo(b.nextReleaseLabel ?? 'zzz'),
         );
@@ -81,7 +81,7 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
     return list;
   }
 
-  Future<void> _openInspector(YoKitsuEntry entry) async {
+  Future<void> _openInspector(YoMiTsuTrackerEntry entry) async {
     await showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
@@ -92,11 +92,11 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
           child: TrackerSeriesInspector(
             entry: entry,
             onSave: (updated) async {
-              await YoKitsuStore.instance.upsertEntry(updated);
+              await YoMiTsuTrackerStore.instance.upsertEntry(updated);
               if (ctx.mounted) Navigator.pop(ctx);
             },
             onDelete: () async {
-              await YoKitsuStore.instance.deleteEntry(entry.id);
+              await YoMiTsuTrackerStore.instance.deleteEntry(entry.id);
               if (ctx.mounted) Navigator.pop(ctx);
             },
           ),
@@ -106,7 +106,7 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
   }
 
   Future<void> _openImportExportSheet() async {
-    final store = YoKitsuStore.instance;
+    final store = YoMiTsuTrackerStore.instance;
     final ctrl = TextEditingController();
     await showModalBottomSheet<void>(
       context: context,
@@ -224,11 +224,11 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([
-        YoKitsuStore.instance,
+        YoMiTsuTrackerStore.instance,
         SecurityGatekeeper.instance,
       ]),
       builder: (context, _) {
-        final store = YoKitsuStore.instance;
+        final store = YoMiTsuTrackerStore.instance;
         final items = _filtered(store.entries);
 
         return Scaffold(
@@ -271,7 +271,7 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
     );
   }
 
-  Widget _buildTopBar(YoKitsuStore store, bool wide) {
+  Widget _buildTopBar(YoMiTsuTrackerStore store, bool wide) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -300,7 +300,7 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
               const Icon(Icons.track_changes_rounded, color: _emerald, size: 22),
               const SizedBox(width: 6),
               const Text(
-                'YOKITSU TRACKER',
+                'YOMITSU TRACKER',
                 style: TextStyle(
                   color: _goldBright,
                   fontSize: 17,
@@ -313,7 +313,7 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
           Wrap(
             spacing: 6,
             runSpacing: 4,
-            children: YoKitsuPlatform.values.map((p) {
+            children: YoMiTsuTrackerPlatform.values.map((p) {
               final connected = store.connectedPlatforms.contains(p.id);
               return InkWell(
                 onTap: () => store.togglePlatformConnection(p.id),
@@ -359,7 +359,7 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
                 onPressed: _openImportExportSheet,
               ),
               FilledButton.icon(
-                key: const Key('yokitsu_sync_all_button'),
+                key: const Key('yomitsu_sync_all_button'),
                 onPressed: () async {
                   final n = await store.syncAll();
                   if (mounted) {
@@ -383,7 +383,7 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
     );
   }
 
-  Widget _buildKpiRow(YoKitsuStore store, bool wide) {
+  Widget _buildKpiRow(YoMiTsuTrackerStore store, bool wide) {
     Widget card(String value, String label, IconData icon, Color color) => Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -465,7 +465,7 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
                   onSelected: (_) => setState(() => _statusFilter = null),
                 ),
               ),
-              ...YoKitsuStatus.values.map(
+              ...YoMiTsuTrackerStatus.values.map(
                 (s) => Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
@@ -508,24 +508,24 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
                 ),
               ),
             ),
-            DropdownButton<_YoKitsuSort>(
+            DropdownButton<_YoMiTsuSort>(
               value: _sort,
               isDense: true,
               items: const [
-                DropdownMenuItem(value: _YoKitsuSort.lastUpdated, child: Text('Last Updated', style: TextStyle(fontSize: 11))),
-                DropdownMenuItem(value: _YoKitsuSort.score, child: Text('Score', style: TextStyle(fontSize: 11))),
-                DropdownMenuItem(value: _YoKitsuSort.progressPct, child: Text('Progress %', style: TextStyle(fontSize: 11))),
-                DropdownMenuItem(value: _YoKitsuSort.titleAz, child: Text('Title A–Z', style: TextStyle(fontSize: 11))),
-                DropdownMenuItem(value: _YoKitsuSort.nextRelease, child: Text('Next Airing', style: TextStyle(fontSize: 11))),
+                DropdownMenuItem(value: _YoMiTsuSort.lastUpdated, child: Text('Last Updated', style: TextStyle(fontSize: 11))),
+                DropdownMenuItem(value: _YoMiTsuSort.score, child: Text('Score', style: TextStyle(fontSize: 11))),
+                DropdownMenuItem(value: _YoMiTsuSort.progressPct, child: Text('Progress %', style: TextStyle(fontSize: 11))),
+                DropdownMenuItem(value: _YoMiTsuSort.titleAz, child: Text('Title A–Z', style: TextStyle(fontSize: 11))),
+                DropdownMenuItem(value: _YoMiTsuSort.nextRelease, child: Text('Next Airing', style: TextStyle(fontSize: 11))),
               ],
               onChanged: (v) => setState(() => _sort = v ?? _sort),
             ),
-            SegmentedButton<_YoKitsuViewMode>(
+            SegmentedButton<_YoMiTsuViewMode>(
               showSelectedIcon: false,
               segments: const [
-                ButtonSegment(value: _YoKitsuViewMode.cards, icon: Icon(Icons.view_agenda_outlined, size: 15)),
-                ButtonSegment(value: _YoKitsuViewMode.grid, icon: Icon(Icons.grid_view_rounded, size: 15)),
-                ButtonSegment(value: _YoKitsuViewMode.table, icon: Icon(Icons.table_rows_rounded, size: 15)),
+                ButtonSegment(value: _YoMiTsuViewMode.cards, icon: Icon(Icons.view_agenda_outlined, size: 15)),
+                ButtonSegment(value: _YoMiTsuViewMode.grid, icon: Icon(Icons.grid_view_rounded, size: 15)),
+                ButtonSegment(value: _YoMiTsuViewMode.table, icon: Icon(Icons.table_rows_rounded, size: 15)),
               ],
               selected: {_viewMode},
               onSelectionChanged: (s) => setState(() => _viewMode = s.first),
@@ -536,11 +536,11 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
     );
   }
 
-  Widget _buildSeriesArea(List<YoKitsuEntry> items, bool wide) {
+  Widget _buildSeriesArea(List<YoMiTsuTrackerEntry> items, bool wide) {
     if (items.isEmpty) {
       return const Center(child: Text('No tracked series match the current filters.'));
     }
-    if (_viewMode == _YoKitsuViewMode.table) {
+    if (_viewMode == _YoMiTsuViewMode.table) {
       return ListView.separated(
         itemCount: items.length,
         separatorBuilder: (_, _) => const Divider(height: 1),
@@ -551,7 +551,7 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
             title: Text(e.title, style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('${e.worldId} • ${e.progressText} • ★ ${e.score10.toStringAsFixed(1)}'),
             trailing: FilledButton.tonal(
-              onPressed: () => YoKitsuStore.instance.incrementProgress(e.id),
+              onPressed: () => YoMiTsuTrackerStore.instance.incrementProgress(e.id),
               child: const Text('+1'),
             ),
             onTap: () => _openInspector(e),
@@ -560,24 +560,24 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
       );
     }
 
-    final cols = _viewMode == _YoKitsuViewMode.grid ? (wide ? 4 : 2) : (wide ? 3 : 1);
+    final cols = _viewMode == _YoMiTsuViewMode.grid ? (wide ? 4 : 2) : (wide ? 3 : 1);
     return GridView.builder(
       itemCount: items.length,
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: cols,
-        childAspectRatio: _viewMode == _YoKitsuViewMode.grid ? 1.05 : (wide ? 1.65 : 2.5),
+        childAspectRatio: _viewMode == _YoMiTsuViewMode.grid ? 1.05 : (wide ? 1.65 : 2.5),
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
       ),
-      itemBuilder: (_, idx) => _YoKitsuSeriesCard(
+      itemBuilder: (_, idx) => _YoMiTsuSeriesCard(
         entry: items[idx],
         onTap: () => _openInspector(items[idx]),
-        onIncrement: () => YoKitsuStore.instance.incrementProgress(items[idx].id),
+        onIncrement: () => YoMiTsuTrackerStore.instance.incrementProgress(items[idx].id),
       ),
     );
   }
 
-  Widget _buildSidebar(YoKitsuStore store) {
+  Widget _buildSidebar(YoMiTsuTrackerStore store) {
     final upcoming = store.entries.where((e) => e.nextReleaseLabel != null).toList();
     return Column(
       children: [
@@ -663,22 +663,22 @@ class _YoKitsuTrackerPageState extends State<YoKitsuTrackerPage> {
   }
 }
 
-class _YoKitsuSeriesCard extends StatelessWidget {
-  const _YoKitsuSeriesCard({
+class _YoMiTsuSeriesCard extends StatelessWidget {
+  const _YoMiTsuSeriesCard({
     required this.entry,
     required this.onTap,
     required this.onIncrement,
   });
 
-  final YoKitsuEntry entry;
+  final YoMiTsuTrackerEntry entry;
   final VoidCallback onTap;
   final VoidCallback onIncrement;
 
   @override
   Widget build(BuildContext context) {
-    final completed = entry.status == YoKitsuStatus.completed;
+    final completed = entry.status == YoMiTsuTrackerStatus.completed;
     return InkWell(
-      key: Key('yokitsu_card_${entry.id}'),
+      key: Key('yomitsu_card_${entry.id}'),
       onTap: onTap,
       borderRadius: BorderRadius.circular(14),
       child: Container(
@@ -767,7 +767,7 @@ class _YoKitsuSeriesCard extends StatelessWidget {
                 ),
                 const Spacer(),
                 InkWell(
-                  key: Key('yokitsu_plus1_${entry.id}'),
+                  key: Key('yomitsu_plus1_${entry.id}'),
                   onTap: onIncrement,
                   borderRadius: BorderRadius.circular(999),
                   child: Container(

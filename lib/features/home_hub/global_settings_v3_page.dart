@@ -157,9 +157,13 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
                         contentPadding: EdgeInsets.zero,
                         secondary: const Icon(Icons.auto_awesome_rounded),
                         title: const Text('Ambient Background Animations'),
-                        subtitle: Text('Active: ${anim.preset.label} • 15 presets'),
+                        subtitle: Text('Active: ${anim.preset.label} • ${AmbientAnimationPreset.values.length} presets'),
                         value: anim.enabled,
                         onChanged: anim.setEnabled,
+                      ),
+                      AmbientAnimationPreviewCard(
+                        preset: anim.preset,
+                        density: anim.density,
                       ),
                       Wrap(
                         spacing: 6,
