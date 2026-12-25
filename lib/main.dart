@@ -16,6 +16,7 @@ import 'data/services/notification_service.dart';
 import 'data/services/providers/universal_scraper_service.dart';
 import 'data/services/translation_service.dart';
 import 'domain/models/app_settings.dart';
+import 'core/animations/ambient_background_overlay.dart';
 import 'core/theme/yomitsu_themes.dart';
 import 'features/home_hub/yomitsu_home_shell.dart';
 import 'features/portal/first_install_onboarding.dart';
@@ -260,18 +261,26 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
           AppThemePreference.system => ThemeMode.system,
         };
 
+        final useCustomTheme = _v3Amoled ||
+            _v3Palette != YoMiTsuPalette.crimsonFox ||
+            _v3Palette.defaultBrightness == Brightness.light;
         return MaterialApp(
           title: 'YoMiTsu (ヨミツ)',
           debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(
-            accent: s.accentPreset,
-            cardStyle: s.cardStyle,
-          ),
-          darkTheme: _v3Amoled
+          theme: useCustomTheme
               ? YoMiTsuThemeFactory.build(
                   palette: _v3Palette,
-                  brightness: Brightness.dark,
-                  amoled: true,
+                  brightness: Brightness.light,
+                )
+              : AppTheme.light(
+                  accent: s.accentPreset,
+                  cardStyle: s.cardStyle,
+                ),
+          darkTheme: useCustomTheme
+              ? YoMiTsuThemeFactory.build(
+                  palette: _v3Palette,
+                  brightness: _v3Palette.defaultBrightness,
+                  amoled: _v3Amoled || isAmoled,
                 )
               : AppTheme.dark(
                   accent: s.accentPreset,
@@ -285,7 +294,9 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
               data: mq.copyWith(
                 textScaler: TextScaler.linear(s.uiFontScale.clamp(0.85, 1.25)),
               ),
-              child: child ?? const SizedBox.shrink(),
+              child: AmbientBackgroundOverlay(
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
           home: _showOnboarding

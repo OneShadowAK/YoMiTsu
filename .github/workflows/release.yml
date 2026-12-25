@@ -270,8 +270,10 @@ jobs:
           path: release-assets
           merge-multiple: true
 
-      - name: Generate RELEASE_NOTES.md
-        run: python3 scripts/generate_release_notes.py --version "${{ steps.tag.outputs.name }}" --output RELEASE_NOTES.md
+      - name: Generate RELEASE_NOTES.md & SHA256SUMS.txt
+        run: |
+          python3 scripts/generate_release_notes.py --version "${{ steps.tag.outputs.name }}" --output RELEASE_NOTES.md
+          (cd release-assets && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
@@ -283,6 +285,7 @@ jobs:
             release-assets/yomitsu-android.apk
             release-assets/yomitsu-linux-x64.tar.gz
             release-assets/yomitsu-windows-x64.zip
+            release-assets/SHA256SUMS.txt
 
   attach-apple-release:
     name: Attach macOS DMG & iOS IPA to Release

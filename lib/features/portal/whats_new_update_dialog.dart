@@ -55,8 +55,8 @@ class _WhatsNewUpdateDialogState extends State<WhatsNewUpdateDialog>
     ),
     (
       icon: Icons.hub_rounded,
-      title: '6 ISOLATED WORLDS',
-      desc: 'Dedicated Universes • Zero Cross-Clutter',
+      title: '7 ISOLATED WORLDS',
+      desc: '6 Media Worlds + YoKitsu Tracker • 25 Themes • 15 Ambient FX',
       color: Color(0xFFA78BFA),
     ),
     (
@@ -221,13 +221,13 @@ class _WhatsNewUpdateDialogState extends State<WhatsNewUpdateDialog>
         ),
         const SizedBox(height: 2),
         Text(
-          'READ • WATCH • TRANSLATE • TRACK • CREATE',
+          '7 WORLDS • YOKITSU TRACKER • 25 THEMES • 15 AMBIENT ANIMATIONS',
           textAlign: TextAlign.center,
           style: TextStyle(
             color: _cyan.withValues(alpha: 0.90),
             fontSize: 10,
             fontWeight: FontWeight.w700,
-            letterSpacing: 1.8,
+            letterSpacing: 1.5,
           ),
         ),
       ],

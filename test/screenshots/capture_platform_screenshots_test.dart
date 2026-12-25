@@ -1,0 +1,330 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:yomitsu/core/animations/ambient_background_overlay.dart';
+import 'package:yomitsu/core/theme/yomitsu_themes.dart';
+import 'package:yomitsu/features/home_hub/global_settings_v3_page.dart';
+import 'package:yomitsu/features/portal/animated_portal_carousel.dart';
+import 'package:yomitsu/features/portal/media_world_kind.dart';
+import 'package:yomitsu/features/yokitsu_tracker/tracker_series_inspector.dart';
+import 'package:yomitsu/features/yokitsu_tracker/yokitsu_models.dart';
+import 'package:yomitsu/features/yokitsu_tracker/yokitsu_tracker_page.dart';
+
+Future<void> _loadFontsForGoldens() async {
+  // Load bundled system/Flutter Roboto + MaterialIcons fonts if present on host.
+  final candidates = <(String, String)>[
+    ('Roboto', '/home/avanonex/development/flutter/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf'),
+    ('MaterialIcons', '/home/avanonex/development/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf'),
+  ];
+  for (final (family, path) in candidates) {
+    final file = File(path);
+    if (file.existsSync()) {
+      final bytes = file.readAsBytesSync();
+      final loader = FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)));
+      await loader.load();
+    }
+  }
+}
+
+Widget _wrapPlatform({
+  required TargetPlatform platform,
+  required Widget child,
+  YoMiTsuPalette palette = YoMiTsuPalette.celestialXianxia,
+  AmbientAnimationPreset ambient = AmbientAnimationPreset.off,
+  bool showIosBar = false,
+}) {
+  return MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: YoMiTsuThemeFactory.build(
+      palette: palette,
+      brightness: palette.defaultBrightness,
+    ).copyWith(platform: platform),
+    home: AmbientBackgroundOverlay(
+      overridePreset: ambient,
+      overrideDensity: AmbientDensity.medium,
+      fixedPhase: 0.35,
+      child: showIosBar
+          ? Stack(
+              children: [
+                child,
+                const Positioned(
+                  top: 6,
+                  left: 20,
+                  right: 20,
+                  child: IgnorePointer(
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('9:41', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700, decoration: TextDecoration.none)),
+                        Icon(Icons.wifi, color: Colors.white, size: 14),
+                      ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  bottom: 6,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    child: Center(
+                      child: Container(
+                        width: 120,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.white54,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : child,
+    ),
+  );
+}
+
+Future<void> _capture(
+  WidgetTester tester, {
+  required Size size,
+  required Widget widget,
+  required String goldenPath,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  await tester.pumpWidget(widget);
+  await tester.pump(const Duration(milliseconds: 150));
+  await expectLater(find.byType(MaterialApp), matchesGoldenFile(goldenPath));
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await _loadFontsForGoldens();
+    YoKitsuStore.instance.seedForScreenshots();
+  });
+
+  // ---------------------------------------------------------------------------
+  // Android (412x915)
+  // ---------------------------------------------------------------------------
+  testWidgets('android_portal_hub', (tester) async {
+    await _capture(
+      tester,
+      size: const Size(412, 915),
+      widget: _wrapPlatform(
+        platform: TargetPlatform.android,
+        palette: YoMiTsuPalette.abyssalVoid,
+        ambient: AmbientAnimationPreset.cosmicStardust,
+        child: AnimatedPortalCarouselPage(
+          activeWorld: MediaWorldKind.yokitsuTracker,
+          onSelectWorld: (_) {},
+          onReturnHome: () {},
+        ),
+      ),
+      goldenPath: '../../assets/screenshots/android/android_portal_hub.png',
+    );
+  });
+
+  testWidgets('android_yokitsu_tracker', (tester) async {
+    await _capture(
+      tester,
+      size: const Size(412, 915),
+      widget: _wrapPlatform(
+        platform: TargetPlatform.android,
+        palette: YoMiTsuPalette.celestialXianxia,
+        child: const YoKitsuTrackerPage(),
+      ),
+      goldenPath: '../../assets/screenshots/android/android_yokitsu_tracker.png',
+    );
+  });
+
+  testWidgets('android_themes_animations', (tester) async {
+    await _capture(
+      tester,
+      size: const Size(412, 915),
+      widget: _wrapPlatform(
+        platform: TargetPlatform.android,
+        palette: YoMiTsuPalette.tokyoNightStorm,
+        ambient: AmbientAnimationPreset.fallingSnow,
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Settings • Themes & FX')),
+          body: GlobalSettingsV3Page(
+            activePalette: YoMiTsuPalette.tokyoNightStorm,
+            onPaletteChanged: (_) {},
+          ),
+        ),
+      ),
+      goldenPath: '../../assets/screenshots/android/android_themes_animations.png',
+    );
+  });
+
+  // ---------------------------------------------------------------------------
+  // iOS (430x932)
+  // ---------------------------------------------------------------------------
+  testWidgets('ios_portal_hub', (tester) async {
+    await _capture(
+      tester,
+      size: const Size(430, 932),
+      widget: _wrapPlatform(
+        platform: TargetPlatform.iOS,
+        showIosBar: true,
+        palette: YoMiTsuPalette.sakuraBlossom,
+        ambient: AmbientAnimationPreset.sakuraBlossoms,
+        child: AnimatedPortalCarouselPage(
+          activeWorld: MediaWorldKind.comic,
+          onSelectWorld: (_) {},
+          onReturnHome: () {},
+        ),
+      ),
+      goldenPath: '../../assets/screenshots/ios/ios_portal_hub.png',
+    );
+  });
+
+  testWidgets('ios_yokitsu_tracker', (tester) async {
+    await _capture(
+      tester,
+      size: const Size(430, 932),
+      widget: _wrapPlatform(
+        platform: TargetPlatform.iOS,
+        showIosBar: true,
+        palette: YoMiTsuPalette.jadeImmortal,
+        child: const YoKitsuTrackerPage(),
+      ),
+      goldenPath: '../../assets/screenshots/ios/ios_yokitsu_tracker.png',
+    );
+  });
+
+  // ---------------------------------------------------------------------------
+  // macOS (1440x900)
+  // ---------------------------------------------------------------------------
+  testWidgets('macos_yokitsu_tracker', (tester) async {
+    await _capture(
+      tester,
+      size: const Size(1440, 900),
+      widget: _wrapPlatform(
+        platform: TargetPlatform.macOS,
+        palette: YoMiTsuPalette.celestialXianxia,
+        ambient: AmbientAnimationPreset.goldenFireflies,
+        child: const YoKitsuTrackerPage(showSidebarAlways: true),
+      ),
+      goldenPath: '../../assets/screenshots/macos/macos_yokitsu_tracker.png',
+    );
+  });
+
+  testWidgets('macos_portal_worlds', (tester) async {
+    await _capture(
+      tester,
+      size: const Size(1440, 900),
+      widget: _wrapPlatform(
+        platform: TargetPlatform.macOS,
+        palette: YoMiTsuPalette.abyssalVoid,
+        ambient: AmbientAnimationPreset.auroraBorealisWaves,
+        child: AnimatedPortalCarouselPage(
+          activeWorld: MediaWorldKind.yokitsuTracker,
+          onSelectWorld: (_) {},
+          onReturnHome: () {},
+        ),
+      ),
+      goldenPath: '../../assets/screenshots/macos/macos_portal_worlds.png',
+    );
+  });
+
+  // ---------------------------------------------------------------------------
+  // Windows (1366x768)
+  // ---------------------------------------------------------------------------
+  testWidgets('windows_portal_hub', (tester) async {
+    await _capture(
+      tester,
+      size: const Size(1366, 768),
+      widget: _wrapPlatform(
+        platform: TargetPlatform.windows,
+        palette: YoMiTsuPalette.nordArctic,
+        ambient: AmbientAnimationPreset.fallingSnow,
+        child: AnimatedPortalCarouselPage(
+          activeWorld: MediaWorldKind.novel,
+          onSelectWorld: (_) {},
+          onReturnHome: () {},
+        ),
+      ),
+      goldenPath: '../../assets/screenshots/windows/windows_portal_hub.png',
+    );
+  });
+
+  testWidgets('windows_yokitsu_tracker', (tester) async {
+    final sample = YoKitsuStore.instance.entries.firstWhere(
+      (e) => e.id == 'yk-solo-leveling',
+      orElse: () => YoKitsuStore.instance.entries.first,
+    );
+    await _capture(
+      tester,
+      size: const Size(1366, 768),
+      widget: _wrapPlatform(
+        platform: TargetPlatform.windows,
+        palette: YoMiTsuPalette.celestialXianxia,
+        child: Scaffold(
+          backgroundColor: const Color(0xFF070B14),
+          body: Row(
+            children: [
+              const Expanded(flex: 3, child: YoKitsuTrackerPage()),
+              SizedBox(
+                width: 440,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: TrackerSeriesInspector(
+                    entry: sample,
+                    onSave: (_) {},
+                    onDelete: () {},
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      goldenPath: '../../assets/screenshots/windows/windows_yokitsu_tracker.png',
+    );
+  });
+
+  // ---------------------------------------------------------------------------
+  // Linux (1366x768)
+  // ---------------------------------------------------------------------------
+  testWidgets('linux_portal_hub', (tester) async {
+    await _capture(
+      tester,
+      size: const Size(1366, 768),
+      widget: _wrapPlatform(
+        platform: TargetPlatform.linux,
+        palette: YoMiTsuPalette.catppuccinMocha,
+        ambient: AmbientAnimationPreset.spiritQiOrbs,
+        child: AnimatedPortalCarouselPage(
+          activeWorld: MediaWorldKind.donghua,
+          onSelectWorld: (_) {},
+          onReturnHome: () {},
+        ),
+      ),
+      goldenPath: '../../assets/screenshots/linux/linux_portal_hub.png',
+    );
+  });
+
+  testWidgets('linux_yokitsu_tracker', (tester) async {
+    await _capture(
+      tester,
+      size: const Size(1366, 768),
+      widget: _wrapPlatform(
+        platform: TargetPlatform.linux,
+        palette: YoMiTsuPalette.celestialXianxia,
+        ambient: AmbientAnimationPreset.fallingSnow,
+        child: const YoKitsuTrackerPage(showSidebarAlways: true),
+      ),
+      goldenPath: '../../assets/screenshots/linux/linux_yokitsu_tracker.png',
+    );
+  });
+}

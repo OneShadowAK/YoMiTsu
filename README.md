@@ -2,15 +2,15 @@
   <img src="assets/images/yomitsu_v3_banner.png" width="100%" alt="YoMiTsu v3.0.0 — The Ultimate Unified Media Adventure" />
   <br />
   <br />
-  <img src="assets/yomitsu_mascot.png" width="112" height="112" alt="YoMiTsu (ヨミツ) Mascot" />
+  <img src="assets/images/yomitsu_logo.png" width="112" height="112" alt="YoMiTsu (ヨミツ) Mascot" />
   <h1>YoMiTsu (ヨミツ) v3.0.0</h1>
   <h3><em>READ • WATCH • TRANSLATE • TRACK • CREATE</em></h3>
   <p>
-    <strong>A hybrid Flutter + Rust cross-platform universe for Novels, Comics, Anime, Donghua, and Asian Live-Action Drama — featuring 6 isolated media worlds, Brave <code>adblock-rust</code> Shields, 100+ language live translation, Wiki &amp; Guild chat, 7 external trackers, and a hidden 7-tap Creator CMS.</strong>
+    <strong>A hybrid Flutter + Rust cross-platform universe for Novels, Comics, Anime, Donghua, and Asian Live-Action Drama — featuring 7 Portal Worlds (including <em>YoKitsu Tracker</em>), 25 Themes, 15 Ambient Background Animations, Brave <code>adblock-rust</code> Shields, 100+ language live translation, Wiki &amp; Guild chat, and a hidden 7-tap Creator CMS.</strong>
   </p>
   <p>
-    <a href="https://github.com/YoMiTsuApp"><img src="https://img.shields.io/badge/Org-YoMiTsuApp-E8C068?style=for-the-badge&logo=github" alt="YoMiTsuApp Org" /></a>
-    <a href="https://github.com/YoMiTsuApp/YoMiTsu/releases/latest"><img src="https://img.shields.io/github/v/release/YoMiTsuApp/YoMiTsu?style=for-the-badge&color=22D3EE" alt="Latest Release" /></a>
+    <a href="https://github.com/YoMitsuApp"><img src="https://img.shields.io/badge/Org-YoMiTsuApp-E8C068?style=for-the-badge&logo=github" alt="YoMiTsuApp Org" /></a>
+    <a href="https://github.com/YoMitsuApp/YoMiTsu/releases/latest"><img src="https://img.shields.io/github/v/release/YoMitsuApp/YoMiTsu?style=for-the-badge&color=22D3EE" alt="Latest Release" /></a>
     <img src="https://img.shields.io/badge/Core-Rust%20%2B%20Flutter-F97316?style=for-the-badge&logo=rust" alt="Rust + Flutter Core" />
     <img src="https://img.shields.io/badge/Shields-adblock--rust-4ADE80?style=for-the-badge" alt="Brave Shields Active" />
   </p>
@@ -31,88 +31,89 @@
   <img src="assets/images/yomitsu_onboarding_banner.jpg" width="100%" alt="YoMiTsu v3.0.0 First-Install RPG Onboarding Portal" />
 </p>
 
-On first launch (`isFirstRun == true`), YoMiTsu greets players with an ornate celestial **Starting World Selector** — pick your nickname (`Shadow` default), toggle **Brave Shields**, **Auto-Incognito for 18+**, and **Live Translation**, and step straight through the portal into your chosen world or **YoMiTsu Home**. Upgrading from older versions launches the **What's New in v3.0.0** RPG HUD showcase automatically.
+On first launch (`isFirstRun == true`), YoMiTsu opens an ornate celestial **Starting World Selector** — pick your nickname (`Shadow` default), toggle **Brave Shields**, **Auto-Incognito for 18+**, and **Live Translation**, and step straight through the portal into your chosen world or **YoMiTsu Home**. Upgrading from older versions triggers the **What's New in v3.0.0** RPG HUD showcase automatically.
 
 ---
 
-## ⚔️ The 6 Isolated Media Worlds
+## 📸 Live App Screenshots (Android • iOS • macOS • Windows • Linux)
 
-Reach any world anytime via the **Animated Circular Portal** at the center of the bottom navigation bar — zero cross-clutter between panels, each with its own `Home`, `Sources`, `History`, `Feed`, `Statistics`, and `Settings`:
+### Mobile Platforms (`Android` & `iOS`)
+| Android Portal Hub | Android YoKitsu Tracker | Android Themes & FX | iOS Portal Hub | iOS YoKitsu Tracker |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="assets/screenshots/android/android_portal_hub.png" width="180" alt="Android Portal Hub" /> | <img src="assets/screenshots/android/android_yokitsu_tracker.png" width="180" alt="Android YoKitsu Tracker" /> | <img src="assets/screenshots/android/android_themes_animations.png" width="180" alt="Android Themes & Animations" /> | <img src="assets/screenshots/ios/ios_portal_hub.png" width="180" alt="iOS Portal Hub" /> | <img src="assets/screenshots/ios/ios_yokitsu_tracker.png" width="180" alt="iOS YoKitsu Tracker" /> |
+
+### Desktop Platforms (`macOS`, `Windows` & `Linux`)
+| macOS YoKitsu Tracker | macOS 7-World Portal | Windows Portal Hub (Snow FX) |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/macos/macos_yokitsu_tracker.png" width="300" alt="macOS YoKitsu Tracker" /> | <img src="assets/screenshots/macos/macos_portal_worlds.png" width="300" alt="macOS 7-World Portal" /> | <img src="assets/screenshots/windows/windows_portal_hub.png" width="300" alt="Windows Portal Hub" /> |
+
+| Windows YoKitsu + Inspector | Linux Portal Hub (Spirit Qi FX) | Linux YoKitsu Tracker |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/windows/windows_yokitsu_tracker.png" width="300" alt="Windows YoKitsu Tracker & Inspector" /> | <img src="assets/screenshots/linux/linux_portal_hub.png" width="300" alt="Linux Portal Hub" /> | <img src="https://raw.githubusercontent.com/YoMitsuApp/YoMiTsu/main/assets/screenshots/linux/linux_yokitsu_tracker.png" width="300" alt="Linux YoKitsu Tracker" /> |
+
+---
+
+## ⚔️ The 7 Portal Worlds
+
+Reach any world anytime via the **Animated Circular Portal** at the center of the bottom navigation bar — zero cross-clutter between media panels:
 
 | World | Focus |
 | :--- | :--- |
-| **YoMiTsu One Novel** | Curated creator originals & official translations backed by [`YoMiTsuApp/yomitsu-originals`](https://github.com/YoMiTsuApp/yomitsu-originals) |
+| **YoMiTsu One Novel** | Curated creator originals & official translations backed by [`YoMitsuApp/yomitsu-originals`](https://github.com/YoMitsuApp/yomitsu-originals) |
 | **Novel** | Web novels & cultivation epics with 100+ lang Google Translate, custom glossaries, TTS & EPUB export |
 | **Comic** | Manga, Manhwa & Manhua (`General` / `18+` tabs), Kotatsu modes, Thumb Erase, `%`-only LRU cache & live bubble translation |
 | **Anime** | Japanese animation tracking, ad-shielded streaming, subtitles & direct storage downloads |
 | **Donghua** | Chinese 3D/2D animation with mirror failover, episode extraction & Shields |
 | **Drama** | Asian live-action dramas (`KissKH` / mirrors) with direct `.mp4`/`.m3u8` save pills |
+| **YoKitsu Tracker** | **7th World!** 7-platform live sync (`AniList`, `MAL`, `Kitsu`, `Shikimori`, `ComicK`, `MangaBaka`, `Hardcover`), KPI cards, `+1` auto-complete, 4 scoring scales, custom shelves, diary notes, airing countdowns, and XML/JSON/CSV import & export |
 
 **YoMiTsu Home** hosts your unified cross-media **History**, built-in **Wiki Archive** (`api.php` MediaWiki / Fandom browser), Discord-style **Community Hub**, and **Global Settings**.
 
----
-
-## ⚡ Core Engine: Rust + Flutter
-
-Inside [`rust/`](rust/) (`yomitsu_core`), YoMiTsu bundles high-performance native modules alongside a seamless Dart fallback (`lib/core/bridge/yomitsu_bridge.dart`):
-- **Networking (`net/`):** Standard `reqwest` (`rustls-tls`) client with DNS-over-HTTPS (DoH), HTTP/SOCKS5 proxy, image optimization proxy, opt-in SSL override, ordered mirror failover, and clean challenge detection.
-- **OTA Source Definitions ([`yomitsu-parsers`](https://github.com/YoMiTsuApp/yomitsu-parsers)):** 243 audited sources in hot-updatable `sources_bundle.json` with live status, title count, and content visibility telemetry.
-- **Media (`media/`):** Strict integer **percentage-only (`0%–100%`)** streaming loader (never KB/MB in comic UI), JPEG/PNG/WebP/GIF + **JPEG XL (`jxl-oxide`)** decoding, auto border-crop, and native `.cbz`/`.epub` builders.
-- **Crypto Sync (`crypto_sync/`):** 256-bit anonymous Device Key and `ChaCha20-Poly1305` encrypted backup vault.
+<p align="center">
+  <img src="assets/images/yokitsu_tracker_banner.jpg" width="49%" alt="YoKitsu Tracker Dashboard Concept" />
+  <img src="assets/images/yokitsu_portal_inspector.jpg" width="49%" alt="YoKitsu 7-World Portal & Inspector Concept" />
+</p>
 
 ---
 
-## 🛡️ Brave Shields & Auto-Incognito
+## 🎨 25 Curated Themes & 15 Ambient Background Animations
 
-- **Brave `adblock-rust` Engine:** Compiles EasyList, EasyPrivacy, uBlock Annoyances, AdGuard Mobile, and Streaming Ads into fast binary `.dat` snapshots, `$redirect` `noop.js` surrogates, `##+js` scriptlets, cosmetic hiding, and Apple `WKContentRuleList` JSON.
-- **Universal 18+ Gatekeeper:** Master `Hide 18+ Content` toggle hides 18+ sources, search results, **and** existing 18+ History entries.
-- **Auto-Incognito for 18+ (Default ON):** Prevents 18+ reading/watching from writing to History, Feed, Statistics, or Discord RPC.
-- **7 External Trackers & Sync:** `AniList`, `MyAnimeList`, `Kitsu`, `Shikimori`, `ComicK`, `MangaBaka`, and `Hardcover`, plus Device Key sync and Discord Rich Presence.
+- **25 Themes** (`Settings → Appearance & Themes`): `Totoro`, `Dynamic`, `Expressive`, `Miku`, `Crimson Fox`, `Mihon / Tachiyomi Midnight`, `Catppuccin Mocha`, `Catppuccin Latte`, `Dracula Vampire`, `Nord Arctic Frost`, `Tokyo Night Storm`, `Gruvbox Warm Dark`, `Solarized Deep`, `Rosé Pine`, `Cyberpunk 2077 Neon`, `Sakura Blossom`, `Jade Immortal Cultivation`, `Celestial Xianxia Gold`, `Abyssal Void Obsidian`, `AMOLED Pitch Black`, `Crimson Akatsuki`, `Lavender Twilight`, `Oceanic Deep Teal`, `Monokai Pro`, and `Ancient Parchment Sepia`.
+- **15 Ambient Animations** (60fps `IgnorePointer` overlay with `Low`/`Medium`/`High` density & **Auto-Pause During Video Playback / Reading**): `Off`, `Falling Snow`, `Sakura Cherry Blossoms`, `Cosmic Stardust`, `Spirit Qi Orbs`, `Golden Fireflies`, `Cyberpunk Neon Rain`, `Autumn Maple Leaves`, `Phoenix Ember Sparks`, `Aurora Borealis Waves`, `Floating Sky Lanterns`, `Arcane Void Runes`, `Deep Sea Bubbles`, `Matrix Digital Rain`, and `Dandelion Wisps`.
 
 ---
 
-## ✍️ Creator CMS & Original Novels
+## ⚡ Core Engine: Rust + Flutter & Live Sources
 
-Zero upload or admin UI exists in the default app. Tapping the **YoMiTsu version badge 7 times** under `Settings → About` opens the encrypted **Creator Key Vault** — entering a scoped GitHub PAT unlocks the **Creator CMS Dashboard** to publish Novels, Comics, Donghua, Anime, and Drama directly into [`YoMiTsuApp/yomitsu-originals`](https://github.com/YoMiTsuApp/yomitsu-originals).
-
----
-
-## 🌐 Multi-Language Translator
-
-- **Novels:** 100+ Google Translate target languages, **Bilingual paragraph-by-paragraph** mode, and **token-shielded custom Glossaries** preserving cultivation terms and honorifics.
-- **Comics:** 4-stage `koharu` / `MangaTranslator` pipeline (bubble/OSB detection, OCR hook, background inpainting cleanup, wrapped typesetting) with optional external GPU server endpoint and Hold-to-Peek original image.
+- **Rust Core ([`rust/`](rust/) / `yomitsu_core`):** Standard `reqwest` (`rustls-tls`) DoH/proxy/failover client, Brave **`adblock-rust`** (`.dat` snapshot, `$redirect` `noop.js`, `##+js` scriptlets, `WKContentRuleList` JSON), semantic detail & accordion/AJAX TOC scraper, 100+ language Google Translate with token-shielded glossary + 4-stage `koharu`/`MangaTranslator` pipeline, strict `%`-only streaming loader + `jxl-oxide` + `.epub`/`.cbz`, and `ChaCha20-Poly1305` encrypted backup vault.
+- **Full Sources Directory:** Browse all **243 audited sources** in [**`yomitsu-parsers/SOURCES.md`**](https://github.com/YoMitsuApp/yomitsu-parsers/blob/main/SOURCES.md).
+- **Shields & Privacy:** Master `Hide 18+ Content` toggle (filters sources, search & existing 18+ History) + `Auto-Incognito for 18+` (default ON, skips History, Stats, Auto-Scrobble & Discord RPC).
+- **Hidden 7-Tap Creator CMS:** Tap the YoMiTsu version badge 7 times in `Settings → About` to unlock the encrypted Creator Key Vault and publish directly to [`YoMitsuApp/yomitsu-originals`](https://github.com/YoMitsuApp/yomitsu-originals).
 
 ---
 
-## 📦 Installation & Local Build
+## 📦 Download `v3.0.0` & Installation
 
-### Pre-Built Releases
-Download the latest installer from [**YoMiTsu Releases**](https://github.com/YoMiTsuApp/YoMiTsu/releases/latest):
-- **Android:** `yomitsu-android.apk` (permanently signed; preserves data across upgrades)
-- **Linux (x64):** `yomitsu-linux-x64.tar.gz` — extract and run `./yomitsu`
-- **Windows (x64):** `yomitsu-windows-x64.zip` — extract and run `yomitsu.exe`
-- **macOS:** `yomitsu-macos.dmg` — drag `YoMiTsu.app` to Applications
-- **iOS:** `yomitsu-ios-unsigned.ipa` — sideload via AltStore / SideStore
+| Platform | Artifact | Install Notes |
+| :--- | :--- | :--- |
+| **Android** | `yomitsu-android.apk` | Permanently signed; upgrades in place preserving data |
+| **Linux (x64)** | `yomitsu-linux-x64.tar.gz` | Extract & run `./yomitsu` |
+| **Windows (x64)** | `yomitsu-windows-x64.zip` | Extract & run `yomitsu.exe` |
+| **macOS** | `yomitsu-macos.dmg` | Built on `macos-15`; drag `YoMiTsu.app` to Applications |
+| **iOS** | `yomitsu-ios-unsigned.ipa` | Sideload via AltStore / SideStore using [`altstore-source.json`](altstore-source.json) |
+| **Checksums** | `SHA256SUMS.txt` | Verify integrity of every downloaded bundle |
+
+Download from [**YoMiTsu Releases**](https://github.com/YoMitsuApp/YoMiTsu/releases/latest). *(Existing `v2.0.0` installs querying `OneShadowAK/YoMiTsu` automatically follow GitHub's repository transfer redirect to `YoMitsuApp/YoMiTsu`.)*
 
 ### Building Locally (Flutter + Rust)
 ```bash
-# 1. Verify Rust core engine
-cd rust
-cargo test
-
-# 2. Fetch Flutter packages & run tests
-cd ..
-flutter pub get
-flutter analyze
-flutter test
-
-# 3. Build for your platform
+cd rust && cargo test --no-fail-fast
+cd .. && flutter pub get && flutter analyze && flutter test
 flutter build linux --release   # or apk / windows / macos / ios --no-codesign
 ```
 
 ---
 
 ## 📬 Contact, Security & DMCA
-
 - **Support, Security & DMCA / Source Takedowns:** `yomitsu.app@gmail.com` (see [SECURITY.md](SECURITY.md))
-- **Ecosystem Repositories:** [`YoMiTsuApp/YoMiTsu`](https://github.com/YoMiTsuApp/YoMiTsu) • [`YoMiTsuApp/yomitsu-parsers`](https://github.com/YoMiTsuApp/yomitsu-parsers) • [`YoMiTsuApp/yomitsu-originals`](https://github.com/YoMiTsuApp/yomitsu-originals)
+- **Ecosystem:** [`YoMitsuApp/YoMiTsu`](https://github.com/YoMitsuApp/YoMiTsu) • [`YoMitsuApp/yomitsu-parsers`](https://github.com/YoMitsuApp/yomitsu-parsers) • [`YoMitsuApp/yomitsu-originals`](https://github.com/YoMitsuApp/yomitsu-originals)

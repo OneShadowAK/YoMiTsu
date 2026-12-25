@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:yomitsu/core/animations/ambient_background_overlay.dart';
 import 'package:yomitsu/core/bridge/yomitsu_bridge.dart';
 import 'package:yomitsu/core/security/security_gatekeeper.dart';
 import 'package:yomitsu/core/storage/lru_pages_cache.dart';
@@ -17,6 +18,8 @@ import 'package:yomitsu/features/portal/first_install_onboarding.dart';
 import 'package:yomitsu/features/portal/media_world_kind.dart';
 import 'package:yomitsu/features/portal/startup_preferences.dart';
 import 'package:yomitsu/features/portal/whats_new_update_dialog.dart';
+import 'package:yomitsu/features/yokitsu_tracker/tracker_import_export.dart';
+import 'package:yomitsu/features/yokitsu_tracker/yokitsu_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -170,7 +173,7 @@ void main() {
       );
       expect(find.byKey(const Key('portal_return_home_pill')), findsOneWidget);
       expect(find.text('YoMiTsu Novel'), findsOneWidget);
-      expect(MediaWorldKind.values.length, 6);
+      expect(MediaWorldKind.values.length, 7);
       await tester.tap(find.text('Enter Novel'));
       await tester.pump();
       expect(picked, MediaWorldKind.novel);
@@ -293,7 +296,7 @@ void main() {
       expect(find.text('100% RUST CORE ENGINE'), findsOneWidget);
       expect(find.text('BRAVE SHIELDS'), findsOneWidget);
       expect(find.text('LIVE TRANSLATOR'), findsOneWidget);
-      expect(find.text('6 ISOLATED WORLDS'), findsOneWidget);
+      expect(find.text('7 ISOLATED WORLDS'), findsOneWidget);
       expect(find.text('CREATOR CMS'), findsOneWidget);
       expect(find.text('7 TRACKERS SYNC'), findsOneWidget);
       expect(find.text('COMMUNITY HUB'), findsOneWidget);
@@ -305,6 +308,64 @@ void main() {
 
       final post = await StartupPreferences.load();
       expect(post.shouldShowWhatsNew, isFalse);
+    });
+
+    test('YoKitsu Tracker, 25 themes & 15 ambient animations work end-to-end', () async {
+      // 25 themes (5 core + 20 curated)
+      expect(YoMiTsuPalette.values.length, greaterThanOrEqualTo(25));
+      for (final p in YoMiTsuPalette.values) {
+        expect(YoMiTsuThemeFactory.build(palette: p).colorScheme.primary, p.primary);
+      }
+
+      // 15 ambient animation presets
+      expect(AmbientAnimationPreset.values.length, 15);
+      final anim = AmbientAnimationController.instance;
+      await anim.setPreset(AmbientAnimationPreset.fallingSnow);
+      expect(anim.isActivelyAnimating, isTrue);
+      anim.setMediaPlaybackActive(true);
+      expect(anim.isActivelyAnimating, isFalse);
+      anim.setMediaPlaybackActive(false);
+
+      // YoKitsu Tracker +1 auto-completion, import/export & incognito scrobble skip
+      final store = YoKitsuStore.instance;
+      store.seedForScreenshots();
+      final e = YoKitsuEntry(
+        id: 'yk-test',
+        title: 'Test Novel',
+        worldId: 'novel',
+        progress: 9,
+        totalUnits: 10,
+        unitLabel: 'Ch',
+        score10: 8.5,
+        updatedAtIso: DateTime.now().toUtc().toIso8601String(),
+      );
+      await store.upsertEntry(e);
+      final bumped = await store.incrementProgress('yk-test');
+      expect(bumped?.progress, 10);
+      expect(bumped?.status, YoKitsuStatus.completed);
+
+      // Auto-scrobble skipped for 18+ when Auto-Incognito ON
+      await SecurityGatekeeper.instance.setAutoIncognitoFor18Plus(true);
+      final skipped = await store.autoScrobble(
+        seriesId: 'adult-1',
+        title: 'Secret',
+        worldId: 'comic',
+        unitNumber: 5,
+        isAdult: true,
+      );
+      expect(skipped, isFalse);
+
+      // Export & import round-trips (MAL XML, AniList JSON, CSV, Backup JSON)
+      for (final encoded in [
+        TrackerImportExport.exportYoMiTsuJson([e]),
+        TrackerImportExport.exportAniListJson([e]),
+        TrackerImportExport.exportMalXml([e]),
+        TrackerImportExport.exportCsv([e]),
+      ]) {
+        final parsed = TrackerImportExport.importAny(encoded);
+        expect(parsed, isNotEmpty);
+        expect(parsed.first.title, 'Test Novel');
+      }
     });
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/animations/ambient_background_overlay.dart';
 import '../../core/bridge/yomitsu_bridge.dart';
 import '../../core/config/github_config.dart';
 import '../../core/security/security_gatekeeper.dart';
@@ -97,17 +98,17 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
               onChanged: gate.setAutoIncognitoFor18Plus,
             ),
           ),
-          // 2. Appearance & Themes
+          // 2. Appearance & Themes (25 curated palettes + 15 ambient animations)
           (
-            search: 'appearance theme totoro dynamic expressive miku crimson fox palette',
+            search: 'appearance theme palette totoro dynamic expressive miku crimson fox mihon catppuccin dracula nord tokyo gruvbox solarized rose pine cyberpunk sakura jade xianxia abyssal amoled akatsuki lavender oceanic monokai sepia parchment',
             tile: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Color Scheme',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                  Text(
+                    'Appearance & Themes (${YoMiTsuPalette.values.length})',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   const SizedBox(height: 8),
                   Wrap(
@@ -116,7 +117,19 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
                     children: YoMiTsuPalette.values
                         .map(
                           (p) => ChoiceChip(
-                            label: Text(p.label),
+                            avatar: CircleAvatar(
+                              radius: 8,
+                              backgroundColor: p.primary,
+                              child: Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: p.tint,
+                                ),
+                              ),
+                            ),
+                            label: Text(p.label, style: const TextStyle(fontSize: 11.5)),
                             selected: p == widget.activePalette,
                             selectedColor: p.primary.withValues(alpha: 0.28),
                             onSelected: (_) => widget.onPaletteChanged(p),
@@ -126,6 +139,66 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
                   ),
                 ],
               ),
+            ),
+          ),
+          (
+            search: 'ambient background animation snow sakura stardust qi orbs fireflies rain maple ember aurora lantern runes bubbles matrix dandelion',
+            tile: ListenableBuilder(
+              listenable: AmbientAnimationController.instance,
+              builder: (_, _) {
+                final anim = AmbientAnimationController.instance;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SwitchListTile(
+                        key: const Key('settings_ambient_master_toggle'),
+                        contentPadding: EdgeInsets.zero,
+                        secondary: const Icon(Icons.auto_awesome_rounded),
+                        title: const Text('Ambient Background Animations'),
+                        subtitle: Text('Active: ${anim.preset.label} • 15 presets'),
+                        value: anim.enabled,
+                        onChanged: anim.setEnabled,
+                      ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: AmbientAnimationPreset.values
+                            .map(
+                              (preset) => ChoiceChip(
+                                avatar: Icon(preset.icon, size: 15),
+                                label: Text(preset.label, style: const TextStyle(fontSize: 11)),
+                                selected: anim.preset == preset,
+                                onSelected: (_) => anim.setPreset(preset),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Text('Density: ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
+                          const SizedBox(width: 8),
+                          SegmentedButton<AmbientDensity>(
+                            segments: AmbientDensity.values
+                                .map((d) => ButtonSegment(value: d, label: Text(d.label, style: const TextStyle(fontSize: 11))))
+                                .toList(),
+                            selected: {anim.density},
+                            onSelectionChanged: (s) => anim.setDensity(s.first),
+                          ),
+                        ],
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Auto-Pause During Video Playback / Reading'),
+                        value: anim.autoPauseDuringMedia,
+                        onChanged: anim.setAutoPauseDuringMedia,
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
           ),
           (

@@ -71,6 +71,11 @@ class _FirstInstallOnboardingScreenState
       tint: Color(0xFFC24150),
       tilt: 0.055,
     ),
+    MediaWorldKind.yokitsuTracker: (
+      subtitle: '7-Platform Sync & RPG Analytics',
+      tint: Color(0xFF10B981),
+      tilt: 0.0,
+    ),
   };
 
   @override
@@ -244,7 +249,9 @@ class _FirstInstallOnboardingScreenState
   }
 
   Widget _buildWorldSelector(bool wide, double maxWidth) {
-    final cards = MediaWorldKind.values.map((world) {
+    final cards = MediaWorldKind.values
+        .where((w) => w != MediaWorldKind.yokitsuTracker)
+        .map((world) {
       final meta = _cardMeta[world]!;
       final selected = _selectedWorld == world;
       return _StartingWorldTarotCard(

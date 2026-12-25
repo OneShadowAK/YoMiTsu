@@ -18,6 +18,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "3.0.0",
+          "buildVersion": "10",
+          "date": "2026-12-25",
+          "localizedDescription": "YoMiTsu v3.0.0 — Hybrid Flutter + Rust core (yomitsu_core), Brave adblock-rust Shields, 7 Portal Worlds incl. YoKitsu Tracker, 25 themes, 15 ambient animations, RPG first-install onboarding & What's New HUD showcase, 243 audited OTA sources.",
+          "downloadURL": "https://github.com/YoMitsuApp/YoMiTsu/releases/download/v3.0.0/yomitsu-ios-unsigned.ipa",
+          "size": 0,
+          "minOSVersion": "13.0"
+        },
+        {
           "version": "2.0.0",
           "buildVersion": "9",
           "date": "2026-12-24",
