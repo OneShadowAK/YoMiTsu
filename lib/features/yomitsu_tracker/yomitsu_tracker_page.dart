@@ -700,17 +700,42 @@ class _YoMiTsuSeriesCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
-                    width: 44,
+                    width: 48,
                     height: 62,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(10),
                       gradient: const LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                         colors: [Color(0xFF1E3A5F), Color(0xFF0C1220)],
                       ),
                     ),
-                    child: const Icon(Icons.auto_awesome_rounded, color: Color(0xFFE8C068), size: 20),
+                    alignment: Alignment.center,
+                    child: SizedBox(
+                      width: 34,
+                      height: 34,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          CircularProgressIndicator(
+                            value: entry.progressRatio.clamp(0.0, 1.0),
+                            strokeWidth: 3.2,
+                            backgroundColor: Colors.white12,
+                            color: completed
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFF22D3EE),
+                          ),
+                          Text(
+                            '${(entry.progressRatio * 100).round()}%',
+                            style: const TextStyle(
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(

@@ -36,12 +36,24 @@ Widget _wrapPlatform({
   AmbientAnimationPreset ambient = AmbientAnimationPreset.off,
   bool showIosBar = false,
 }) {
+  final baseTheme = YoMiTsuThemeFactory.build(
+    palette: palette,
+    brightness: palette.defaultBrightness,
+  );
   return MaterialApp(
     debugShowCheckedModeBanner: false,
-    theme: YoMiTsuThemeFactory.build(
-      palette: palette,
-      brightness: palette.defaultBrightness,
-    ).copyWith(platform: platform),
+    theme: baseTheme.copyWith(
+      platform: platform,
+      textTheme: baseTheme.textTheme.apply(fontFamily: 'Roboto'),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          textStyle: const TextStyle(
+            fontFamily: 'Roboto',
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    ),
     home: AmbientBackgroundOverlay(
       overridePreset: ambient,
       overrideDensity: AmbientDensity.medium,
@@ -99,7 +111,15 @@ Future<void> _capture(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(widget);
-  await tester.pump(const Duration(milliseconds: 150));
+  await tester.runAsync(() async {
+    final ctx = tester.element(find.byType(MaterialApp));
+    for (final w in MediaWorldKind.values) {
+      await precacheImage(AssetImage(w.portalAssetPath), ctx);
+    }
+    await precacheImage(const AssetImage('assets/yomitsu_mascot.png'), ctx);
+    await precacheImage(const AssetImage('assets/app_icon.png'), ctx);
+  });
+  await tester.pump(const Duration(milliseconds: 220));
   await expectLater(find.byType(MaterialApp), matchesGoldenFile(goldenPath));
 }
 

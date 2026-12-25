@@ -1,25 +1,15 @@
 {
   "schema_version": 3,
-  "bundle_version": "3.0.0",
-  "generated_at": "2026-12-25T13:31:54.893847+00:00",
+  "bundle_version": "3.1.0",
+  "generated_at": "2026-12-25T19:45:51Z",
   "source_count": 243,
   "summary": {
-    "live": 148,
-    "slow": 40,
+    "live": 150,
+    "slow": 37,
     "challenge": 32,
-    "offline": 23,
+    "offline": 24,
     "content_visible": 153,
-    "repaired_via_mirror": 11,
-    "by_world": {
-      "anime": 3,
-      "anime_18plus": 51,
-      "comic_18plus": 36,
-      "comic_general": 87,
-      "donghua": 14,
-      "drama": 17,
-      "novel": 29,
-      "video": 6
-    }
+    "repaired_via_mirror": 34
   },
   "sources": [
     {
@@ -34,7 +24,7 @@
       "is_donghua": false,
       "accent_color": "0xFF60A5FA",
       "engine": "anilist_gql",
-      "browse_url": "https://anilist.co/search/anime",
+      "browse_url": "https://graphql.anilist.co",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -55,14 +45,17 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 368,
+        "latency_ms": 371,
         "final_url": "https://graphql.anilist.co",
         "total_titles": 50000,
         "content_visible": true,
         "diagnosis": "OK (GraphQL API)",
-        "checked_at": "2026-12-25T13:31:36.414505+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "animecube",
@@ -124,7 +117,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.550717+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "animekill",
@@ -186,7 +180,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.257998+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "akih",
@@ -231,7 +226,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:45.803811+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "eshentai",
@@ -276,7 +272,8 @@
         "diagnosis": "TimeoutError: The read operation timed out",
         "checked_at": "2026-12-25T13:31:54.890137+00:00",
         "repair_note": "Unreachable (TimeoutError: The read operation timed out); mirror failover configured"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hahomoe",
@@ -321,7 +318,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:45.204430+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hanime1",
@@ -366,13 +364,14 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:45.819247+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hanimetv",
       "name": "Hanime.tv",
       "banner_title": "HANIME.TV",
-      "subtitle": "18+ anime hub • FreeAnimeHentai",
+      "subtitle": "18+ anime hub \u2022 FreeAnimeHentai",
       "world": "anime_18plus",
       "category": "hentaiStreaming",
       "media_type": "hentaiStreaming",
@@ -412,7 +411,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:45.026991+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hanimu",
@@ -457,7 +457,8 @@
         "diagnosis": "Thin/JS shell (links=345, imgs=0)",
         "checked_at": "2026-12-25T13:31:45.632397+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentacc",
@@ -502,7 +503,8 @@
         "diagnosis": "URLError: <urlopen error [Errno -5] No address associated with hostname>",
         "checked_at": "2026-12-25T13:31:47.548247+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -5] No address associated with hostname>); mirror failover configured"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentai0",
@@ -547,7 +549,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:47.696151+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentai2w",
@@ -592,7 +595,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:47.118708+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaibros",
@@ -637,7 +641,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.047494+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaicab",
@@ -682,7 +687,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:49.042363+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaicity",
@@ -727,7 +733,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.515982+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaicloud",
@@ -772,7 +779,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:50.640627+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaidb_stream",
@@ -817,7 +825,8 @@
         "diagnosis": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismat",
         "checked_at": "2026-12-25T13:31:45.287003+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: Hostname mismat); mirror failover configured"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaifor",
@@ -862,7 +871,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:47.680291+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaifoxtv",
@@ -907,7 +917,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:47.514972+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaifreak",
@@ -952,7 +963,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:47.033812+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaigasm",
@@ -997,13 +1009,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:52.107469+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaihaven",
       "name": "HentaiHaven",
       "banner_title": "HENTAIHAVEN",
-      "subtitle": "18+ classic streaming • mirrors",
+      "subtitle": "18+ classic streaming \u2022 mirrors",
       "world": "anime_18plus",
       "category": "hentaiStreaming",
       "media_type": "hentaiStreaming",
@@ -1044,7 +1057,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.058609+00:00",
         "repair_note": "Repaired via mirror #2: https://hentaihaven.red/"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaiht",
@@ -1089,7 +1103,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.166897+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaila",
@@ -1134,7 +1149,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:47.743309+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaimama",
@@ -1179,7 +1195,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 200)",
         "checked_at": "2026-12-25T13:31:48.276220+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaimoon",
@@ -1224,7 +1241,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:49.307243+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaini",
@@ -1269,13 +1287,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:48.074015+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaiocean",
       "name": "HentaiOcean",
       "banner_title": "HENTAIOCEAN",
-      "subtitle": "18+ subbed streams • mirrors",
+      "subtitle": "18+ subbed streams \u2022 mirrors",
       "world": "anime_18plus",
       "category": "hentaiStreaming",
       "media_type": "hentaiStreaming",
@@ -1315,7 +1334,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.197243+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaiplay",
@@ -1360,7 +1380,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.714510+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaisea",
@@ -1405,7 +1426,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:47.745126+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaiser",
@@ -1450,7 +1472,8 @@
         "diagnosis": "Thin/JS shell (links=11, imgs=7)",
         "checked_at": "2026-12-25T13:31:48.823078+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaish",
@@ -1495,7 +1518,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:45.663414+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaitubehd",
@@ -1540,13 +1564,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.963185+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaitv",
       "name": "Hentai.tv (11 Mirrors)",
       "banner_title": "HENTAI.TV",
-      "subtitle": "18+ HD streaming • 11-mirror failover",
+      "subtitle": "18+ HD streaming \u2022 11-mirror failover",
       "world": "anime_18plus",
       "category": "hentaiStreaming",
       "media_type": "hentaiStreaming",
@@ -1588,7 +1613,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:45.467645+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaverse",
@@ -1633,7 +1659,8 @@
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
         "checked_at": "2026-12-25T13:31:45.034782+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentiaxxx",
@@ -1678,7 +1705,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:48.130354+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "henttv",
@@ -1723,7 +1751,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:47.578123+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "henvids",
@@ -1768,7 +1797,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:45.739851+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hmvmania",
@@ -1813,7 +1843,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:47.473192+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hstream",
@@ -1858,7 +1889,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.977785+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "iwara",
@@ -1903,7 +1935,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:47.076011+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "kisshentaiz",
@@ -1948,7 +1981,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.893586+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "muchohentai",
@@ -1993,7 +2027,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:49.791367+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "myhentaimovie",
@@ -2038,7 +2073,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:47.154324+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "oceanveil",
@@ -2083,7 +2119,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:45.999961+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "onlyhentaistuff",
@@ -2128,7 +2165,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.890460+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "oppaira",
@@ -2173,7 +2211,8 @@
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
         "checked_at": "2026-12-25T13:31:45.034634+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "oppaistream",
@@ -2218,7 +2257,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:47.589772+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "tubehentaistream",
@@ -2263,7 +2303,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:47.560750+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "underhentai",
@@ -2308,7 +2349,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.191825+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "vidhentai",
@@ -2353,13 +2395,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:47.465493+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "watchhentai",
       "name": "WatchHentai / FKHentai",
       "banner_title": "WATCHHENTAI",
-      "subtitle": "18+ streaming • FKHentai mirror",
+      "subtitle": "18+ streaming \u2022 FKHentai mirror",
       "world": "anime_18plus",
       "category": "hentaiStreaming",
       "media_type": "hentaiStreaming",
@@ -2399,7 +2442,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.754373+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "xanimeporn",
@@ -2444,7 +2488,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.947742+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "zhentube",
@@ -2489,7 +2534,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:45.782236+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "18comic",
@@ -2547,7 +2593,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:44.627334+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "3hentai",
@@ -2604,7 +2651,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:43.730129+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "9hentai",
@@ -2661,7 +2709,8 @@
         "diagnosis": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l",
         "checked_at": "2026-12-25T13:31:45.220216+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l); mirror failover configured"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "akumamoe",
@@ -2718,7 +2767,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:44.463479+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "asmhentai",
@@ -2775,7 +2825,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:43.715687+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "caitlin",
@@ -2832,7 +2883,8 @@
         "diagnosis": "Thin/JS shell (links=24, imgs=0)",
         "checked_at": "2026-12-25T13:31:46.245845+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "cinguru",
@@ -2889,7 +2941,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:43.874372+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "dehentai",
@@ -2946,7 +2999,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:45.506561+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "doujins",
@@ -3003,7 +3057,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.176544+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "doujiva",
@@ -3060,7 +3115,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:43.644425+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "eahentai",
@@ -3117,7 +3173,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:43.429658+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "ehentai",
@@ -3174,7 +3231,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:43.037039+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentai2read",
@@ -3231,7 +3289,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:44.483033+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaidb_comics",
@@ -3288,7 +3347,8 @@
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
         "checked_at": "2026-12-25T13:31:46.131330+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaiforce",
@@ -3345,7 +3405,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:44.933256+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaifox",
@@ -3402,7 +3463,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:43.946605+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaihand",
@@ -3459,7 +3521,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:43.293660+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaihug",
@@ -3516,7 +3579,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:44.144527+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentailoop",
@@ -3573,7 +3637,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:44.571587+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentainame",
@@ -3630,7 +3695,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:43.776433+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentainexus",
@@ -3687,7 +3753,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:43.334366+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaipaw",
@@ -3744,13 +3811,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:43.419335+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentairead",
       "name": "HentaiRead",
       "banner_title": "HENTAIREAD",
-      "subtitle": "18+ Madara reader • .io / .org mirrors",
+      "subtitle": "18+ Madara reader \u2022 .io / .org mirrors",
       "world": "comic_18plus",
       "category": "hentaiReading",
       "media_type": "hentaiReading",
@@ -3806,7 +3874,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:47.075427+00:00",
         "repair_note": "Repaired via mirror #2: https://hentairead.org/"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentaizap",
@@ -3863,7 +3932,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:45.587322+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hentalk",
@@ -3920,7 +3990,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:44.780896+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "hitomi",
@@ -3977,7 +4048,8 @@
         "diagnosis": "Thin/JS shell (links=5, imgs=3)",
         "checked_at": "2026-12-25T13:31:44.371561+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "imhentai",
@@ -4034,7 +4106,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:45.145025+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "koakuma",
@@ -4091,7 +4164,8 @@
         "diagnosis": "Thin/JS shell (links=1, imgs=0)",
         "checked_at": "2026-12-25T13:31:43.281985+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "myreadingmanga",
@@ -4148,7 +4222,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:43.939250+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "naisho",
@@ -4205,7 +4280,8 @@
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
         "checked_at": "2026-12-25T13:31:43.359676+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "nhentai",
@@ -4262,7 +4338,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:43.192595+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "pururin",
@@ -4319,7 +4396,8 @@
         "diagnosis": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l",
         "checked_at": "2026-12-25T13:31:43.912926+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l); mirror failover configured"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "simplyhentai",
@@ -4376,7 +4454,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:45.202983+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "themanga_18",
@@ -4437,7 +4516,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:44.252029+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "yagahentai",
@@ -4494,7 +4574,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:46.385225+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "yaoimangaonline",
@@ -4555,7 +4636,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:44.899111+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "adult"
     },
     {
       "id": "aquamanga",
@@ -4619,13 +4701,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:44.308351+00:00",
         "repair_note": "Repaired via mirror #2: https://manhuahot.com/"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "arenascan",
       "name": "ArenaScan",
       "banner_title": "ARENASCAN",
-      "subtitle": "MangaStream theme • Manhwa & Manga",
+      "subtitle": "MangaStream theme \u2022 Manhwa & Manga",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -4676,13 +4759,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.162600+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "asurascans",
       "name": "AsuraScans",
       "banner_title": "ASURASCANS",
-      "subtitle": "Kotatsu JSON API • Action manhwa",
+      "subtitle": "Kotatsu JSON API \u2022 Action manhwa",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -4733,7 +4817,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:35.342947+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "atsumaru",
@@ -4790,13 +4875,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:38.500147+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "baozimanhua",
       "name": "Baozi Manhua (3 Mirrors)",
       "banner_title": "BAOZI",
-      "subtitle": "Chinese manhua raw • 3-mirror failover",
+      "subtitle": "Chinese manhua raw \u2022 3-mirror failover",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -4850,7 +4936,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:42.743071+00:00",
         "repair_note": "Repaired via mirror #2: https://www.twmanga.com/"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "bookwalker",
@@ -4907,7 +4994,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:41.731702+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "chikarimoe",
@@ -4964,7 +5052,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=1)",
         "checked_at": "2026-12-25T13:31:39.170106+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "comicomoe",
@@ -5021,7 +5110,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:39.885947+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "comixhub",
@@ -5078,7 +5168,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:38.901264+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "coolmic",
@@ -5135,7 +5226,8 @@
         "diagnosis": "Thin/JS shell (links=1, imgs=3)",
         "checked_at": "2026-12-25T13:31:40.481309+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "cubari",
@@ -5192,11 +5284,12 @@
         "diagnosis": "Thin/JS shell (links=7, imgs=1)",
         "checked_at": "2026-12-25T13:31:39.128893+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "danke",
-      "name": "Danke fürs Lesen",
+      "name": "Danke f\u00fcrs Lesen",
       "banner_title": "DANKE LESEN",
       "subtitle": "Guy.moe scanlation group",
       "world": "comic_general",
@@ -5249,7 +5342,8 @@
         "diagnosis": "HTTP 404",
         "checked_at": "2026-12-25T13:31:42.548798+00:00",
         "repair_note": "Unreachable (HTTP 404); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "dynasty",
@@ -5306,13 +5400,14 @@
         "diagnosis": "Thin/JS shell (links=236, imgs=1)",
         "checked_at": "2026-12-25T13:31:39.997374+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "fanfox",
       "name": "MangaFox / FanFox",
       "banner_title": "FANFOX",
-      "subtitle": "Classic manga archive • MangaHere",
+      "subtitle": "Classic manga archive \u2022 MangaHere",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -5364,7 +5459,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:40.687631+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "flamecomics",
@@ -5421,7 +5517,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:36.141141+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "godacomic",
@@ -5481,7 +5578,8 @@
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
         "checked_at": "2026-12-25T13:31:43.119600+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "hachiraw",
@@ -5538,7 +5636,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:40.912459+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "hachirumi",
@@ -5595,7 +5694,8 @@
         "diagnosis": "HTTP 404",
         "checked_at": "2026-12-25T13:31:42.751024+00:00",
         "repair_note": "Unreachable (HTTP 404); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "inkr",
@@ -5652,7 +5752,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:40.930699+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "justmanga",
@@ -5709,7 +5810,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:40.745960+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "kdtscans",
@@ -5766,13 +5868,14 @@
         "diagnosis": "HTTP 401",
         "checked_at": "2026-12-25T13:31:44.225021+00:00",
         "repair_note": "Unreachable (HTTP 401); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "kiryuu",
       "name": "Kiryuu",
       "banner_title": "KIRYUU",
-      "subtitle": "Kotatsu Natsu parser • v8 mirror",
+      "subtitle": "Kotatsu Natsu parser \u2022 v8 mirror",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -5823,13 +5926,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.048556+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "klz9",
       "name": "KLZ9 / KT9 / Jestful",
       "banner_title": "KLZ9",
-      "subtitle": "Raw manga • KT9, Jestful, MN4U mirrors",
+      "subtitle": "Raw manga \u2022 KT9, Jestful, MN4U mirrors",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -5883,7 +5987,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:44.826583+00:00",
         "repair_note": "Repaired via mirror #3: https://jestful.net/"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "kmanga",
@@ -5940,7 +6045,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:42.253644+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "komix",
@@ -5997,7 +6103,8 @@
         "diagnosis": "Thin/JS shell (links=5, imgs=0)",
         "checked_at": "2026-12-25T13:31:41.562263+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "likemanga",
@@ -6060,7 +6167,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:39.258468+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangaball",
@@ -6117,7 +6225,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:38.606478+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangabay",
@@ -6176,7 +6285,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:43.062266+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangaberri",
@@ -6236,7 +6346,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:45.713765+00:00",
         "repair_note": "Repaired via mirror #2: https://mangalegend.com/"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangacloud",
@@ -6293,7 +6404,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:38.993833+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangade",
@@ -6350,7 +6462,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:41.516963+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangademon",
@@ -6407,7 +6520,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:40.079142+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangadothub",
@@ -6464,7 +6578,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:38.014473+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangafire",
@@ -6521,7 +6636,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:38.493064+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangafreak",
@@ -6578,7 +6694,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:39.800684+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangageko",
@@ -6636,13 +6753,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:40.582653+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangago",
       "name": "Mangago",
       "banner_title": "MANGAGO",
-      "subtitle": "Manga archive • mirror failover",
+      "subtitle": "Manga archive \u2022 mirror failover",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -6694,7 +6812,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:39.050002+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangahere",
@@ -6751,7 +6870,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:36.797711+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangahub",
@@ -6812,7 +6932,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:39.363418+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangak_buddy",
@@ -6871,7 +6992,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:39.417772+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangakatana",
@@ -6928,7 +7050,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.011881+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangakawaii",
@@ -6985,7 +7108,8 @@
         "diagnosis": "HTTP 410",
         "checked_at": "2026-12-25T13:31:40.538729+00:00",
         "repair_note": "Unreachable (HTTP 410); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangalink",
@@ -7042,7 +7166,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:40.950793+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangamikan",
@@ -7104,7 +7229,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:45.909464+00:00",
         "repair_note": "Repaired via mirror #2: https://readmanhwas.com/"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "manganato_hub",
@@ -7171,7 +7297,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:39.317396+00:00",
         "repair_note": "Repaired via mirror #2: https://www.nelomanga.net/"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangapill",
@@ -7229,7 +7356,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:41.602853+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangaplaza",
@@ -7287,13 +7415,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:43.902963+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangaplus",
       "name": "MANGA Plus",
       "banner_title": "MANGA PLUS",
-      "subtitle": "Official Shueisha simulpub • MangaMillion",
+      "subtitle": "Official Shueisha simulpub \u2022 MangaMillion",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -7345,7 +7474,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:39.753333+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangaraw4u",
@@ -7402,13 +7532,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:41.829024+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangaraw_jp",
-      "name": "漫画 Raw / Weloma",
+      "name": "\u6f2b\u753b Raw / Weloma",
       "banner_title": "WELOMA",
-      "subtitle": "JP raw manga • WeLoMa & RawLazy",
+      "subtitle": "JP raw manga \u2022 WeLoMa & RawLazy",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -7461,13 +7592,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:43.907592+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangaread",
       "name": "MangaRead",
       "banner_title": "MANGAREAD",
-      "subtitle": "Madara comic engine • AJAX chapters",
+      "subtitle": "Madara comic engine \u2022 AJAX chapters",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -7522,7 +7654,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 200)",
         "checked_at": "2026-12-25T13:31:36.881260+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangascroll",
@@ -7579,7 +7712,8 @@
         "diagnosis": "Thin/JS shell (links=3, imgs=25)",
         "checked_at": "2026-12-25T13:31:42.069667+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangastash",
@@ -7636,7 +7770,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:39.478793+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangasushi",
@@ -7697,7 +7832,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:43.748718+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangataro",
@@ -7755,13 +7891,14 @@
         "diagnosis": "Thin/JS shell (links=6, imgs=2)",
         "checked_at": "2026-12-25T13:31:41.305602+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mangatown",
       "name": "MangaTown",
       "banner_title": "MANGATOWN",
-      "subtitle": "Manga directory • MangaHome mirror",
+      "subtitle": "Manga directory \u2022 MangaHome mirror",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -7813,7 +7950,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:40.626888+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "manhuabuddy",
@@ -7874,7 +8012,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:42.861651+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "manhuaplus",
@@ -7935,13 +8074,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:41.283804+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "manhwatop",
       "name": "Manhwatop",
       "banner_title": "MANHWATOP",
-      "subtitle": "Madara manhwa • 3,800+ ch archive",
+      "subtitle": "Madara manhwa \u2022 3,800+ ch archive",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -7996,7 +8136,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:36.823518+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mkissa",
@@ -8053,7 +8194,8 @@
         "diagnosis": "Thin/JS shell (links=7, imgs=0)",
         "checked_at": "2026-12-25T13:31:39.190826+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "nicomanga",
@@ -8112,7 +8254,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:42.292606+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "nihonkuni",
@@ -8169,7 +8312,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:42.577776+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "omoi",
@@ -8226,7 +8370,8 @@
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
         "checked_at": "2026-12-25T13:31:39.567654+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "onisaga",
@@ -8283,7 +8428,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:38.616594+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "oriyami",
@@ -8340,7 +8486,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:41.054871+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "pixivcomic",
@@ -8397,7 +8544,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:41.328159+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "rakutenkobo",
@@ -8454,7 +8602,8 @@
         "diagnosis": "HTTP 403",
         "checked_at": "2026-12-25T13:31:38.794483+00:00",
         "repair_note": "Unreachable (HTTP 403); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "raw1001",
@@ -8512,7 +8661,8 @@
         "diagnosis": "Thin/JS shell (links=660, imgs=1)",
         "checked_at": "2026-12-25T13:31:44.506676+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "rawdevart",
@@ -8570,7 +8720,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:41.743287+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "rawkuma",
@@ -8627,13 +8778,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:42.415715+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "rawotaku",
       "name": "RawOtaku / JManga",
       "banner_title": "RAWOTAKU",
-      "subtitle": "Raw Japanese manga • JManga mirror",
+      "subtitle": "Raw Japanese manga \u2022 JManga mirror",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -8685,7 +8837,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:42.321470+00:00",
         "repair_note": "Repaired via mirror #2: https://jmanga.org/"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "rawsakura",
@@ -8742,7 +8895,8 @@
         "diagnosis": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l",
         "checked_at": "2026-12-25T13:31:41.926067+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "readmanga",
@@ -8805,7 +8959,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=1)",
         "checked_at": "2026-12-25T13:31:53.532352+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "reimanga",
@@ -8866,7 +9021,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:39.722097+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "senmanga",
@@ -8924,7 +9080,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:42.806685+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "spoilerplus",
@@ -8981,7 +9138,8 @@
         "diagnosis": "URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l",
         "checked_at": "2026-12-25T13:31:41.754305+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get l); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "swarm_comic",
@@ -9038,13 +9196,14 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:39.438160+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "thunderscans",
       "name": "ThunderScans",
       "banner_title": "THUNDERSCANS",
-      "subtitle": "MangaStream theme • Fast updates",
+      "subtitle": "MangaStream theme \u2022 Fast updates",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -9095,13 +9254,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.154933+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "toonily",
       "name": "Toonily",
       "banner_title": "TOONILY",
-      "subtitle": "Korean webtoons • Madara AJAX reader",
+      "subtitle": "Korean webtoons \u2022 Madara AJAX reader",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -9156,7 +9316,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:36.761072+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "toonkotsu",
@@ -9213,7 +9374,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:38.418987+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "vymanga",
@@ -9270,7 +9432,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:38.734368+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "webnex",
@@ -9327,7 +9490,8 @@
         "diagnosis": "URLError: <urlopen error [Errno -2] Name or service not known>",
         "checked_at": "2026-12-25T13:31:38.571258+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error [Errno -2] Name or service not known>); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "weebcentral",
@@ -9384,13 +9548,14 @@
         "diagnosis": "Thin/JS shell (links=9, imgs=3)",
         "checked_at": "2026-12-25T13:31:36.039632+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "xcomic",
       "name": "XComic / Comik.to",
       "banner_title": "XCOMIC",
-      "subtitle": "Comics & webtoons • failover",
+      "subtitle": "Comics & webtoons \u2022 failover",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -9442,7 +9607,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:39.591032+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "yaoime",
@@ -9503,7 +9669,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:38.860421+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "yaoiscan",
@@ -9564,13 +9731,14 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:40.690568+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "zinmanga",
       "name": "Zinmanga (9 Mirrors)",
       "banner_title": "ZINMANGA",
-      "subtitle": "Manhwa & manga • Madara failover",
+      "subtitle": "Manhwa & manga \u2022 Madara failover",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -9627,7 +9795,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:41.222525+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "anilist_donghua",
@@ -9641,7 +9810,7 @@
       "is_donghua": true,
       "accent_color": "0xFF06B6D4",
       "engine": "anilist_gql",
-      "browse_url": "https://anilist.co/search/anime?country%20of%20origin=CN",
+      "browse_url": "https://graphql.anilist.co",
       "latest_url": null,
       "search_url_template": null,
       "mirrors": [
@@ -9662,20 +9831,23 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 439,
+        "latency_ms": 352,
         "final_url": "https://graphql.anilist.co",
         "total_titles": 50000,
         "content_visible": true,
         "diagnosis": "OK (GraphQL API)",
-        "checked_at": "2026-12-25T13:31:36.316312+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "anime4i",
       "name": "Anime4i",
       "banner_title": "ANIME4I",
-      "subtitle": "AnimeStream • Subbed Donghua & Anime",
+      "subtitle": "AnimeStream \u2022 Subbed Donghua & Anime",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -9731,13 +9903,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:38.946143+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "animekhor",
       "name": "AnimeKhor",
       "banner_title": "ANIMEKHOR",
-      "subtitle": "Subbed donghua • WebView verify",
+      "subtitle": "Subbed donghua \u2022 WebView verify",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -9745,7 +9918,7 @@
       "is_donghua": true,
       "accent_color": "0xFFFB923C",
       "engine": "animestream",
-      "browse_url": "https://animekhor.org/anime/",
+      "browse_url": "https://animekhor.org/anime/?order=update",
       "latest_url": null,
       "search_url_template": "https://animekhor.org/?s={q}",
       "mirrors": [
@@ -9787,20 +9960,23 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1602,
+        "latency_ms": 1856,
         "final_url": "https://animekhor.org/anime/",
         "total_titles": 52,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.432167+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "animexin",
       "name": "AnimeXin",
       "banner_title": "ANIMEXIN",
-      "subtitle": "Full Donghua catalog • Base64 mirrors",
+      "subtitle": "Full Donghua catalog \u2022 Base64 mirrors",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -9808,7 +9984,7 @@
       "is_donghua": true,
       "accent_color": "0xFFEF4444",
       "engine": "animestream",
-      "browse_url": "https://animexin.dev/anime/?page={p}&order=popular",
+      "browse_url": "https://animexin.dev/anime/?order=update",
       "latest_url": "https://animexin.dev/anime/?page={p}&order=update",
       "search_url_template": "https://animexin.dev/page/{p}/?s={q}",
       "mirrors": [
@@ -9851,20 +10027,26 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 2089,
+        "latency_ms": 1839,
         "final_url": "https://animexin.dev/anime/?page=1&order=popular",
         "total_titles": 67,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.858278+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [
+          "dailymotion.com",
+          "rumble.com"
+        ],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "chikianimation",
       "name": "ChikiAnimation",
       "banner_title": "CHIKIANIMATION",
-      "subtitle": "AnimeStream • Multi-server Donghua",
+      "subtitle": "AnimeStream \u2022 Multi-server Donghua",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -9872,7 +10054,7 @@
       "is_donghua": true,
       "accent_color": "0xFFF59E0B",
       "engine": "animestream",
-      "browse_url": "https://chikianimation.online/anime/?page={p}&order=popular",
+      "browse_url": "https://chikianimation.online/",
       "latest_url": "https://chikianimation.online/anime/?page={p}&order=update",
       "search_url_template": "https://chikianimation.online/page/{p}/?s={q}",
       "mirrors": [
@@ -9913,14 +10095,19 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 449,
+        "latency_ms": 577,
         "final_url": "https://chikianimation.online/anime/?page=1&order=popular",
         "total_titles": 40,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:36.599273+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [
+          "hls"
+        ],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "donghua4k",
@@ -9982,7 +10169,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.671787+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "donghuanation",
@@ -10044,13 +10232,14 @@
         "diagnosis": "URLError: <urlopen error timed out>",
         "checked_at": "2026-12-25T13:31:44.831659+00:00",
         "repair_note": "Unreachable (URLError: <urlopen error timed out>); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "donghuastream",
       "name": "DonghuaStream",
       "banner_title": "DONGHUASTREAM",
-      "subtitle": "Full HD donghua • Multi-server dropdown",
+      "subtitle": "Full HD donghua \u2022 Multi-server dropdown",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -10058,7 +10247,7 @@
       "is_donghua": true,
       "accent_color": "0xFF22D3EE",
       "engine": "animestream",
-      "browse_url": "https://donghuastream.org/anime/?page={p}&order=popular",
+      "browse_url": "https://donghuastream.org/anime/?order=update",
       "latest_url": "https://donghuastream.org/anime/?page={p}&order=update",
       "search_url_template": "https://donghuastream.org/page/{p}/?s={q}",
       "mirrors": [
@@ -10100,20 +10289,25 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1061,
+        "latency_ms": 1104,
         "final_url": "https://donghuastream.org/anime/?page=1&order=popular",
         "total_titles": 33,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:36.920350+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [
+          "hls"
+        ],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "donghuaworld",
       "name": "DonghuaWorld",
       "banner_title": "DONGHUAWORLD",
-      "subtitle": "Cultivation donghua • WebView verify",
+      "subtitle": "Cultivation donghua \u2022 WebView verify",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -10160,16 +10354,19 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 479,
+        "latency_ms": 454,
         "final_url": "https://donghuaworld.com/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:37.282550+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "lmanime",
@@ -10231,13 +10428,14 @@
         "diagnosis": "TimeoutError: The read operation timed out",
         "checked_at": "2026-12-25T13:31:44.750092+00:00",
         "repair_note": "Unreachable (TimeoutError: The read operation timed out); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "luciferdonghua",
       "name": "LuciferDonghua",
       "banner_title": "LUCIFERDONGHUA",
-      "subtitle": "AnimeStream • Fast Donghua releases",
+      "subtitle": "AnimeStream \u2022 Fast Donghua releases",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -10284,16 +10482,19 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 979,
+        "status": "offline",
+        "http_status": 500,
+        "latency_ms": 528,
         "final_url": "https://luciferdonghua.org/anime/?page=1&order=popular",
         "total_titles": 33,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.409636+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "mydonghua",
@@ -10355,13 +10556,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:38.061452+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "naruldonghua",
       "name": "NarulDonghua",
       "banner_title": "NARULDONGHUA",
-      "subtitle": "AnimeStream • Latest CN 3D donghua",
+      "subtitle": "AnimeStream \u2022 Latest CN 3D donghua",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -10369,7 +10571,7 @@
       "is_donghua": true,
       "accent_color": "0xFF00E5FF",
       "engine": "animestream",
-      "browse_url": "https://naruldonghua.com/anime/?page={p}&order=popular",
+      "browse_url": "https://naruldonghua.com/",
       "latest_url": "https://naruldonghua.com/anime/?page={p}&order=update",
       "search_url_template": "https://naruldonghua.com/page/{p}/?s={q}",
       "mirrors": [
@@ -10408,16 +10610,22 @@
         }
       },
       "telemetry": {
-        "status": "offline",
-        "http_status": 500,
-        "latency_ms": 364,
+        "status": "live",
+        "http_status": 200,
+        "latency_ms": 344,
         "final_url": "https://naruldonghua.com/anime/?page=1&order=popular",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "HTTP 500",
-        "checked_at": "2026-12-25T13:31:36.475800+00:00",
-        "repair_note": "Unreachable (HTTP 500); mirror failover configured"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Unreachable (HTTP 500); mirror failover configured",
+        "stream_hosts_detected": [
+          "hls",
+          "youtube.com"
+        ],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "wowtopix",
@@ -10479,7 +10687,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.324435+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "animeloads",
@@ -10531,7 +10740,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:38.311128+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "asianc",
@@ -10583,7 +10793,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:38.492769+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "asianload",
@@ -10641,20 +10852,23 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 658,
+        "latency_ms": 958,
         "final_url": "https://asianc.id/",
         "total_titles": 117,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:40.341125+00:00",
-        "repair_note": "Repaired via mirror #3: https://asianc.id/"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Repaired via mirror #3: https://asianc.id/",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "dramacool",
       "name": "DramaCool",
       "banner_title": "DRAMACOOL",
-      "subtitle": "Asian drama catalog • mirror failover",
+      "subtitle": "Asian drama catalog \u2022 mirror failover",
       "world": "drama",
       "category": "drama",
       "media_type": "drama",
@@ -10662,7 +10876,7 @@
       "is_donghua": false,
       "accent_color": "0xFF06B6D4",
       "engine": "animestream",
-      "browse_url": "https://dramacool.com.tr/recently-added?page={p}",
+      "browse_url": "https://dramacool.sh/",
       "latest_url": "https://dramacool.com.tr/recently-added-kshow?page={p}",
       "search_url_template": "https://dramacool.com.tr/search?type=movies&keyword={q}&page={p}",
       "mirrors": [
@@ -10704,22 +10918,25 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 3881,
+        "latency_ms": 1373,
         "final_url": "https://wxx.dramacool.com.tr/recently-added-drama/",
         "total_titles": 44,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:41.561677+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "dramaday",
       "name": "DramaDay",
       "banner_title": "DRAMADAY",
-      "subtitle": "K-Drama releases • WebView verify",
+      "subtitle": "K-Drama releases \u2022 WebView verify",
       "world": "drama",
       "category": "drama",
       "media_type": "drama",
@@ -10758,14 +10975,17 @@
       "telemetry": {
         "status": "challenge",
         "http_status": 403,
-        "latency_ms": 158,
+        "latency_ms": 125,
         "final_url": "https://dramaday.me/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
-        "checked_at": "2026-12-25T13:31:37.486754+00:00",
-        "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "dramadex",
@@ -10817,7 +11037,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:38.404660+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "dramahq",
@@ -10869,7 +11090,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:37.077655+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "dramanice",
@@ -10883,7 +11105,7 @@
       "is_donghua": false,
       "accent_color": "0xFFA855F7",
       "engine": "drama_web",
-      "browse_url": "https://dramanice.cl/",
+      "browse_url": "https://dramanice.cyou/",
       "latest_url": null,
       "search_url_template": "https://dramanice.cl/search.html?keyword={q}",
       "mirrors": [
@@ -10916,14 +11138,17 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 1383,
+        "latency_ms": 887,
         "final_url": "https://dramanice.cl/",
         "total_titles": 54,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.551797+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "goplay",
@@ -10973,16 +11198,19 @@
         }
       },
       "telemetry": {
-        "status": "challenge",
+        "status": "offline",
         "http_status": 404,
-        "latency_ms": 708,
+        "latency_ms": 375,
         "final_url": "https://goplay.ml/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Interactive verification/challenge (HTTP 404)",
-        "checked_at": "2026-12-25T13:31:40.540789+00:00",
-        "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "kissasia",
@@ -11034,7 +11262,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.377179+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "kissbae",
@@ -11086,7 +11315,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:38.477928+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "kisskh",
@@ -11100,7 +11330,7 @@
       "is_donghua": false,
       "accent_color": "0xFF7DD3FC",
       "engine": "kisskh_api",
-      "browse_url": "https://kisskh.co/",
+      "browse_url": "https://kisskh.co/api/DramaList/List?page=1&type=0&sub=0&country=0&status=0&order=1&pageSize=20",
       "latest_url": null,
       "search_url_template": "https://kisskh.org/?s={q}",
       "mirrors": [
@@ -11125,14 +11355,17 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 913,
+        "latency_ms": 876,
         "final_url": "https://kisskh.is/api/DramaList/List?page=1&type=0&sub=0&country=0&status=0&order=1&pageSize=20",
         "total_titles": 20,
         "content_visible": true,
         "diagnosis": "OK (JSON API)",
-        "checked_at": "2026-12-25T13:31:39.566004+00:00",
-        "repair_note": "Repaired via mirror #2: https://kisskh.co/"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Repaired via mirror #2: https://kisskh.co/",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "kshow123",
@@ -11184,7 +11417,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.784898+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mkvdrama",
@@ -11237,16 +11471,19 @@
         }
       },
       "telemetry": {
-        "status": "live",
-        "http_status": 200,
-        "latency_ms": 1260,
+        "status": "challenge",
+        "http_status": 403,
+        "latency_ms": 283,
         "final_url": "https://mkvdrama.net/",
         "total_titles": 59,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:38.549166+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "myasiantv",
@@ -11260,7 +11497,7 @@
       "is_donghua": false,
       "accent_color": "0xFFEC4899",
       "engine": "drama_web",
-      "browse_url": "https://myasiantv.here/",
+      "browse_url": "https://myasiantv.ac/",
       "latest_url": null,
       "search_url_template": "https://myasiantv.here/?s={q}",
       "mirrors": [
@@ -11293,14 +11530,17 @@
       "telemetry": {
         "status": "live",
         "http_status": 200,
-        "latency_ms": 228,
+        "latency_ms": 2799,
         "final_url": "https://myasiantv.here/",
         "total_titles": 10,
         "content_visible": true,
         "diagnosis": "OK (HTML/SPA)",
-        "checked_at": "2026-12-25T13:31:37.437424+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "onetouchtv",
@@ -11343,16 +11583,19 @@
         }
       },
       "telemetry": {
-        "status": "slow",
+        "status": "live",
         "http_status": 200,
-        "latency_ms": 316,
+        "latency_ms": 309,
         "final_url": "https://onetouchtv.xyz/",
         "total_titles": 0,
         "content_visible": false,
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
-        "checked_at": "2026-12-25T13:31:37.697524+00:00",
-        "repair_note": "Primary OK"
-      }
+        "checked_at": "2026-12-25T19:45:51Z",
+        "repair_note": "Primary OK",
+        "stream_hosts_detected": [],
+        "download_hosts_detected": []
+      },
+      "content_rating": "general"
     },
     {
       "id": "onlykdrama",
@@ -11404,13 +11647,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.484833+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "allnovel",
       "name": "AllNovel",
       "banner_title": "ALLNOVEL",
-      "subtitle": "QuickNovel • AJAX full chapter TOC",
+      "subtitle": "QuickNovel \u2022 AJAX full chapter TOC",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -11465,7 +11709,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:35.375208+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "fanmtl",
@@ -11522,7 +11767,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:39.009616+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "fenrirealm",
@@ -11579,13 +11825,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:36.691011+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "freewebnovel",
       "name": "FreeWebNovel",
       "banner_title": "FREEWEBNOVEL",
-      "subtitle": "QuickNovel • POST chapterlist API",
+      "subtitle": "QuickNovel \u2022 POST chapterlist API",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -11638,7 +11885,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:35.162614+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "fucknovelpia",
@@ -11695,13 +11943,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:35.873297+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "hiraeth",
       "name": "Hiraeth Translation",
       "banner_title": "HIRAETH",
-      "subtitle": "Madara novel translations • AJAX TOC",
+      "subtitle": "Madara novel translations \u2022 AJAX TOC",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -11756,7 +12005,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:36.623554+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "indowebnovel",
@@ -11813,7 +12063,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:40.217663+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "libread",
@@ -11870,7 +12121,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:35.139110+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "lightnovelstranslations",
@@ -11927,7 +12179,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.186078+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "lnmtl",
@@ -11984,13 +12237,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:36.103912+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "meionovels",
       "name": "MeioNovels",
       "banner_title": "MEIONOVELS",
-      "subtitle": "Madara light novels • WebView verify",
+      "subtitle": "Madara light novels \u2022 WebView verify",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12045,7 +12299,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:35.260971+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mtlbooks",
@@ -12102,13 +12357,14 @@
         "diagnosis": "Thin/JS shell (links=12, imgs=0)",
         "checked_at": "2026-12-25T13:31:35.761081+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "mtlnovelme",
       "name": "MTLNovel.me",
       "banner_title": "MTLNOVEL.ME",
-      "subtitle": "AJAX chapter archive • Full prose",
+      "subtitle": "AJAX chapter archive \u2022 Full prose",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12159,7 +12415,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:34.719477+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "nobadnovel",
@@ -12216,7 +12473,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:36.249221+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "novelbuddy",
@@ -12273,13 +12531,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:35.702277+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "novelfull",
       "name": "NovelFull",
       "banner_title": "NOVELFULL",
-      "subtitle": "QuickNovel • 6,000+ ch AJAX archive",
+      "subtitle": "QuickNovel \u2022 6,000+ ch AJAX archive",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12337,7 +12596,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:35.163907+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "novlove",
@@ -12394,7 +12654,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:35.852899+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "pawread",
@@ -12451,13 +12712,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:35.720851+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "qidian",
-      "name": "Qidian (起点中文网 • Auto-EN)",
+      "name": "Qidian (\u8d77\u70b9\u4e2d\u6587\u7f51 \u2022 Auto-EN)",
       "banner_title": "QIDIAN",
-      "subtitle": "Chinese web novels • SSR + Auto-EN",
+      "subtitle": "Chinese web novels \u2022 SSR + Auto-EN",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12507,13 +12769,14 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:37.204197+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "readnovelfull",
       "name": "ReadNovelFull",
       "banner_title": "READNOVELFULL",
-      "subtitle": "QuickNovel • Full AJAX chapter archive",
+      "subtitle": "QuickNovel \u2022 Full AJAX chapter archive",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12568,7 +12831,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:35.140300+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "readonlinefreebook",
@@ -12625,13 +12889,14 @@
         "diagnosis": "TimeoutError: The read operation timed out",
         "checked_at": "2026-12-25T13:31:42.794863+00:00",
         "repair_note": "Unreachable (TimeoutError: The read operation timed out); mirror failover configured"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "royalroad",
       "name": "Royal Road",
       "banner_title": "ROYAL ROAD",
-      "subtitle": "English web fiction • Popular & Latest",
+      "subtitle": "English web fiction \u2022 Popular & Latest",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12682,13 +12947,14 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:34.675040+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "sakuranovel",
       "name": "SakuraNovel",
       "banner_title": "SAKURANOVEL",
-      "subtitle": "Translated LN archive • WebView verify",
+      "subtitle": "Translated LN archive \u2022 WebView verify",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12739,7 +13005,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:35.332611+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "scribblehub",
@@ -12796,7 +13063,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:34.684169+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "skynovels",
@@ -12853,13 +13121,14 @@
         "diagnosis": "Thin/JS shell (links=23, imgs=0)",
         "checked_at": "2026-12-25T13:31:35.023794+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "sonicmtl",
       "name": "SonicMTL",
       "banner_title": "SONICMTL",
-      "subtitle": "Madara MTL novels • 1,800+ chapters",
+      "subtitle": "Madara MTL novels \u2022 1,800+ chapters",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12914,7 +13183,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:37.385974+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "wtrlab",
@@ -12971,7 +13241,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:35.624066+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "wuxiabox",
@@ -13028,13 +13299,14 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:36.610241+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "wuxiaclick",
       "name": "Wuxia.click",
       "banner_title": "WUXIA.CLICK",
-      "subtitle": "Next.js novel catalog • CDN covers",
+      "subtitle": "Next.js novel catalog \u2022 CDN covers",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -13085,7 +13357,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:35.696267+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "bilibili",
@@ -13142,7 +13415,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:38.357068+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "buymeacoffee",
@@ -13199,7 +13473,8 @@
         "diagnosis": "Interactive verification/challenge (HTTP 403)",
         "checked_at": "2026-12-25T13:31:37.666582+00:00",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "dailymotion",
@@ -13256,7 +13531,8 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:38.487230+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "kofi",
@@ -13313,7 +13589,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:38.259856+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "patreon",
@@ -13370,7 +13647,8 @@
         "diagnosis": "OK (HTML/SPA)",
         "checked_at": "2026-12-25T13:31:38.074300+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     },
     {
       "id": "youtube",
@@ -13427,7 +13705,61 @@
         "diagnosis": "Thin/JS shell (links=0, imgs=0)",
         "checked_at": "2026-12-25T13:31:37.824887+00:00",
         "repair_note": "Primary OK"
-      }
+      },
+      "content_rating": "general"
     }
-  ]
+  ],
+  "ordering_policy": "chronological_latest_first",
+  "stream_server_patterns": [
+    "dailymotion.com",
+    "dai.ly",
+    "ok.ru",
+    "rumble.com",
+    "streamwish",
+    "filemoon",
+    "vidhide",
+    "doodstream",
+    "d0000d",
+    "voe.sx",
+    "mp4upload",
+    "mixdrop",
+    "streamtape",
+    "sbplay",
+    "embtaku",
+    "megacloud",
+    "vidsrc",
+    "gogo-stream",
+    "rapid-cloud",
+    "bunnycdn",
+    "jwplayer",
+    "hls",
+    ".m3u8",
+    "youtube.com",
+    "youtu.be"
+  ],
+  "download_host_patterns": [
+    "drive.google.com",
+    "docs.google.com",
+    "mega.nz",
+    "terabox",
+    "1024terabox",
+    "mediafire.com",
+    "1fichier.com",
+    "pixeldrain.com",
+    "gofile.io",
+    "krakenfiles.com",
+    "workupload.com",
+    "buzzheavier.com",
+    "bunkr",
+    "qiwi.gg",
+    "send.cm",
+    "racaty",
+    "hxfile"
+  ],
+  "ecosystems": {
+    "kotatsu_total": 328,
+    "kotatsu_general": 249,
+    "kotatsu_adult": 79,
+    "novel_plugins_total": 177
+  }
 }

@@ -8,9 +8,13 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:yomitsu_comic_translator/yomitsu_comic_translator.dart';
 
 import '../../../../data/services/catalogs/catalog_service.dart';
 import '../../../../domain/models/media_type.dart';
+import '../../../../features/bookmarks/global_bookmarks_store.dart';
+import '../../../../features/telemetry/live_telemetry_service.dart';
+import '../../../core/chapter_stream_controller.dart';
 import '../../../core/referer_network_image.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
@@ -85,6 +89,8 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   bool _bookmarked = false;
   bool _seamlessNextChapter = true;
   bool _appendingNext = false;
+  late final ChapterStreamController _streamCtrl;
+  final Set<String> _precachedUrls = {};
   final List<({String title, String url, String? chapterId, List<String> urls, Map<String, String> headers})>
       _webtoonSegments = [];
 
@@ -105,6 +111,17 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
         ? ComicReadMode.standard
         : ComicReadMode.webtoon;
     _seamlessNextChapter = widget.viewModel.settings.seamlessComicNextChapter;
+    _streamCtrl = ChapterStreamController(
+      rawChapters: widget.chapters
+          .map((c) => StreamChapterRef(
+                title: c.title,
+                url: c.url,
+                chapterId: c.chapterId,
+                translatedTitle: c.translatedTitle,
+              ))
+          .toList(),
+      initialUrl: _currentUrl,
+    );
     _webtoonScrollCtrl.addListener(_onWebtoonScroll);
     unawaited(_restoreSeriesPrefs());
     _loadPages(_currentUrl, _currentTitle, _currentChapterId);
@@ -195,15 +212,72 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   }
 
   Future<void> _toggleBookmark() async {
-    final next = !_bookmarked;
-    setState(() => _bookmarked = next);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool('comic_bm_$_currentUrl', next);
-    } catch (_) {}
+    final added = await GlobalBookmarksStore.instance.toggleBookmark(
+      BookmarkItem(
+        id: 'bm_${_currentUrl.hashCode}',
+        worldId: 'comic',
+        seriesKey: widget.seriesKey,
+        sourceId: widget.sourceId,
+        mediaType: MediaType.comic,
+        seriesTitle: widget.seriesTitle,
+        itemTitle: _currentTitle,
+        itemUrl: _currentUrl,
+        coverUrl: widget.coverUrl,
+        seriesUrl: widget.seriesUrl,
+        savedAtIso: DateTime.now().toUtc().toIso8601String(),
+      ),
+    );
     if (!mounted) return;
+    setState(() => _bookmarked = added);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(next ? 'Bookmark added.' : 'Bookmark removed.')),
+      SnackBar(content: Text(added ? 'Saved to Global Bookmarks.' : 'Bookmark removed.')),
+    );
+  }
+
+  /// Zero-gap N+5 lookahead image pre-decoder.
+  void _precacheAhead(int startIndex, {int count = 5}) {
+    if (!mounted || _pages.imageUrls.isEmpty) return;
+    final end = (startIndex + count).clamp(0, _pages.imageUrls.length);
+    for (var i = startIndex; i < end; i++) {
+      final u = _pages.imageUrls[i];
+      if (!u.startsWith('http') || !_precachedUrls.add(u)) continue;
+      unawaited(
+        precacheImage(
+          NetworkImage(
+            u,
+            headers: buildRefererImageHeaders(u, sourceUrl: _currentUrl),
+          ),
+          context,
+        ).catchError((_) {}),
+      );
+    }
+  }
+
+  Future<void> _openComicTranslatorSheet() async {
+    final engine = ComicTranslationEngine();
+    final url = _pages.imageUrls.isNotEmpty
+        ? _pages.imageUrls[_pageIndex.clamp(0, _pages.imageUrls.length - 1)]
+        : _currentUrl;
+    final res = await engine.translatePage(
+      ComicTranslationRequest(imageUrl: url, targetLanguage: 'en'),
+    );
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('YoMiTsu ComicTranslator'),
+        content: Text(
+          res.ok
+              ? 'Translated ${res.blocks.length} bubble(s) via ${res.backend.name}.'
+              : (res.errorMessage ?? 'Configure Koharu / MangaTranslator server URL in Settings.'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -217,6 +291,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     });
     final loaded = await widget.viewModel.fetchComicPages(url, chapterId: chapterId);
     if (!mounted) return;
+    _streamCtrl.setActiveByUrl(url);
     setState(() {
       _pages = loaded;
       _loading = false;
@@ -230,6 +305,8 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
           headers: loaded.headers,
         ));
     });
+    _precacheAhead(0);
+    unawaited(LiveTelemetryService.instance.recordPagesViewed(1, worldId: 'comic'));
     unawaited(
       widget.viewModel.recordHistory(
         seriesKey: widget.seriesKey,
@@ -645,6 +722,11 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Translate page (YoMiTsu-ComicTranslator)',
+                        icon: const Icon(Icons.translate_rounded, color: Colors.white),
+                        onPressed: _openComicTranslatorSheet,
+                      ),
+                      IconButton(
                         tooltip: 'Reading settings',
                         icon: const Icon(Icons.more_vert, color: Colors.white),
                         onPressed: _openComicSettingsSheet,
@@ -784,6 +866,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
               );
             }
             final item = flat[i];
+            if (i % 2 == 0) _precacheAhead(i);
             if (item.isDivider) {
               return Container(
                 margin: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
@@ -915,12 +998,9 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   }
 
   Future<void> _appendNextWebtoonChapter() async {
-    if (_appendingNext || widget.chapters.isEmpty) return;
-    final lastUrl = _webtoonSegments.isNotEmpty ? _webtoonSegments.last.url : _currentUrl;
-    final idx = widget.chapters.indexWhere((c) => c.url == lastUrl);
-    if (idx < 0 || idx + 1 >= widget.chapters.length) return;
-    final next = widget.chapters[idx + 1];
-    if (_webtoonSegments.any((s) => s.url == next.url)) return;
+    if (_appendingNext || _streamCtrl.chronologicalChapters.isEmpty) return;
+    final next = _streamCtrl.nextChapterToAppend;
+    if (next == null || _webtoonSegments.any((s) => s.url == next.url)) return;
     _appendingNext = true;
     setState(() {});
     try {
@@ -929,6 +1009,9 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
         chapterId: next.chapterId,
       );
       if (!mounted || loaded.imageUrls.isEmpty) return;
+      _streamCtrl.markNextAppended();
+      _streamCtrl.setActiveByUrl(next.url);
+      unawaited(LiveTelemetryService.instance.recordChapterCompleted(worldId: 'comic'));
       setState(() {
         _webtoonSegments.add((
           title: next.title,
@@ -941,6 +1024,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
         _currentTitle = next.title;
         _currentChapterId = next.chapterId;
       });
+      _precacheAhead(0);
     } finally {
       _appendingNext = false;
       if (mounted) setState(() {});

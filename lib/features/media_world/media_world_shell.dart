@@ -15,13 +15,17 @@ import '../../ui/features/tracker/views/history_tab.dart';
 import '../../ui/features/tracker/views/releases_tab.dart';
 import '../../ui/features/tracker/views/series_detail_page.dart';
 import '../../ui/features/tracker/views/source_catalog_page.dart';
+import '../bookmarks/global_bookmarks_page.dart';
+import '../bookmarks/global_bookmarks_store.dart';
 import '../comic_reader/comic_reader_addons.dart';
 import '../creator_cms/creator_cms_dashboard.dart';
+import '../downloads/offline_downloads_page.dart';
 import '../home_hub/ota_sources_service.dart';
 import '../novel_reader/novel_translator_sheet.dart';
 import '../portal/animated_portal_carousel.dart';
 import '../portal/media_world_kind.dart';
 import '../video_player/shields_panel.dart';
+import 'world_home_feed_service.dart';
 
 enum WorldHomeLayout { card, compactGrid, list }
 
@@ -79,6 +83,9 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
   int _comicSourceSubTab = 0; // 0=General, 1=18+
   List<Map<String, dynamic>> _originals = const [];
   bool _loadingOriginals = false;
+  final WorldHomeFeedService _feedService = WorldHomeFeedService();
+  WorldHomeFeedData? _homeFeed;
+  bool _loadingFeed = false;
 
   // Panel-scoped settings state
   String _novelTargetLang = 'en';
@@ -110,9 +117,27 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
   void initState() {
     super.initState();
     OtaSourcesService.instance.ensureLoaded();
+    GlobalBookmarksStore.instance.ensureLoaded();
     if (widget.world == MediaWorldKind.yomitsuOneNovel) {
       _loadOriginalsCatalog();
     }
+    _refreshHomeFeed();
+  }
+
+  Future<void> _refreshHomeFeed({bool force = false}) async {
+    setState(() => _loadingFeed = true);
+    try {
+      final hideAdult = SecurityGatekeeper.instance.hide18Content;
+      final feed = await _feedService.loadFeed(
+        world: widget.world,
+        allHistory: widget.viewModel.history,
+        trackedNovels: widget.viewModel.novels,
+        hideAdult: hideAdult,
+        forceRefresh: force,
+      );
+      if (mounted) setState(() => _homeFeed = feed);
+    } catch (_) {}
+    if (mounted) setState(() => _loadingFeed = false);
   }
 
   @override
@@ -258,13 +283,27 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
                     title: const Text('Bookmarks & Favourites'),
                     onTap: () {
                       Navigator.pop(context);
-                      setState(() => _tabIdx = 0);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              GlobalBookmarksPage(viewModel: widget.viewModel),
+                        ),
+                      );
                     },
                   ),
                   ListTile(
                     leading: const Icon(Icons.download_done_rounded),
                     title: const Text('Downloads & Offline Library'),
-                    onTap: () => Navigator.pop(context),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const OfflineDownloadsPage(),
+                        ),
+                      );
+                    },
                   ),
                   if (w == MediaWorldKind.yomitsuOneNovel &&
                       CreatorCmsState.instance.isUnlocked)
@@ -349,22 +388,191 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
             ],
           ),
         ),
-        if (w == MediaWorldKind.yomitsuOneNovel && _loadingOriginals)
+        if ((w == MediaWorldKind.yomitsuOneNovel && _loadingOriginals) ||
+            _loadingFeed)
           const LinearProgressIndicator(),
         Expanded(
-          child: items.isEmpty && _originals.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'No ${w.shortLabel} titles yet.\nTap ${w.sourcesTabLabel} below to browse verified catalogs or add one.',
-                      textAlign: TextAlign.center,
+          child: RefreshIndicator(
+            onRefresh: () => _refreshHomeFeed(force: true),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
+              children: [
+                if (_homeFeed != null && _homeFeed!.continueItems.isNotEmpty) ...[
+                  _sectionHeader('Continue Reading / Watching', Icons.play_circle_outline_rounded, w.accent),
+                  SizedBox(
+                    height: 158,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _homeFeed!.continueItems.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 10),
+                      itemBuilder: (_, idx) {
+                        final h = _homeFeed!.continueItems[idx];
+                        return SizedBox(
+                          width: 108,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: CoverNetworkImage(
+                                  url: h.coverUrl,
+                                  title: h.seriesTitle,
+                                  mediaType: h.mediaType,
+                                  sourceUrl: h.seriesUrl,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                h.seriesTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ),
-                )
-              : _layout == WorldHomeLayout.compactGrid
-                  ? GridView.builder(
-                      padding: const EdgeInsets.all(12),
+                  const SizedBox(height: 14),
+                ],
+                if (_homeFeed != null && _homeFeed!.latestUpdates.isNotEmpty) ...[
+                  _sectionHeader('Latest Updates (Newest First)', Icons.new_releases_rounded, w.accent),
+                  SizedBox(
+                    height: 178,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _homeFeed!.latestUpdates.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 10),
+                      itemBuilder: (_, idx) {
+                        final c = _homeFeed!.latestUpdates[idx];
+                        return SizedBox(
+                          width: 116,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () => widget.viewModel.addNovel(
+                              urlOrId: c.urlOrId,
+                              aliasEn: c.title,
+                              mediaTypeOverride: c.mediaType,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: CoverNetworkImage(
+                                    url: c.coverUrl,
+                                    title: c.title,
+                                    mediaType: c.mediaType,
+                                    sourceUrl: c.urlOrId,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  c.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                ),
+                                Text(
+                                  c.siteName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 10, color: Colors.white60),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (_homeFeed != null && _homeFeed!.trendingItems.isNotEmpty) ...[
+                  _sectionHeader('Trending Across Sources', Icons.local_fire_department_rounded, w.accent),
+                  SizedBox(
+                    height: 172,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _homeFeed!.trendingItems.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 10),
+                      itemBuilder: (_, idx) {
+                        final c = _homeFeed!.trendingItems[idx];
+                        return SizedBox(
+                          width: 112,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: CoverNetworkImage(
+                                  url: c.coverUrl,
+                                  title: c.title,
+                                  mediaType: c.mediaType,
+                                  sourceUrl: c.urlOrId,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                c.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (_homeFeed != null && _homeFeed!.bookmarkedItems.isNotEmpty) ...[
+                  _sectionHeader('Recently Bookmarked', Icons.bookmark_rounded, w.accent),
+                  SizedBox(
+                    height: 158,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _homeFeed!.bookmarkedItems.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 10),
+                      itemBuilder: (_, idx) {
+                        final b = _homeFeed!.bookmarkedItems[idx];
+                        return SizedBox(
+                          width: 108,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: CoverNetworkImage(
+                                  url: b.coverUrl,
+                                  title: b.seriesTitle,
+                                  mediaType: b.mediaType,
+                                  sourceUrl: b.seriesUrl,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                b.seriesTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (items.isNotEmpty) ...[
+                  _sectionHeader('Tracked in ${w.shortLabel} (${items.length})', w.icon, w.accent),
+                  if (_layout == WorldHomeLayout.compactGrid)
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: _gridColumns.round(),
                         childAspectRatio: 0.66,
@@ -377,51 +585,78 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
                         viewModel: widget.viewModel,
                       ),
                     )
-                  : ListView.builder(
-                      padding: const EdgeInsets.all(12),
-                      itemCount: items.length,
-                      itemBuilder: (_, idx) {
-                        final n = items[idx];
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 8),
-                          child: ListTile(
-                            leading: SizedBox(
-                              width: 44,
-                              height: 60,
-                              child: CoverNetworkImage(
-                                url: n.coverUrl,
-                                title: n.displayName,
-                                mediaType: n.mediaType,
-                                sourceUrl: n.sourceUrl,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            title: Text(
-                              n.displayName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            subtitle: Text(
-                              n.latestChapterTitle ?? n.sourceSiteName ?? w.shortLabel,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            onTap: () => Navigator.push(
-                              context,
-                              MaterialPageRoute<void>(
-                                builder: (_) => SeriesDetailPage(
-                                  novelId: n.id,
-                                  viewModel: widget.viewModel,
+                  else
+                    Column(
+                      children: items
+                          .map(
+                            (n) => Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: ListTile(
+                                leading: SizedBox(
+                                  width: 44,
+                                  height: 60,
+                                  child: CoverNetworkImage(
+                                    url: n.coverUrl,
+                                    title: n.displayName,
+                                    mediaType: n.mediaType,
+                                    sourceUrl: n.sourceUrl,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                title: Text(
+                                  n.displayName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                                subtitle: Text(
+                                  n.latestChapterTitle ?? n.sourceSiteName ?? w.shortLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                onTap: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => SeriesDetailPage(
+                                      novelId: n.id,
+                                      viewModel: widget.viewModel,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      },
+                          )
+                          .toList(),
                     ),
+                ] else if (_homeFeed == null || _homeFeed!.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      'No ${w.shortLabel} titles cached yet.\nPull down to load live ${w.shortLabel} feeds or tap ${w.sourcesTabLabel} below.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+              ],
+            ),
+          ),
         ),
       ],
+    );
+  }
+
+  Widget _sectionHeader(String title, IconData icon, Color accent) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 17, color: accent),
+          const SizedBox(width: 6),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+          ),
+        ],
+      ),
     );
   }
 

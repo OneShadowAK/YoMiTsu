@@ -118,6 +118,19 @@ enum MediaWorldKind {
       this == MediaWorldKind.donghua ||
       this == MediaWorldKind.drama;
 
+  /// Full-bleed illustrated RPG character artwork bundled in `assets/images/portals/`.
+  String get portalAssetPath => switch (this) {
+        MediaWorldKind.yomitsuOneNovel =>
+          'assets/images/portals/portal_one_novel.png',
+        MediaWorldKind.novel => 'assets/images/portals/portal_novel.png',
+        MediaWorldKind.comic => 'assets/images/portals/portal_comic.png',
+        MediaWorldKind.anime => 'assets/images/portals/portal_anime.png',
+        MediaWorldKind.donghua => 'assets/images/portals/portal_donghua.png',
+        MediaWorldKind.drama => 'assets/images/portals/portal_drama.png',
+        MediaWorldKind.yomitsuTracker =>
+          'assets/images/portals/portal_yomitsu_tracker.png',
+      };
+
   /// Strict isolation predicate ensuring zero cross-contamination between panels.
   bool acceptsMediaType(MediaType type, {bool includeAdult = true}) {
     if (!includeAdult && type.isAdult) return false;

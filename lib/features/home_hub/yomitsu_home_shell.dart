@@ -6,7 +6,9 @@ import '../../core/theme/yomitsu_themes.dart';
 import '../../ui/features/stats/statistics_wrapped_page.dart';
 import '../../ui/features/tracker/view_models/tracker_view_model.dart';
 import '../../ui/features/tracker/views/history_tab.dart';
+import '../bookmarks/global_bookmarks_page.dart';
 import '../creator_cms/creator_cms_dashboard.dart';
+import '../downloads/offline_downloads_page.dart';
 import '../media_world/media_world_shell.dart';
 import '../portal/animated_portal_carousel.dart';
 import '../portal/media_world_kind.dart';
@@ -216,14 +218,33 @@ class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
                     },
                   ),
                   ListTile(
+                    key: const Key('drawer_global_bookmarks_item'),
                     leading: const Icon(Icons.bookmarks_rounded),
                     title: const Text('Global Bookmarks'),
-                    onTap: () => Navigator.pop(context),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              GlobalBookmarksPage(viewModel: widget.viewModel),
+                        ),
+                      );
+                    },
                   ),
                   ListTile(
+                    key: const Key('drawer_offline_downloads_item'),
                     leading: const Icon(Icons.download_for_offline_rounded),
                     title: const Text('Offline Downloads'),
-                    onTap: () => Navigator.pop(context),
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => const OfflineDownloadsPage(),
+                        ),
+                      );
+                    },
                   ),
                   ListTile(
                     leading: const Icon(Icons.auto_graph_rounded),

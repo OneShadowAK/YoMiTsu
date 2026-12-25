@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../domain/models/media_type.dart';
 import '../../../domain/models/reading_stats.dart';
+import '../../../features/telemetry/live_telemetry_service.dart';
 import '../../core/referer_network_image.dart';
 import '../tracker/view_models/tracker_view_model.dart';
 
@@ -35,7 +36,19 @@ class _StatisticsWrappedPageState extends State<StatisticsWrappedPage> {
   @override
   void initState() {
     super.initState();
+    LiveTelemetryService.instance.ensureLoaded();
+    LiveTelemetryService.instance.addListener(_onLiveTelemetryTick);
     _load();
+  }
+
+  void _onLiveTelemetryTick() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    LiveTelemetryService.instance.removeListener(_onLiveTelemetryTick);
+    super.dispose();
   }
 
   Set<MediaType>? get _filterSet => switch (_mediaFilter) {
@@ -198,9 +211,41 @@ class _StatisticsWrappedPageState extends State<StatisticsWrappedPage> {
       (m, pt) => pt.minutes > m ? pt.minutes : m,
     );
 
+    final live = LiveTelemetryService.instance;
+    final liveTotalMins = (live.totalSeconds / 60).ceil();
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
       children: [
+        // Real-Time Live Telemetry Strip (updates automatically while reading/TTS/watching)
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            color: const Color(0xFF0E1729),
+            border: Border.all(
+              color: const Color(0xFF10B981).withValues(alpha: 0.45),
+            ),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.bolt_rounded, color: Color(0xFF10B981), size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'LIVE: ${live.chaptersRead} ch • ${live.pagesViewed} pg • '
+                  '${live.episodesWatched} ep • ${liveTotalMins}m • '
+                  '${live.currentStreakDays}d streak',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         // RPG Rank & Level Hero Card (backed by AI stats_bg.png)
         Container(
           padding: const EdgeInsets.all(16),

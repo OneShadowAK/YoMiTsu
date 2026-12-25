@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.1.0] - 2026-12-26
+### ✨ New Features & Architecture
+- **Illustrated 7-World RPG Portal Cards:** Replaced flat icon cards with full-bleed character artwork (`assets/images/portals/portal_*.png`, optimized 94% smaller) featuring pointer parallax, glowing world rims, vignette contrast, live source/tracker badges, and spring-physics swiping.
+- **Open-Source Parser Runtimes (`yomitsu-parsers` v3.1.0):**
+  - Synced **328 active EN/multi Kotatsu-Redo comic sources** split strictly into **`General` (249)** and **`18+` (79)**.
+  - Indexed **177 English LNReader / HnDK0 novel plugins** backed by a headless **QuickJS (`flutter_js`)** plugin sandbox.
+  - Live-inspected Drama, Donghua & Anime domains (`KissKH`, `OneTouchTV`, `DramaNice`, `AsianLoad`, `DramaCool`, `MyAsianTV`, `AnimeXin`, `DonghuaStream`, `AnimeKhor`, `NarulDonghua`, `DonghuaWorld`, `ChikiAnimation`, `AniList`).
+  - **Strict Stream vs. Download Separation:** Playable HLS/MP4/embed servers (`streamServers`) stay isolated from download mirrors (`downloadLinks`).
+  - Enforced chronological Latest-first ordering everywhere.
+- **Smart World Home Feeds (`WorldHomeFeedService`):** Populates `Continue Reading / Watching`, `Latest Updates (Newest First)`, `Trending Across Sources`, and `Recently Bookmarked` across all worlds.
+- **Seamless Multi-Chapter Readers & Kotatsu Bottom Sheet:** Added `ChapterStreamController` (`Asc`/`Desc`-safe chronological progression + `85%` auto-next trigger), `N+5` lookahead comic image pre-decoding, and `KotatsuChapterBottomBar` (`[ < Prev | Ch. X / Total ▼ | Next > ]`).
+- **3 New Dedicated Companion Repos (`YoMitsuApp`):**
+  - [`YoMiTsu-ComicTranslator`](https://github.com/YoMitsuApp/YoMiTsu-ComicTranslator) (Koharu & MangaTranslator bridge + keyless fallback)
+  - [`YoMiTsu-NovelTranslator`](https://github.com/YoMitsuApp/YoMiTsu-NovelTranslator) (HTML-preserving free Google Translate + PUA glossary shielding + LLM lanes)
+  - [`YoMiTsu-TTS`](https://github.com/YoMitsuApp/YoMiTsu-TTS) (native `flutter_tts` + Linux `espeak-ng`/`spd-say` voice picker, rate/pitch, paragraph sync, auto-advance)
+- **RPG Tactical HUD Settings, Global Bookmarks, Offline Downloads, Live Telemetry & MediaWiki API:** Redesigned Settings into categorized HUD cards, wired real Global Bookmarks with folders, added Offline Downloads queue & Storage Manager, connected live Statistics telemetry, upgraded Fandom/MediaWiki to `opensearch` + `parse` with offline bookmarking, and upgraded **YoMiTsu Tracker** with circular progress rings and OAuth/Token setup cards.
+- **CI/CD Hardening:** Upgraded GitHub Actions (`checkout`/`upload-artifact`/`download-artifact` to `@v5`), defaulted `build-apple` to `macos-15-intel` with Xcode 16.4 `workmanager_apple` patch, and automated full 5-platform `SHA256SUMS.txt`.
+
 All notable changes to **YoMiTsu (ヨミツ)** (*Read • Watch • Track*) are documented in this file.
 
 ## v3.0.0 — 2026-12-25

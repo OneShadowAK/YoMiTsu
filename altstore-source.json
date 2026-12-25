@@ -18,6 +18,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "3.1.0",
+          "buildVersion": "11",
+          "date": "2026-12-26",
+          "localizedDescription": "YoMiTsu v3.1.0 — Illustrated 7-world portal cards, Kotatsu (328 EN/multi, General vs 18+) & LNReader/HnDK0 (177) parser sync, QuickJS JS sandbox, strict stream/download separation, seamless multi-chapter readers (N+5 preload + 85% auto-next), YoMiTsu-ComicTranslator, YoMiTsu-NovelTranslator, YoMiTsu-TTS, RPG Tactical Settings HUD, Global Bookmarks, Offline Downloads, live Statistics, and MediaWiki API browser.",
+          "downloadURL": "https://github.com/YoMitsuApp/YoMiTsu/releases/download/v3.1.0/yomitsu-ios-unsigned.ipa",
+          "size": 0,
+          "minOSVersion": "13.0"
+        },
+        {
           "version": "3.0.0",
           "buildVersion": "10",
           "date": "2026-12-25",

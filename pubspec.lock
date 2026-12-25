@@ -237,6 +237,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.7.0-beta.3"
+  flutter_js:
+    dependency: "direct main"
+    description:
+      name: flutter_js
+      sha256: "046428059ac7bef71e305dc35fc24be933b684684a43e83eab7ebd0dc407ad85"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.8.7"
   flutter_launcher_icons:
     dependency: "direct dev"
     description:
@@ -303,6 +311,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  flutter_tts:
+    dependency: transitive
+    description:
+      name: flutter_tts
+      sha256: ce5eb209b40e95f2f4a1397116c87ab2fcdff32257d04ed7a764e75894c03775
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.2.5"
   flutter_web_plugins:
     dependency: transitive
     description: flutter
@@ -801,6 +817,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
+  sync_http:
+    dependency: transitive
+    description:
+      name: sync_http
+      sha256: c98e5af8b82c620279a77463f3559eddd61017cc1c6502b57b62a07fff84b221
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.2"
   synchronized:
     dependency: transitive
     description:
@@ -1097,6 +1121,33 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.1.4"
+  yomitsu_comic_translator:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: "v1.0.0"
+      resolved-ref: d28ed48a3e50ff9a4d5ec4c54615652a79cd5a57
+      url: "https://github.com/YoMitsuApp/YoMiTsu-ComicTranslator.git"
+    source: git
+    version: "1.0.0"
+  yomitsu_novel_translator:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: "v1.0.0"
+      resolved-ref: "13c39bc1c696ca8ff31259368e2cd7da04e80aa4"
+      url: "https://github.com/YoMitsuApp/YoMiTsu-NovelTranslator.git"
+    source: git
+    version: "1.0.0"
+  yomitsu_tts:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: "v1.0.0"
+      resolved-ref: db408cfd5d15d9e2429e58070893e371e425a60d
+      url: "https://github.com/YoMitsuApp/YoMiTsu-TTS.git"
+    source: git
+    version: "1.0.0"
 sdks:
   dart: ">=3.14.0 <4.0.0"
   flutter: ">=3.50.0"

@@ -3,10 +3,16 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:yomitsu_novel_translator/yomitsu_novel_translator.dart';
+import 'package:yomitsu_tts/yomitsu_tts.dart';
 
 import '../../../../data/services/catalogs/catalog_service.dart';
 import '../../../../data/services/translation_service.dart';
 import '../../../../domain/models/media_type.dart';
+import '../../../../features/bookmarks/global_bookmarks_store.dart';
+import '../../../../features/downloads/download_queue_service.dart';
+import '../../../../features/telemetry/live_telemetry_service.dart';
+import '../../../core/chapter_stream_controller.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
 
@@ -112,6 +118,10 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
   double _scrollPct = 0.0;
   int _lastProgressBucket = -1;
   bool _seamlessTriggered = false;
+  late final ChapterStreamController _streamCtrl;
+  late final YoMiTsuTtsController _ttsCtrl;
+  final NovelTranslatorEngine _novelTranslator = NovelTranslatorEngine();
+  bool _showTtsBar = false;
 
   @override
   void initState() {
@@ -122,6 +132,24 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     _autoTranslate = settings.autoTranslateChinese;
     _themeSwatch = NovelThemeSwatch.fromKey(settings.defaultNovelTheme);
     _sizePercent = ((settings.defaultNovelFontSize / 16.0) * 100.0).clamp(75.0, 200.0);
+    _streamCtrl = ChapterStreamController(
+      rawChapters: widget.chapters
+          .map((c) => StreamChapterRef(
+                title: c.title,
+                url: c.url,
+                chapterId: c.chapterId,
+                translatedTitle: c.translatedTitle,
+              ))
+          .toList(),
+      initialUrl: _currentUrl,
+    );
+    _ttsCtrl = YoMiTsuTtsController(
+      onSecondsListened: (s) =>
+          unawaited(LiveTelemetryService.instance.recordTtsSeconds(s)),
+    )..addListener(() {
+        if (mounted) setState(() {});
+      });
+    unawaited(_ttsCtrl.loadVoices());
     unawaited(_restorePrefs());
     _scrollCtrl.addListener(_onScrollProgress);
     _loadChapter(_currentUrl, _currentTitle);
@@ -129,6 +157,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
 
   @override
   void dispose() {
+    _ttsCtrl.dispose();
     _scrollCtrl.removeListener(_onScrollProgress);
     _scrollCtrl.dispose();
     _pageCtrl.dispose();
@@ -182,25 +211,44 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
       _lastProgressBucket = bucket;
       unawaited(_logHistory(progressPercent: pct));
     }
-    if (_seamlessNextChapter && pct >= 99.2 && !_seamlessTriggered && !_loading) {
+    if (_seamlessNextChapter && pct >= 85.0 && !_seamlessTriggered && !_loading) {
       final next = _nextChapter();
       if (next != null) {
         _seamlessTriggered = true;
+        unawaited(LiveTelemetryService.instance.recordChapterCompleted(worldId: 'novel'));
         unawaited(_loadChapter(next.url, next.title));
       }
     }
   }
 
   ViewerChapterItem? _nextChapter() {
-    final idx = widget.chapters.indexWhere((c) => c.url == _currentUrl);
-    return (idx >= 0 && idx + 1 < widget.chapters.length)
-        ? widget.chapters[idx + 1]
-        : null;
+    _streamCtrl.setActiveByUrl(_currentUrl);
+    final idx = _streamCtrl.activeIndex;
+    if (idx + 1 < _streamCtrl.chronologicalChapters.length) {
+      final ref = _streamCtrl.chronologicalChapters[idx + 1];
+      return ViewerChapterItem(
+        title: ref.title,
+        url: ref.url,
+        chapterId: ref.chapterId,
+        translatedTitle: ref.translatedTitle,
+      );
+    }
+    return null;
   }
 
   ViewerChapterItem? _prevChapter() {
-    final idx = widget.chapters.indexWhere((c) => c.url == _currentUrl);
-    return idx > 0 ? widget.chapters[idx - 1] : null;
+    _streamCtrl.setActiveByUrl(_currentUrl);
+    final idx = _streamCtrl.activeIndex;
+    if (idx - 1 >= 0) {
+      final ref = _streamCtrl.chronologicalChapters[idx - 1];
+      return ViewerChapterItem(
+        title: ref.title,
+        url: ref.url,
+        chapterId: ref.chapterId,
+        translatedTitle: ref.translatedTitle,
+      );
+    }
+    return null;
   }
 
   Future<void> _logHistory({double progressPercent = 5.0}) {
@@ -251,21 +299,15 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     setState(() => _translating = true);
     try {
       final tTitle = containsCjk(data.title)
-          ? await widget.viewModel.translateTextToEnglish(data.title)
+          ? await _novelTranslator.translateText(data.title)
           : data.title;
-      final out = <String>[];
-      for (final p in data.paragraphs.take(40)) {
-        if (containsCjk(p)) {
-          final tr = await widget.viewModel.translateTextToEnglish(p);
-          out.add(tr ?? p);
-        } else {
-          out.add(p);
-        }
-      }
+      final pairs = await _novelTranslator.translateParagraphs(
+        data.paragraphs.take(60).toList(),
+      );
       if (!mounted) return;
       setState(() {
         _translatedTitle = tTitle;
-        _translatedParagraphs = out;
+        _translatedParagraphs = pairs.map((e) => e.translated).toList();
       });
       unawaited(_logHistory(progressPercent: _scrollPct));
     } finally {
@@ -669,6 +711,91 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                           },
                           icon: const Icon(Icons.translate, color: Colors.white),
                         ),
+                      IconButton(
+                        tooltip: 'TTS Listen (YoMiTsu-TTS)',
+                        onPressed: () {
+                          final next = !_showTtsBar;
+                          setState(() => _showTtsBar = next);
+                          if (next && _content != null && !_ttsCtrl.isPlaying) {
+                            final speakList = (_autoTranslate && _translatedParagraphs != null)
+                                ? _translatedParagraphs!
+                                : _content!.paragraphs;
+                            unawaited(_ttsCtrl.playParagraphs(
+                              speakList,
+                              metadata: TtsMediaMetadata(
+                                seriesTitle: widget.seriesTitle,
+                                chapterTitle: _translatedTitle ?? _currentTitle,
+                                coverUrl: widget.coverUrl,
+                              ),
+                              onChapterFinished: () {
+                                final nxt = _nextChapter();
+                                if (nxt != null) {
+                                  unawaited(_loadChapter(nxt.url, nxt.title));
+                                }
+                              },
+                            ));
+                          } else if (!next) {
+                            unawaited(_ttsCtrl.stop());
+                          }
+                        },
+                        icon: Icon(
+                          _ttsCtrl.isPlaying
+                              ? Icons.record_voice_over_rounded
+                              : Icons.headphones_rounded,
+                          color: _ttsCtrl.isPlaying ? const Color(0xFF10B981) : Colors.white,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Bookmark chapter',
+                        onPressed: () async {
+                          final messenger = ScaffoldMessenger.of(context);
+                          final added = await GlobalBookmarksStore.instance.toggleBookmark(
+                            BookmarkItem(
+                              id: 'bm_${_currentUrl.hashCode}',
+                              worldId: 'novel',
+                              seriesKey: widget.seriesKey,
+                              sourceId: widget.sourceId,
+                              mediaType: MediaType.novel,
+                              seriesTitle: widget.seriesTitle,
+                              itemTitle: _translatedTitle ?? _currentTitle,
+                              itemUrl: _currentUrl,
+                              coverUrl: widget.coverUrl,
+                              seriesUrl: widget.seriesUrl,
+                              savedAtIso: DateTime.now().toUtc().toIso8601String(),
+                            ),
+                          );
+                          if (mounted) {
+                            messenger.showSnackBar(
+                              SnackBar(
+                                content: Text(
+                                  added ? 'Saved to Global Bookmarks.' : 'Bookmark removed.',
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.bookmark_add_outlined, color: Colors.white),
+                      ),
+                      IconButton(
+                        tooltip: 'Download offline (.epub)',
+                        onPressed: _content == null
+                            ? null
+                            : () {
+                                unawaited(DownloadQueueService.instance.enqueueNovelChapter(
+                                  worldId: 'novel',
+                                  seriesKey: widget.seriesKey,
+                                  seriesTitle: widget.seriesTitle,
+                                  chapterTitle: _translatedTitle ?? _currentTitle,
+                                  chapterUrl: _currentUrl,
+                                  paragraphs: _content!.paragraphs,
+                                  coverUrl: widget.coverUrl,
+                                ));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Saved chapter to Offline Downloads (.epub)!')),
+                                );
+                              },
+                        icon: const Icon(Icons.download_for_offline_outlined, color: Colors.white),
+                      ),
                       TextButton(
                         onPressed: _openNovelSettingsSheet,
                         child: const Text(
@@ -679,6 +806,61 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                             fontWeight: FontWeight.w800,
                           ),
                         ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (_showTtsBar)
+            Positioned(
+              bottom: _hudVisible ? 64 : 12,
+              left: 12,
+              right: 12,
+              child: Material(
+                color: const Color(0xEE111827),
+                borderRadius: BorderRadius.circular(18),
+                elevation: 8,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.skip_previous_rounded, color: Colors.white),
+                        onPressed: _ttsCtrl.skipPrevious,
+                      ),
+                      IconButton.filled(
+                        onPressed: () {
+                          if (_ttsCtrl.isPlaying) {
+                            unawaited(_ttsCtrl.pause());
+                          } else {
+                            unawaited(_ttsCtrl.resume());
+                          }
+                        },
+                        icon: Icon(_ttsCtrl.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.skip_next_rounded, color: Colors.white),
+                        onPressed: _ttsCtrl.skipNext,
+                      ),
+                      Expanded(
+                        child: Slider(
+                          min: 0.6,
+                          max: 2.0,
+                          value: _ttsCtrl.rate.clamp(0.6, 2.0),
+                          onChanged: _ttsCtrl.setRate,
+                        ),
+                      ),
+                      Text(
+                        '${_ttsCtrl.rate.toStringAsFixed(1)}x',
+                        style: const TextStyle(color: Colors.white70, fontSize: 11),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, color: Colors.white54, size: 18),
+                        onPressed: () {
+                          unawaited(_ttsCtrl.stop());
+                          setState(() => _showTtsBar = false);
+                        },
                       ),
                     ],
                   ),
@@ -770,7 +952,14 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
           ? _translatedParagraphs![i]
           : null;
       final display = (_autoTranslate && tr != null) ? tr : orig;
-      return Padding(
+      final isSpeaking = _ttsCtrl.isPlaying && _ttsCtrl.activeParagraphIndex == i;
+      return Container(
+        decoration: isSpeaking
+            ? BoxDecoration(
+                color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(8),
+              )
+            : null,
         padding: EdgeInsets.only(bottom: _paragraphSpacingDp),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/animations/ambient_background_overlay.dart';
@@ -8,11 +9,14 @@ import '../../core/config/github_config.dart';
 import '../../core/security/security_gatekeeper.dart';
 import '../../core/theme/yomitsu_themes.dart';
 import '../creator_cms/creator_cms_dashboard.dart';
-import '../home_hub/ota_sources_service.dart';
+import '../downloads/download_queue_service.dart';
+import '../downloads/offline_downloads_page.dart';
 import '../trackers/trackers_sync_page.dart';
 import '../video_player/shields_panel.dart';
+import 'ota_sources_service.dart';
 
-/// Unified Global Settings screen with live Search bar and 7-tap hidden Admin unlock.
+/// RPG / Glassmorphic Tactical HUD Settings screen with categorized icon cards
+/// opening clean, focused sub-pages (eliminating ungrouped chip dumps).
 class GlobalSettingsV3Page extends StatefulWidget {
   const GlobalSettingsV3Page({
     super.key,
@@ -34,12 +38,27 @@ class GlobalSettingsV3Page extends StatefulWidget {
 class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
   final _searchCtrl = TextEditingController();
   int _aboutTapCount = 0;
+  bool _seamlessScroll = true;
+  int _preloadPages = 5;
+  String _defaultTranslateLang = 'en';
 
   @override
   void initState() {
     super.initState();
     OtaSourcesService.instance.ensureLoaded();
     SecurityGatekeeper.instance.ensureLoaded();
+    DownloadQueueService.instance.ensureLoaded();
+    _loadExtraPrefs();
+  }
+
+  Future<void> _loadExtraPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _seamlessScroll = prefs.getBool('v31_seamless_scroll') ?? true;
+      _preloadPages = prefs.getInt('v31_preload_pages') ?? 5;
+      _defaultTranslateLang = prefs.getString('v31_translate_lang') ?? 'en';
+    });
   }
 
   @override
@@ -59,247 +78,487 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final q = _searchCtrl.text.trim().toLowerCase();
-    bool matches(String text) => q.isEmpty || text.toLowerCase().contains(q);
-
-    return ListenableBuilder(
-      listenable: SecurityGatekeeper.instance,
-      builder: (context, _) {
-        final gate = SecurityGatekeeper.instance;
-        final ota = OtaSourcesService.instance;
-
-        final entries = <({String search, Widget tile})>[
-          // 1. Universal 18+ & Auto-Incognito
-          (
-            search: 'hide 18+ content adult nsfw master history search',
-            tile: SwitchListTile(
-              key: const Key('settings_hide_18_toggle'),
-              secondary: const Icon(Icons.visibility_off_rounded),
-              title: const Text('Hide 18+ Content'),
-              subtitle: const Text(
-                'Hides 18+ sources, search results & existing 18+ History entries',
-              ),
-              value: gate.hide18Content,
-              onChanged: gate.setHide18Content,
+  void _openAppearanceSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF121622),
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.72,
+        maxChildSize: 0.92,
+        minChildSize: 0.45,
+        expand: false,
+        builder: (_, sc) => ListView(
+          controller: sc,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          children: [
+            Text(
+              'Appearance & ${YoMiTsuPalette.values.length} Themes',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
             ),
-          ),
-          (
-            search: 'auto incognito 18+ privacy history feed stats discord',
-            tile: SwitchListTile(
-              key: const Key('settings_auto_incognito_toggle'),
-              secondary: const Icon(Icons.policy_rounded),
-              title: const Text('Auto-Incognito for 18+'),
-              subtitle: const Text(
-                'Default ON — opens 18+ items without writing History, Stats or Discord RPC',
-              ),
-              value: gate.autoIncognitoFor18Plus,
-              onChanged: gate.setAutoIncognitoFor18Plus,
-            ),
-          ),
-          // 2. Appearance & Themes (25 curated palettes + 15 ambient animations)
-          (
-            search: 'appearance theme palette totoro dynamic expressive miku crimson fox mihon catppuccin dracula nord tokyo gruvbox solarized rose pine cyberpunk sakura jade xianxia abyssal amoled akatsuki lavender oceanic monokai sepia parchment',
-            tile: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Appearance & Themes (${YoMiTsuPalette.values.length})',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: YoMiTsuPalette.values
-                        .map(
-                          (p) => ChoiceChip(
-                            avatar: CircleAvatar(
-                              radius: 8,
-                              backgroundColor: p.primary,
-                              child: Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: p.tint,
-                                ),
-                              ),
-                            ),
-                            label: Text(p.label, style: const TextStyle(fontSize: 11.5)),
-                            selected: p == widget.activePalette,
-                            selectedColor: p.primary.withValues(alpha: 0.28),
-                            onSelected: (_) => widget.onPaletteChanged(p),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          (
-            search: 'ambient background animation snow sakura stardust qi orbs fireflies rain maple ember aurora lantern runes bubbles matrix dandelion',
-            tile: ListenableBuilder(
-              listenable: AmbientAnimationController.instance,
-              builder: (_, _) {
-                final anim = AmbientAnimationController.instance;
-                return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SwitchListTile(
-                        key: const Key('settings_ambient_master_toggle'),
-                        contentPadding: EdgeInsets.zero,
-                        secondary: const Icon(Icons.auto_awesome_rounded),
-                        title: const Text('Ambient Background Animations'),
-                        subtitle: Text('Active: ${anim.preset.label} • ${AmbientAnimationPreset.values.length} presets'),
-                        value: anim.enabled,
-                        onChanged: anim.setEnabled,
-                      ),
-                      AmbientAnimationPreviewCard(
-                        preset: anim.preset,
-                        density: anim.density,
-                      ),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: AmbientAnimationPreset.values
-                            .map(
-                              (preset) => ChoiceChip(
-                                avatar: Icon(preset.icon, size: 15),
-                                label: Text(preset.label, style: const TextStyle(fontSize: 11)),
-                                selected: anim.preset == preset,
-                                onSelected: (_) => anim.setPreset(preset),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          const Text('Density: ', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 12)),
-                          const SizedBox(width: 8),
-                          SegmentedButton<AmbientDensity>(
-                            segments: AmbientDensity.values
-                                .map((d) => ButtonSegment(value: d, label: Text(d.label, style: const TextStyle(fontSize: 11))))
-                                .toList(),
-                            selected: {anim.density},
-                            onSelectionChanged: (s) => anim.setDensity(s.first),
-                          ),
-                        ],
-                      ),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('Auto-Pause During Video Playback / Reading'),
-                        value: anim.autoPauseDuringMedia,
-                        onChanged: anim.setAutoPauseDuringMedia,
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-          (
-            search: 'amoled pure black dark theme',
-            tile: SwitchListTile(
+            const SizedBox(height: 10),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.contrast_rounded),
               title: const Text('AMOLED Pure Black'),
               value: widget.amoledEnabled,
               onChanged: widget.onAmoledChanged,
             ),
-          ),
-          // 3. Accounts, Trackers & Sync
-          (
-            search: 'accounts trackers sync anilist kitsu mal shikimori comick mangabaka hardcover discord rpc device key',
-            tile: ListTile(
-              leading: const Icon(Icons.sync_lock_rounded),
-              title: const Text('Accounts, 7 Trackers & Device Sync'),
-              subtitle: const Text(
-                'AniList, Kitsu, MAL, Shikimori, ComicK, MangaBaka, Hardcover + Discord RPC',
+            const SizedBox(height: 10),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                childAspectRatio: 2.8,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
               ),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => const TrackersSyncPage()),
+              itemCount: YoMiTsuPalette.values.length,
+              itemBuilder: (_, idx) {
+                final p = YoMiTsuPalette.values[idx];
+                final selected = p == widget.activePalette;
+                return InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => widget.onPaletteChanged(p),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      color: selected
+                          ? p.primary.withValues(alpha: 0.25)
+                          : const Color(0xFF191E2E),
+                      border: Border.all(
+                        color: selected ? p.primary : Colors.white12,
+                        width: selected ? 1.8 : 1.0,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: p.primary,
+                            border: Border.all(color: p.tint, width: 2),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            p.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openAmbientSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF121622),
+      builder: (_) => DraggableScrollableSheet(
+        initialChildSize: 0.78,
+        maxChildSize: 0.94,
+        minChildSize: 0.5,
+        expand: false,
+        builder: (_, sc) => ListenableBuilder(
+          listenable: AmbientAnimationController.instance,
+          builder: (_, _) {
+            final anim = AmbientAnimationController.instance;
+            return ListView(
+              controller: sc,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              children: [
+                SwitchListTile(
+                  key: const Key('settings_ambient_master_toggle'),
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.auto_awesome_rounded),
+                  title: const Text(
+                    '18 Ambient Background FX',
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                  subtitle: Text('Active: ${anim.preset.label}'),
+                  value: anim.enabled,
+                  onChanged: anim.setEnabled,
+                ),
+                const SizedBox(height: 8),
+                AmbientAnimationPreviewCard(
+                  preset: anim.preset,
+                  density: anim.density,
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: AmbientAnimationPreset.values
+                      .map(
+                        (preset) => ChoiceChip(
+                          avatar: Icon(preset.icon, size: 15),
+                          label: Text(
+                            preset.label,
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          selected: anim.preset == preset,
+                          onSelected: (_) => anim.setPreset(preset),
+                        ),
+                      )
+                      .toList(),
+                ),
+                const SizedBox(height: 12),
+                SegmentedButton<AmbientDensity>(
+                  segments: AmbientDensity.values
+                      .map((d) => ButtonSegment(value: d, label: Text(d.label)))
+                      .toList(),
+                  selected: {anim.density},
+                  onSelectionChanged: (s) => anim.setDensity(s.first),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Auto-Pause During Video / Reading'),
+                  value: anim.autoPauseDuringMedia,
+                  onChanged: anim.setAutoPauseDuringMedia,
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openReaderSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF121622),
+      builder: (ctx) => StatefulBuilder(
+        builder: (_, setSt) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SwitchListTile(
+                title: const Text('Seamless Multi-Chapter Scroll'),
+                subtitle: const Text('Silently attaches next chapter past 85%'),
+                value: _seamlessScroll,
+                onChanged: (v) async {
+                  setSt(() => _seamlessScroll = v);
+                  setState(() => _seamlessScroll = v);
+                  final p = await SharedPreferences.getInstance();
+                  await p.setBool('v31_seamless_scroll', v);
+                },
+              ),
+              ListTile(
+                title: const Text('Comic Lookahead Pre-Decode'),
+                subtitle: Text('Pre-fetch $_preloadPages pages ahead (zero white gaps)'),
+                trailing: DropdownButton<int>(
+                  value: _preloadPages,
+                  items: const [3, 5, 8, 12]
+                      .map((n) => DropdownMenuItem(value: n, child: Text('N+$n')))
+                      .toList(),
+                  onChanged: (v) async {
+                    final n = v ?? 5;
+                    setSt(() => _preloadPages = n);
+                    setState(() => _preloadPages = n);
+                    final p = await SharedPreferences.getInstance();
+                    await p.setInt('v31_preload_pages', n);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openTranslationSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF121622),
+      builder: (ctx) => StatefulBuilder(
+        builder: (_, setSt) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'TTS & Translation Engines',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.translate_rounded, color: Color(0xFF00E5FF)),
+                title: const Text('YoMiTsu-NovelTranslator'),
+                subtitle: Text('Free keyless Google Translate + Glossary • Target: $_defaultTranslateLang'),
+                trailing: DropdownButton<String>(
+                  value: _defaultTranslateLang,
+                  items: const [
+                    ('en', 'EN'),
+                    ('es', 'ES'),
+                    ('fr', 'FR'),
+                    ('de', 'DE'),
+                    ('id', 'ID'),
+                    ('hi', 'HI'),
+                    ('ja', 'JA'),
+                  ].map((e) => DropdownMenuItem(value: e.$1, child: Text(e.$2))).toList(),
+                  onChanged: (v) async {
+                    final l = v ?? 'en';
+                    setSt(() => _defaultTranslateLang = l);
+                    setState(() => _defaultTranslateLang = l);
+                    final p = await SharedPreferences.getInstance();
+                    await p.setString('v31_translate_lang', l);
+                  },
+                ),
+              ),
+              const ListTile(
+                leading: Icon(Icons.auto_awesome_mosaic_rounded, color: Color(0xFF8B5CF6)),
+                title: Text('YoMiTsu-ComicTranslator'),
+                subtitle: Text('Koharu & MangaTranslator bridge + keyless fallback'),
+              ),
+              const ListTile(
+                leading: Icon(Icons.record_voice_over_rounded, color: Color(0xFF10B981)),
+                title: Text('YoMiTsu-TTS'),
+                subtitle: Text('Native system voices, pitch/rate, Linux espeak-ng/spd-say'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _hudCard({
+    required IconData icon,
+    required Color accent,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    Widget? trailing,
+    Key? tileKey,
+  }) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(
+          colors: [
+            accent.withValues(alpha: 0.14),
+            const Color(0xFF121622),
+          ],
+        ),
+        border: Border.all(color: accent.withValues(alpha: 0.34)),
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
+        key: tileKey,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        leading: Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            color: accent.withValues(alpha: 0.18),
+            border: Border.all(color: accent.withValues(alpha: 0.45)),
+          ),
+          child: Icon(icon, color: accent, size: 22),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+        ),
+        subtitle: Text(
+          subtitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.7)),
+        ),
+        trailing: trailing ?? const Icon(Icons.chevron_right_rounded),
+        onTap: onTap,
+      ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    bool matches(String s) => q.isEmpty || s.toLowerCase().contains(q);
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        SecurityGatekeeper.instance,
+        AmbientAnimationController.instance,
+        DownloadQueueService.instance,
+      ]),
+      builder: (context, _) {
+        final gate = SecurityGatekeeper.instance;
+        final anim = AmbientAnimationController.instance;
+        final ota = OtaSourcesService.instance;
+        final dl = DownloadQueueService.instance;
+
+        final cards = <({String search, Widget widget})>[
+          (
+            search: 'general hide 18+ auto incognito screenshot flag secure vault',
+            widget: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                color: const Color(0xFF121622),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                children: [
+                  SwitchListTile(
+                    key: const Key('settings_hide_18_toggle'),
+                    secondary: const Icon(Icons.visibility_off_rounded,
+                        color: Color(0xFFF43F5E)),
+                    title: const Text('Hide 18+ Content',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text(
+                        'Removes 18+ sources & history everywhere'),
+                    value: gate.hide18Content,
+                    onChanged: gate.setHide18Content,
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    key: const Key('settings_auto_incognito_toggle'),
+                    secondary: const Icon(Icons.policy_rounded,
+                        color: Color(0xFFF59E0B)),
+                    title: const Text('Auto-Incognito for 18+',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Zero history, stats or RPC for 18+'),
+                    value: gate.autoIncognitoFor18Plus,
+                    onChanged: gate.setAutoIncognitoFor18Plus,
+                  ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.screenshot_outlined),
+                    title: const Text('Screenshot Policy (FLAG_SECURE)',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    value: gate.flagSecureEnabled,
+                    onChanged: gate.setFlagSecure,
+                  ),
+                ],
+              ),
               ),
             ),
           ),
-          // 4. Network, Proxy & Ad Blocker
           (
-            search: 'shields ad blocker easylist proxy doh dns tls ssl filter lists',
-            tile: ListTile(
-              leading: const Icon(Icons.shield_rounded),
-              title: const Text('Brave / Floorp Shields & Network'),
-              subtitle: Text('Backend: ${YoMiTsuBridge.instance.backendLabel}'),
-              trailing: const Icon(Icons.chevron_right_rounded),
+            search: 'appearance themes 25 palette amoled color',
+            widget: _hudCard(
+              icon: Icons.palette_rounded,
+              accent: widget.activePalette.primary,
+              title: 'Appearance & ${YoMiTsuPalette.values.length} Themes',
+              subtitle:
+                  '${widget.activePalette.label}${widget.amoledEnabled ? ' • AMOLED' : ''}',
+              onTap: _openAppearanceSheet,
+            ),
+          ),
+          (
+            search: 'ambient background fx animations 18 snow sakura nebula aurora',
+            widget: _hudCard(
+              icon: Icons.auto_awesome_rounded,
+              accent: const Color(0xFF00E5FF),
+              title: '18 Ambient FX',
+              subtitle: anim.enabled ? '${anim.preset.label} • ${anim.density.label}' : 'Off',
+              onTap: _openAmbientSheet,
+            ),
+          ),
+          (
+            search: 'reader seamless scroll preload lookahead webtoon novel comic',
+            widget: _hudCard(
+              icon: Icons.auto_stories_rounded,
+              accent: const Color(0xFF8B5CF6),
+              title: 'Reader & Seamless Scroll',
+              subtitle:
+                  '${_seamlessScroll ? 'Auto-Next past 85%' : 'Single chapter'} • N+$_preloadPages lookahead',
+              onTap: _openReaderSheet,
+            ),
+          ),
+          (
+            search: 'tts translation engine google glossary koharu mangatranslator voice',
+            widget: _hudCard(
+              icon: Icons.translate_rounded,
+              accent: const Color(0xFF10B981),
+              title: 'TTS & Translation Engines',
+              subtitle: 'NovelTranslator • ComicTranslator • YoMiTsu-TTS ($_defaultTranslateLang)',
+              onTap: _openTranslationSheet,
+            ),
+          ),
+          (
+            search: 'sources shields ad blocker brave network proxy doh easylist',
+            widget: _hudCard(
+              icon: Icons.shield_rounded,
+              accent: const Color(0xFFF97316),
+              title: 'Sources, Shields & 18+ Vault',
+              subtitle:
+                  '${ota.sourceCount} OTA sources • Backend: ${YoMiTsuBridge.instance.backendLabel}',
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(builder: (_) => const ShieldsSettingsPage()),
               ),
             ),
           ),
-          // 5. Downloads & Storage Bar
           (
-            search: 'downloads storage usage opds cache backup periodic restore',
-            tile: const Card(
-              margin: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: Padding(
-                padding: EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Storage Usage & Backups',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    SizedBox(height: 8),
-                    LinearProgressIndicator(value: 0.24),
-                    SizedBox(height: 6),
-                    Text(
-                      'Comics • Novels • Videos • Ephemeral Pages Cache • OPDS • Periodic Backups',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                  ],
-                ),
+            search: 'downloads storage offline epub cbz mp4 queue manager',
+            widget: _hudCard(
+              icon: Icons.download_for_offline_rounded,
+              accent: const Color(0xFF38BDF8),
+              title: 'Downloads & Storage',
+              subtitle:
+                  '${dl.completedTasks.length} offline • ${dl.activeTasks.length} queued',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const OfflineDownloadsPage()),
               ),
             ),
           ),
-          // 6. Privacy & Security
           (
-            search: 'protect app biometric pin lock flag_secure screenshot',
-            tile: SwitchListTile(
-              secondary: const Icon(Icons.screenshot_outlined),
-              title: const Text('Screenshot Policy (FLAG_SECURE)'),
-              value: gate.flagSecureEnabled,
-              onChanged: gate.setFlagSecure,
+            search: 'trackers sync backup anilist mal kitsu shikimori comick mangabaka hardcover discord rpc',
+            widget: _hudCard(
+              icon: Icons.sync_lock_rounded,
+              accent: const Color(0xFFE8C068),
+              title: 'Trackers & Backup',
+              subtitle: '7 OAuth/Token trackers, Device Sync & Discord RPC',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(builder: (_) => const TrackersSyncPage()),
+              ),
             ),
           ),
-          // 7. About & 7-Tap Hidden Admin Unlock
           (
-            search: 'about version ota sources_bundle changelog manual',
-            tile: ListTile(
-              key: const Key('settings_about_version_tile'),
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.asset(
-                  'assets/app_icon.png',
-                  width: 38,
-                  height: 38,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const Icon(Icons.info_rounded),
-                ),
-              ),
-              title: const Text('YoMiTsu (ヨミツ) v3.0.0'),
-              subtitle: Text(
-                'OTA Bundle v${ota.bundleVersion} • ${ota.sourceCount} sources '
-                '(${ota.liveCount} live, ${ota.challengeCount} verify)',
-              ),
+            search: 'about version creator cms 7 tap ota bundle changelog',
+            widget: _hudCard(
+              tileKey: const Key('settings_about_version_tile'),
+              icon: Icons.info_rounded,
+              accent: const Color(0xFFFFB300),
+              title: 'YoMiTsu (ヨミツ) v3.1.0',
+              subtitle: 'OTA v${ota.bundleVersion} • ${ota.sourceCount} sources (${ota.liveCount} live)',
               trailing: IconButton(
                 icon: const Icon(Icons.sync_rounded),
                 tooltip: 'Refresh OTA Sources Bundle',
@@ -311,7 +570,7 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
                         content: Text(
                           ok
                               ? 'OTA sources_bundle updated!'
-                              : 'Using bundled sources_bundle.json (offline or unreachable).',
+                              : 'Using bundled sources_bundle.json.',
                         ),
                       ),
                     );
@@ -322,15 +581,15 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
             ),
           ),
           (
-            search: 'contact dmca support email copyright takedown help yomitsu.app@gmail.com',
-            tile: ListTile(
-              key: const Key('settings_contact_dmca_tile'),
-              leading: const Icon(Icons.mail_outline_rounded),
-              title: const Text('Contact & DMCA / Support'),
-              subtitle: const Text(GitHubConfig.contactEmail),
+            search: 'contact dmca support email yomitsu.app@gmail.com',
+            widget: _hudCard(
+              tileKey: const Key('settings_contact_dmca_tile'),
+              icon: Icons.mail_outline_rounded,
+              accent: const Color(0xFF94A3B8),
+              title: 'Contact & DMCA / Support',
+              subtitle: GitHubConfig.contactEmail,
               trailing: IconButton(
                 icon: const Icon(Icons.copy_rounded, size: 18),
-                tooltip: 'Copy email address',
                 onPressed: () async {
                   await Clipboard.setData(
                     const ClipboardData(text: GitHubConfig.contactEmail),
@@ -356,32 +615,26 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
           ),
         ];
 
-        final filtered = entries.where((e) => matches(e.search)).toList();
+        final visible = cards.where((c) => matches(c.search)).toList();
 
-        return Column(
+        return ListView(
+          padding: const EdgeInsets.all(14),
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-              child: TextField(
-                key: const Key('settings_live_search_field'),
-                controller: _searchCtrl,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: 'Search all settings...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  isDense: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+            TextField(
+              key: const Key('settings_live_search_field'),
+              controller: _searchCtrl,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: 'Search Tactical Settings...',
+                prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
                 ),
               ),
             ),
-            Expanded(
-              child: ListView.builder(
-                itemCount: filtered.length,
-                itemBuilder: (_, idx) => filtered[idx].tile,
-              ),
-            ),
+            const SizedBox(height: 12),
+            ...visible.map((c) => c.widget),
           ],
         );
       },

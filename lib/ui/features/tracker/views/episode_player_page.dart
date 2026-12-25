@@ -9,9 +9,14 @@ import 'package:video_player/video_player.dart';
 
 import '../../../../data/services/ad_block_service.dart';
 import '../../../../data/services/catalogs/catalog_service.dart';
+import '../../../../data/services/media_server_splitter.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../core/app_theme.dart';
 import '../../../core/chapter_episode_list_view.dart';
+import '../../../core/kotatsu_chapter_drawer.dart';
+import '../../../../features/downloads/download_queue_service.dart';
+import '../../../../features/telemetry/live_telemetry_service.dart';
+import '../../../../features/yomitsu_tracker/yomitsu_tracker_models.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
 
@@ -62,8 +67,11 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
   late bool _autoPlayNext;
 
   List<VideoStreamSource> _streams = const [];
+  List<VideoStreamSource> _downloadLinks = const [];
   int _selectedServerIndex = 0;
   bool _loading = true;
+  bool _scrobbledCurrent = false;
+  DateTime? _watchStartedAt;
   int _webReloadSeed = 0;
 
   VideoPlayerController? _videoCtrl;
@@ -86,6 +94,15 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
 
   @override
   void dispose() {
+    if (_watchStartedAt != null) {
+      final secs = DateTime.now().difference(_watchStartedAt!).inSeconds;
+      if (secs > 0) {
+        unawaited(LiveTelemetryService.instance.recordWatchSeconds(
+          secs,
+          worldId: widget.mediaType.name,
+        ));
+      }
+    }
     _videoCtrl?.removeListener(_onVideoTick);
     _videoCtrl?.dispose();
     super.dispose();
@@ -94,7 +111,19 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
   void _onVideoTick() {
     final c = _videoCtrl;
     if (c == null || !c.value.isInitialized) return;
-    if (c.value.duration.inSeconds > 0 &&
+    final dur = c.value.duration.inSeconds;
+    final pos = c.value.position.inSeconds;
+    if (dur > 0 && pos >= (dur * 0.80) && !_scrobbledCurrent) {
+      _scrobbledCurrent = true;
+      unawaited(LiveTelemetryService.instance.recordEpisodeCompleted(
+        worldId: widget.mediaType.name,
+      ));
+      final idx = widget.episodes.indexWhere((e) => e.url == _currentUrl);
+      if (idx >= 0) {
+        unawaited(_tryAutoScrobbleEpisode(idx + 1));
+      }
+    }
+    if (dur > 0 &&
         c.value.position >= c.value.duration - const Duration(seconds: 1) &&
         !c.value.isPlaying &&
         _autoPlayNext) {
@@ -106,9 +135,28 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
     }
   }
 
+  Future<void> _tryAutoScrobbleEpisode(int epNumber) async {
+    try {
+      await YoMiTsuTrackerStore.instance.ensureLoaded();
+      final match = YoMiTsuTrackerStore.instance.entries.where(
+        (e) => e.title.toLowerCase() == widget.seriesTitle.toLowerCase(),
+      );
+      if (match.isNotEmpty) {
+        final e = match.first;
+        if (epNumber > e.progress) {
+          await YoMiTsuTrackerStore.instance.upsertEntry(
+            e.copyWith(progress: epNumber),
+          );
+        }
+      }
+    } catch (_) {}
+  }
+
   Future<void> _loadEpisode(String url, String title) async {
     await _videoCtrl?.dispose();
     _videoCtrl = null;
+    _scrobbledCurrent = false;
+    _watchStartedAt = DateTime.now();
 
     setState(() {
       _currentUrl = url;
@@ -117,10 +165,12 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
       _loading = true;
     });
 
-    final streams = await widget.viewModel.fetchVideoStreams(url);
+    final rawStreams = await widget.viewModel.fetchVideoStreams(url);
+    final split = MediaServerSplitter.split(rawStreams);
     if (!mounted) return;
     setState(() {
-      _streams = streams;
+      _streams = split.streamServers;
+      _downloadLinks = split.downloadLinks;
       _loading = false;
     });
 
@@ -139,9 +189,64 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
       ),
     );
 
-    if (streams.isNotEmpty) {
+    if (_streams.isNotEmpty) {
       await _activateServer(0);
     }
+  }
+
+  void _openDownloadLinksSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Separated Download Links (${_downloadLinks.length})',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 8),
+              if (_downloadLinks.isEmpty)
+                const Text('No direct download mirrors exposed for this episode.')
+              else
+                ..._downloadLinks.map(
+                  (d) => ListTile(
+                    leading: const Icon(Icons.download_for_offline_rounded),
+                    title: Text(d.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Text(d.url, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      if (d.isDirectStream && d.url.toLowerCase().contains('.mp4')) {
+                        unawaited(DownloadQueueService.instance.enqueueDirectFile(
+                          worldId: widget.mediaType.name,
+                          mediaType: widget.mediaType,
+                          seriesKey: widget.seriesKey,
+                          seriesTitle: widget.seriesTitle,
+                          itemTitle: _currentTitle,
+                          url: d.url,
+                          coverUrl: widget.coverUrl,
+                        ));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Queued offline MP4 download!')),
+                        );
+                      } else {
+                        final uri = Uri.tryParse(d.url);
+                        if (uri != null) {
+                          launchUrl(uri, mode: LaunchMode.externalApplication);
+                        }
+                      }
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _activateServer(int index) async {
@@ -252,6 +357,15 @@ iframe{border:0;width:100%;height:100%}</style></head>
               ),
             ),
           ),
+          if (_downloadLinks.isNotEmpty)
+            IconButton(
+              tooltip: 'Download links (${_downloadLinks.length})',
+              onPressed: _openDownloadLinksSheet,
+              icon: Badge(
+                label: Text('${_downloadLinks.length}'),
+                child: const Icon(Icons.download_for_offline_outlined),
+              ),
+            ),
           if (widget.episodes.isNotEmpty)
             Builder(
               builder: (ctx) => IconButton(
@@ -431,6 +545,27 @@ iframe{border:0;width:100%;height:100%}</style></head>
                     ),
                   ],
                 ),
+                if (widget.episodes.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  KotatsuChapterBottomBar(
+                    labelPrefix: 'Ep.',
+                    currentIndex: idx >= 0 ? idx : 0,
+                    entries: widget.episodes
+                        .map(
+                          (e) => KotatsuChapterEntry(
+                            title: e.displayTitle,
+                            url: e.url,
+                            chapterId: e.chapterId,
+                            isRead: e.url == _currentUrl,
+                          ),
+                        )
+                        .toList(),
+                    onSelect: (e) => _loadEpisode(e.url, e.title),
+                    onDownload: _downloadLinks.isNotEmpty
+                        ? (_) => _openDownloadLinksSheet()
+                        : null,
+                  ),
+                ],
                 if (epItems.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   ChapterEpisodeListView(
