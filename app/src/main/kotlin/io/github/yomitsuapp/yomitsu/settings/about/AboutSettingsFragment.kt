@@ -80,6 +80,11 @@ class AboutSettingsFragment : BasePreferenceFragment(R.string.about) {
 				true
 			}
 
+			"about_telegram" -> {
+				openLink(R.string.url_telegram, preference.title)
+				true
+			}
+
 			KEY_PARSERS_VERSION -> {
 				if (viewModel.isParsersUpdateSupported) {
 					viewModel.checkParsers()

@@ -555,7 +555,7 @@
     <string name="community_avatar_onboarding_title">Pick your profile picture</string>
     <string name="community_avatar_onboarding_body">Customize an avatar shown next to your comments. You can change it anytime in Community settings.</string>
     <string name="community_avatar_prompt_title">New: Custom profile pictures</string>
-    <string name="community_avatar_prompt_body">Personalize how you appear in community comments with Kototoro, cats, fantasy folk, and familiars.</string>
+    <string name="community_avatar_prompt_body">Personalize your YoMiTsu profile with Midnight Neko black-cat presets (Digital Neko, Midnight Reader, Moonlight Cat, Shrine Neko, Hoodie Neko, Gamer Neko, Sakura Cat, Cloud Neko) or upload your own photo.</string>
     <string name="community_avatar_shuffle">Shuffle</string>
     <string name="community_avatar_presets">Presets</string>
     <string name="community_avatar_preview_comment">Just finished this chapter!</string>
@@ -941,7 +941,7 @@ Optional — skip it and you appear as anon.</string>
     <string name="debug">Debug</string>
     <string name="source_code">Source code</string>
     <string name="user_manual">User manual</string>
-    <string name="telegram_group">Discord group</string>
+    <string name="telegram_group">Telegram group</string>
     <string name="error_image_format">Unsupported image format: %s</string>
     <string name="error_not_image">Invalid format: expected image but got %s</string>
     <string name="start_download">Start download</string>

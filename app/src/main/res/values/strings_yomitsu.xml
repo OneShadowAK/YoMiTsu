@@ -19,6 +19,10 @@
 	<string name="community_view_replies">View %1$d replies</string>
 	<string name="community_hide_replies">Hide replies</string>
 	<string name="open_telegram_community">YoMiTsu Telegram Community</string>
+	<string name="yomitsu_hub">Hub</string>
+	<string name="discord_community">Discord Community</string>
+	<string name="telegram_community_group">Telegram Group</string>
+	<string name="content_sources_version">Content sources (Comic • Novel • Video)</string>
 	<plurals name="episodes_count">
 		<item quantity="one">%1$d episode</item>
 		<item quantity="other">%1$d episodes</item>

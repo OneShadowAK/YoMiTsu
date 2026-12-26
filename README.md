@@ -1,38 +1,40 @@
-# YoMiTsu (`v4.0.0`)
+# YoMiTsu (`v5.0.0` — Midnight Neko)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/YoMitsuApp/YoMiTsu/main/assets/app_icon.png" width="128" alt="YoMiTsu Logo" />
+  <img src="https://raw.githubusercontent.com/YoMitsuApp/YoMiTsu/main/assets/app_icon.png" width="144" alt="YoMiTsu Midnight Neko Logo" />
 </p>
 
-Native Kotlin Android platform for **Comics, Novels, Anime, Donghua, and Dramas** built on top of the full `Kotatsu-Redo` architecture and unified `io.github.yomitsuapp:yomitsu-parsers` engine (GPL-3.0).
+<p align="center">
+  <strong>Track • Read • Watch • Enjoy</strong><br />
+  Unified pure-Kotlin native Android platform for <b>Comics, Novels, Anime, Donghua & Dramas</b> (GPL-3.0).
+</p>
 
-## Highlights (`v4.0.0`)
-- **5-Panel Switcher (`Comics`, `Novels`, `Anime`, `Donghua`, `Dramas`):** Instant card-like domain switching across **Explore**, **Library**, and **History**, powered by `MediaDomain`.
-- **1,200+ Comic Parsers + 17 Native YoMiTsu Novel/Streaming Sources:** `SonicMTL`, `ONE NOVEL`, `WTR-Lab`, `NovelHall`, `Novgo`, `NovelBuddy`, `AnimeXin`, `DonghuaStream`, `DonghuaWorld`, `LuciferDonghua`, `AniList Anime`, `HiAnime`, `DramaCool`, `KissKH`, `AsianC`, `MyAsianTV`, and `DramaHQ`.
-- **Unified Detail Cards & Bottom Sheet:** Displays `Source`, `Author`/`Studio`, `Translation / Sub`, `Rating`, `State`, `Chapters`/`Episodes` with estimated `(Xh Ym)` duration, and live `Progress` bar.
-- **Native Readers & Video Player:**
-  - Tile-decoded comic reader (`SubsamplingScaleImageView`) with immersive `WindowInsetsControllerCompat` auto-hide HUD and chapter-only `0%–100%` progress.
-  - Native virtualized `RecyclerView` novel reader with typography/themes and Read Aloud TTS.
-  - Native `androidx.media3` (`ExoPlayer`) video player with server dropdown, soft-subtitle picker, and automatic Room watch-progress sync.
-- **OAuth & Infinite Nested Discussion:** Chrome Custom Tabs PKCE OAuth (`Google` & `GitHub`, `yomitsu://auth/callback`) with `EncryptedSharedPreferences`, plus unlimited nested reply threads (`A → B → C → D`) with thread guide lines, `@ParentAuthor` pills, and collapsible sub-threads.
-- **Legacy Flutter Archive:** Previous Flutter `v3.5.5+20` codebase is preserved on branch [`legacy-flutter-v3`](https://github.com/YoMitsuApp/YoMiTsu/tree/legacy-flutter-v3).
+---
 
-## Community & Creator
-- Creator: [OneShadowAK](https://oneshadowak.github.io)
-- Telegram: [YoMiTsu Community](https://t.me/+QL-ESawMITQ0M2I1)
-- Parsers (Android & Standalone JVM `.jar`): [YoMitsuApp/yomitsu-parsers](https://github.com/YoMitsuApp/yomitsu-parsers)
-- Discussion Schema: [YoMitsuApp/yomitsu-discussion](https://github.com/YoMitsuApp/yomitsu-discussion)
+## Highlights (`v5.0.0` — "Midnight Neko")
 
-## Linux Desktop (Waydroid)
-```bash
-./scripts/launch_yomitsu_desktop.sh path/to/yomitsu-android-v4.0.0.apk
-```
-A `.desktop` entry is included at [packaging/linux/yomitsu.desktop](packaging/linux/yomitsu.desktop).
+- **37 Selectable Black-Cat App Icons (`Settings → Appearance → App Icon`):** Organized across *Original*, *Reader*, *Streamer & Gaming*, *Mobile & Tablet*, *Cozy & Japanese*, and *Minimal & Neon* with favorites, recently used, live preview, Material You monochrome silhouette, and locked persistence via `<activity-alias>`.
+- **Customizable Startup Animation Studio (`Settings → Appearance → Startup Animation`):** 12 pure-Kotlin hardware-accelerated Canvas launch animations (`Digital Neko`, `Midnight Reader`, `Pocket Neko`, `Tablet Companion`, `Cinematic Neko`, `Moonlight Dream`, `Neon Neko`, `Sakura Night`, `Portal Neko`, `Story Universe`, `Cozy Kotatsu`, `Purple Paw`) with icon pairing, persistence modes (`Fixed`, `Paired`, `Random`, `Favorites`, `Daily`, `Seasonal`, `Minimal`, `Off`), playback speed (`0.5x–2.0x`), particles, glow, chime, reduce-motion & battery-saver controls.
+- **Floating Capsule Navigation & Style Switcher:** Elevated dark-purple rounded dock (`#161324` + `#8B5CF6` glow border) with switchable styles (`Floating Capsule`, `Sticky Bottom Bar`, `Auto-Hide on Scroll`, `Translucent Frosted`) and a centered **Portal Switcher** button.
+- **Main YoMiTsu Hub & 6 Isolated Portals:**
+  - Landing **Hub** featuring 4 primary cards: **Global History**, **Global Statistics**, **Global Discussion**, and **Global Settings**.
+  - Parallax **6-Portal Switcher** across **Comic** (`General` / `18+` segmented filter pills), **Novel** (`NOVEL` strictly isolated), **Anime**, **Donghua**, **Drama**, and **Tracking** (`AniList`, `MyAnimeList`, `Kitsu`, `Shikimori`).
+- **Cloned Per-Panel Settings (`PanelSettingsDelegate`):** Separate isolated `SharedPreferences` (`prefs_comic`, `prefs_novel`, `prefs_anime`, `prefs_donghua`, `prefs_drama`, `prefs_tracking`) tailored to each portal's readers, players & trackers.
+- **Midnight Neko Identity & Discussion:** 8 black-cat avatar presets + custom photo picker, custom dark-purple empty-state artwork, glowing filter pills, illustrated in-app Changelog (`v5.0.0`, `v4.0.0`, `v3.5.5`), and Global Discussion wired to [`YoMitsuApp/yomitsu-discussion`](https://github.com/YoMitsuApp/yomitsu-discussion) with Google/GitHub OAuth and Discord badge bridge.
+- **100% Pure Kotlin Preservation:** Retains the complete `Kotatsu-Redo` tile-decoded comic reader, Room database, CBZ offline downloads, background workers, multi-tracker sync, native `RecyclerView` novel reader + TTS, and `Media3` (`ExoPlayer`) video player.
+
+## Community & Ecosystem
+- **Creator:** [OneShadowAK](https://oneshadowak.github.io)
+- **Telegram Group:** [YoMiTsu Community](https://t.me/+QL-ESawMITQ0M2I1)
+- **Discussion & Discord Bridge:** [YoMitsuApp/yomitsu-discussion](https://github.com/YoMitsuApp/yomitsu-discussion)
+- **Content Sources (Comic • Novel • Video):** [YoMitsuApp/yomitsu-parsers](https://github.com/YoMitsuApp/yomitsu-parsers) (auto-synced every 6 hours)
+- **Legacy Flutter Archive:** [`legacy-flutter-v3`](https://github.com/YoMitsuApp/YoMiTsu/tree/legacy-flutter-v3)
 
 ## Build
 ```bash
-# Requires JDK 21 and sibling ../yomitsu-parsers (or mavenLocal publication)
-./gradlew testDebugUnitTest assembleDebug assembleRelease
+# Requires JDK 17/21 and sibling ../yomitsu-parsers (or mavenLocal publication)
+./gradlew assembleDebug --no-daemon --no-parallel --max-workers=1 -Dorg.gradle.jvmargs="-Xmx3584m -XX:MaxMetaspaceSize=768m"
+./gradlew assembleRelease --no-daemon --no-parallel --max-workers=1 -Dorg.gradle.jvmargs="-Xmx3584m -XX:MaxMetaspaceSize=768m"
 ```
 
 ## License

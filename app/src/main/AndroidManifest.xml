@@ -102,14 +102,491 @@
 			android:name="io.github.yomitsuapp.yomitsu.main.ui.MainActivity"
 			android:exported="true"
 			android:theme="@style/Theme.YoMiTsu.Splash">
-			<intent-filter>
-				<action android:name="android.intent.action.MAIN" />
-				<category android:name="android.intent.category.LAUNCHER" />
-			</intent-filter>
 			<meta-data
 				android:name="android.app.default_searchable"
 				android:value="io.github.yomitsuapp.yomitsu.search.ui.multi.MultiSearchActivity" />
 		</activity>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.DigitalNeko"
+			android:enabled="true"
+			android:exported="true"
+			android:icon="@mipmap/ic_launcher"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_launcher_round"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.YoMiTsuCrest"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_yomitsu_crest"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_yomitsu_crest"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.LaptopPeek"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_laptop_peek"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_laptop_peek"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.PortalNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_portal_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_portal_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.CozyLaptop"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_cozy_laptop"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_cozy_laptop"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.MidnightReader"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_midnight_reader"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_midnight_reader"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.MangaCompanion"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_manga_companion"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_manga_companion"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.ScholarNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_scholar_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_scholar_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.BookmarkCat"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_bookmark_cat"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_bookmark_cat"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.SakuraReader"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_sakura_reader"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_sakura_reader"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.LibraryNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_library_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_library_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.BookHeart"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_book_heart"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_book_heart"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.BookNap"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_book_nap"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_book_nap"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.MelodyBooks"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_melody_books"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_melody_books"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.NightStreamer"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_night_streamer"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_night_streamer"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.CinematicNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_cinematic_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_cinematic_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.DramaNight"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_drama_night"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_drama_night"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.GamerNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_gamer_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_gamer_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.AudioNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_audio_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_audio_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.PopcornNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_popcorn_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_popcorn_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.ClapperNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_clapper_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_clapper_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.LoFiNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_lo_fi_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_lo_fi_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.PocketNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_pocket_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_pocket_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.TabletCompanion"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_tablet_companion"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_tablet_companion"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.BeanbagNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_beanbag_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_beanbag_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.PawPhone"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_paw_phone"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_paw_phone"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.HoodieScroll"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_hoodie_scroll"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_hoodie_scroll"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.StylusNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_stylus_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_stylus_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.MoonlightDream"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_moonlight_dream"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_moonlight_dream"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.ShrineNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_shrine_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_shrine_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.WindowNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_window_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_window_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.CloudDream"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_cloud_dream"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_cloud_dream"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.PagodaMoon"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_pagoda_moon"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_pagoda_moon"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.SakuraCrescent"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_sakura_crescent"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_sakura_crescent"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.BlossomOrbit"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_blossom_orbit"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_blossom_orbit"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.NeonNeko"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_neon_neko"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_neon_neko"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
+		<activity-alias
+			android:name="io.github.yomitsuapp.yomitsu.launcher.SilentNight"
+			android:enabled="false"
+			android:exported="true"
+			android:icon="@mipmap/ic_appicon_silent_night"
+			android:label="@string/app_name"
+			android:roundIcon="@mipmap/ic_appicon_silent_night"
+			android:targetActivity="io.github.yomitsuapp.yomitsu.main.ui.MainActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.LAUNCHER" />
+			</intent-filter>
+		</activity-alias>
 		<activity
 			android:name="io.github.yomitsuapp.yomitsu.details.ui.DetailsActivity"
 			android:exported="true">
@@ -221,6 +698,15 @@
 				<data android:host="sync-settings" />
 			</intent-filter>
 		</activity>
+		<activity
+			android:name="io.github.yomitsuapp.yomitsu.settings.panel.PanelSettingsActivity"
+			android:exported="false"
+			android:label="Panel Settings" />
+		<activity
+			android:name="io.github.yomitsuapp.yomitsu.discussion.ui.GlobalDiscussionActivity"
+			android:exported="false"
+			android:label="Global Discussion"
+			android:windowSoftInputMode="adjustResize" />
 		<activity
 			android:name="io.github.yomitsuapp.yomitsu.settings.reader.ReaderTapGridConfigActivity"
 			android:label="@string/reader_actions" />

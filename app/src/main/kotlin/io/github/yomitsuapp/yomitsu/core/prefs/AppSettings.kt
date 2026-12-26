@@ -90,7 +90,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() {
 			val raw = prefs.getString(KEY_NAV_MAIN, null)?.split(',')
 			return if (raw.isNullOrEmpty()) {
-				listOf(NavItem.HISTORY, NavItem.FAVORITES, NavItem.EXPLORE, NavItem.STATS, NavItem.FEED)
+				listOf(NavItem.HUB, NavItem.HISTORY, NavItem.EXPLORE, NavItem.STATS)
 			} else {
 				withStatsTab(raw.mapNotNull { x -> NavItem.entries.find(x) }.ifEmpty { listOf(NavItem.EXPLORE) })
 			}
@@ -107,11 +107,22 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isNavBarPinned: Boolean
 		get() = prefs.getBoolean(KEY_NAV_PINNED, false)
 
+	var navigationStyle: NavigationStyle
+		get() = NavigationStyle.fromName(prefs.getString(KEY_NAV_STYLE, null))
+		set(value) {
+			prefs.edit {
+				putString(KEY_NAV_STYLE, value.name)
+				putBoolean(KEY_FLOATING_NAV, value.usesComposeDock)
+			}
+		}
+
 	val isFloatingNavBar: Boolean
-		get() = if (prefs.contains(KEY_FLOATING_NAV)) {
-			prefs.getBoolean(KEY_FLOATING_NAV, false)
+		get() = if (prefs.contains(KEY_NAV_STYLE)) {
+			navigationStyle.usesComposeDock
+		} else if (prefs.contains(KEY_FLOATING_NAV)) {
+			prefs.getBoolean(KEY_FLOATING_NAV, true)
 		} else {
-			colorScheme == ColorScheme.EXPRESSIVE
+			true
 		}
 
 	val isMainFabEnabled: Boolean
@@ -1161,6 +1172,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_NAV_LABELS = "nav_labels"
 		const val KEY_NAV_PINNED = "nav_pinned"
 		const val KEY_FLOATING_NAV = "floating_nav"
+		const val KEY_NAV_STYLE = "nav_style"
+		const val KEY_APP_ICON_STUDIO = "app_icon_studio"
+		const val KEY_STARTUP_ANIM_STUDIO = "startup_anim_studio"
 		const val KEY_MAIN_FAB = "main_fab"
 		const val KEY_32BIT_COLOR = "enhanced_colors"
 		const val KEY_SOURCES_ORDER = "sources_sort_order"

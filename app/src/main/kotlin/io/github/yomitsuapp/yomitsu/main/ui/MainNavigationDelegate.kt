@@ -42,6 +42,7 @@ import io.github.yomitsuapp.yomitsu.discover.ui.DiscoverFragment
 import io.github.yomitsuapp.yomitsu.explore.ui.ExploreFragment
 import io.github.yomitsuapp.yomitsu.favourites.ui.container.FavouritesContainerFragment
 import io.github.yomitsuapp.yomitsu.history.ui.HistoryListFragment
+import io.github.yomitsuapp.yomitsu.main.ui.hub.YoMiTsuHubFragment
 import io.github.yomitsuapp.yomitsu.local.ui.LocalListFragment
 import io.github.yomitsuapp.yomitsu.stats.ui.StatsFragment
 import io.github.yomitsuapp.yomitsu.suggestions.ui.SuggestionsFragment
@@ -190,6 +191,7 @@ class MainNavigationDelegate(
 
 	private fun onNavigationItemSelected(@IdRes itemId: Int): Boolean {
 		val newFragment = when (itemId) {
+			R.id.nav_hub -> YoMiTsuHubFragment::class.java
 			R.id.nav_history -> HistoryListFragment::class.java
 			R.id.nav_favorites -> FavouritesContainerFragment::class.java
 			R.id.nav_explore -> DiscoverFragment::class.java
@@ -210,6 +212,7 @@ class MainNavigationDelegate(
 	}
 
 	private fun getItemId(fragment: Fragment) = when (fragment) {
+		is YoMiTsuHubFragment -> R.id.nav_hub
 		is HistoryListFragment -> R.id.nav_history
 		is FavouritesContainerFragment -> R.id.nav_favorites
 		is DiscoverFragment -> R.id.nav_explore
@@ -265,20 +268,31 @@ class MainNavigationDelegate(
 		return fragmentManager.fragmentFactory.instantiate(classLoader, fragmentClass.name)
 	}
 
+	fun selectTab(@IdRes itemId: Int) {
+		if (navBar.menu.findItem(itemId) != null) {
+			navBar.selectedItemId = itemId
+		} else {
+			onNavigationItemSelected(itemId)
+		}
+	}
+
 	private fun observeSettings(lifecycleOwner: LifecycleOwner) {
 		settings.observe(
 			AppSettings.KEY_TRACKER_ENABLED,
 			AppSettings.KEY_SUGGESTIONS,
 			AppSettings.KEY_NAV_LABELS,
 			AppSettings.KEY_FLOATING_NAV,
+			AppSettings.KEY_NAV_STYLE,
 		).onEach {
 				setItemVisibility(R.id.nav_suggestions, settings.isSuggestionsEnabled)
 				setItemVisibility(R.id.nav_feed, settings.isTrackerEnabled)
+				val navStyle = settings.navigationStyle
 				val isFloating = settings.isFloatingNavBar
 				val isLabeled = settings.isNavLabelsVisible
 				if (navBar is FloatingBottomNavigationView) {
 					// The Compose face renders its own items, so it needs the menu contents pushed to
 					// it separately - the MenuItems themselves only drive the legacy fallback.
+					navBar.setNavigationStyle(navStyle)
 					navBar.setUseLegacyNavigation(!isFloating)
 					navBar.setComposeItems(settings.mainNavItems)
 					navBar.setComposeLabeled(isLabeled)

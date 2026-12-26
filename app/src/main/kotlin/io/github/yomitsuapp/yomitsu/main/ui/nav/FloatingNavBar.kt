@@ -14,8 +14,13 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import io.github.yomitsuapp.yomitsu.core.prefs.NavigationStyle
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,9 +79,9 @@ data class FloatingNavBarColors(
 
 // The M3 Expressive default spatial spring. Snappier than Compose's own default, and shared by the
 // icon tint, the label expand and the sibling resize so they all move on one beat.
-private val SpringFloat = spring<Float>(dampingRatio = 0.9f, stiffness = 380f)
+private val SpringFloat = spring<Float>(dampingRatio = 0.72f, stiffness = 420f)
 private val SpringColor = spring<Color>(dampingRatio = 0.9f, stiffness = 380f)
-private val SpringSize = spring<IntSize>(dampingRatio = 0.9f, stiffness = 380f)
+private val SpringSize = spring<IntSize>(dampingRatio = 0.85f, stiffness = 400f)
 
 @Composable
 fun FloatingNavBar(
@@ -89,6 +94,8 @@ fun FloatingNavBar(
 	modifier: Modifier = Modifier,
 	showContinue: Boolean = false,
 	onContinueClick: () -> Unit = {},
+	navigationStyle: NavigationStyle = NavigationStyle.FLOATING_CAPSULE,
+	onPortalSwitcherClick: (() -> Unit)? = null,
 ) {
 	if (items.isEmpty()) return
 	val selectedTitle = stringResource(items.firstOrNull { it.id == selectedId }?.titleRes ?: items.first().titleRes)
@@ -103,9 +110,10 @@ fun FloatingNavBar(
 		modifier = modifier.fillMaxWidth(),
 		contentAlignment = Alignment.Center,
 	) {
+		val portalExtra = if (onPortalSwitcherClick != null) 54.dp else 0.dp
 		// 48dp per destination is the minimum accessible touch target. Calculate before composing
 		// the children so a long translated label cannot consume the Continue button's width.
-		val iconOnlyBarWidth = 16.dp +
+		val iconOnlyBarWidth = 16.dp + portalExtra +
 			(48.dp * items.size) +
 			(4.dp * (items.size - 1).coerceAtLeast(0))
 		val continueWidth = 56.dp + 8.dp
@@ -133,6 +141,8 @@ fun FloatingNavBar(
 					selectedId = selectedId,
 					showSelectedLabel = showSelectedLabel,
 					colors = colors,
+					navigationStyle = navigationStyle,
+					onPortalSwitcherClick = onPortalSwitcherClick,
 					onItemSelected = onItemSelected,
 					onItemReselected = onItemReselected,
 				)
@@ -148,6 +158,8 @@ fun FloatingNavBar(
 					selectedId = selectedId,
 					showSelectedLabel = showSelectedLabel,
 					colors = colors,
+					navigationStyle = navigationStyle,
+					onPortalSwitcherClick = onPortalSwitcherClick,
 					onItemSelected = onItemSelected,
 					onItemReselected = onItemReselected,
 				)
@@ -167,24 +179,44 @@ private fun FloatingNavItemsSurface(
 	selectedId: Int,
 	showSelectedLabel: Boolean,
 	colors: FloatingNavBarColors,
+	navigationStyle: NavigationStyle,
+	onPortalSwitcherClick: (() -> Unit)?,
 	onItemSelected: (Int) -> Unit,
 	onItemReselected: (Int) -> Unit,
 ) {
+	val isFrosted = navigationStyle.isTranslucent
+	val containerColor = if (isFrosted) {
+		Color(0xFF161324).copy(alpha = 0.74f)
+	} else {
+		Color(0xFF161324).copy(alpha = 0.94f)
+	}
+	val borderColor = if (isFrosted) {
+		Color(0xFFC4A7E7).copy(alpha = 0.48f)
+	} else {
+		Color(0xFF8B5CF6).copy(alpha = 0.58f)
+	}
+	val splitIndex = items.size / 2
 	Surface(
-		modifier = Modifier.wrapContentWidth(),
-		shape = RoundedCornerShape(50),
-		color = Color(colors.container),
-		contentColor = MaterialTheme.colorScheme.onSurface,
+		modifier = Modifier
+			.wrapContentWidth()
+			.border(1.dp, borderColor, RoundedCornerShape(28.dp)),
+		shape = RoundedCornerShape(28.dp),
+		color = containerColor,
+		contentColor = Color(0xFFF3EFFA),
+		shadowElevation = 10.dp,
 	) {
 		Row(
 			modifier = Modifier
-				.heightIn(min = 64.dp)
-				.padding(horizontal = 8.dp, vertical = 8.dp)
+				.heightIn(min = 60.dp)
+				.padding(horizontal = 8.dp, vertical = 6.dp)
 				.animateContentSize(animationSpec = SpringSize),
 			horizontalArrangement = Arrangement.spacedBy(4.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
-			items.forEach { item ->
+			items.forEachIndexed { idx, item ->
+				if (onPortalSwitcherClick != null && idx == splitIndex) {
+					CenterPortalButton(onClick = onPortalSwitcherClick)
+				}
 				FloatingNavItem(
 					item = item,
 					selected = item.id == selectedId,
@@ -200,6 +232,33 @@ private fun FloatingNavItemsSurface(
 				)
 			}
 		}
+	}
+}
+
+@Composable
+private fun CenterPortalButton(onClick: () -> Unit) {
+	Box(
+		modifier = Modifier
+			.padding(horizontal = 2.dp)
+			.size(46.dp)
+			.background(Color(0xFF8B5CF6).copy(alpha = 0.25f), CircleShape)
+			.border(1.5.dp, Color(0xFF8B5CF6), CircleShape)
+			.clickable(onClick = onClick)
+			.semantics {
+				role = Role.Button
+				contentDescription = "Open Portal Switcher"
+			},
+		contentAlignment = Alignment.Center,
+	) {
+		Image(
+			painter = painterResource(R.drawable.yomitsu_neko_brand),
+			contentDescription = "Portal Switcher",
+			contentScale = ContentScale.Crop,
+			modifier = Modifier
+				.size(36.dp)
+				.clip(CircleShape)
+				.background(Color(0xFF0D0D12), CircleShape),
+		)
 	}
 }
 
@@ -265,12 +324,12 @@ private fun FloatingNavItem(
 	onClick: () -> Unit,
 ) {
 	val container by animateColorAsState(
-		targetValue = if (selected) Color(colors.selectedContainer) else Color.Transparent,
+		targetValue = if (selected) Color(0xFF2D1F57) else Color.Transparent,
 		animationSpec = SpringColor,
 		label = "navItemContainer",
 	)
 	val content by animateColorAsState(
-		targetValue = if (selected) Color(colors.selectedContent) else Color(colors.unselectedContent),
+		targetValue = if (selected) Color.White else Color(0xFFC4A7E7),
 		animationSpec = SpringColor,
 		label = "navItemContent",
 	)

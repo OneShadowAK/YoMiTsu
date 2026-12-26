@@ -14,7 +14,17 @@ import androidx.appcompat.view.ActionMode
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.Insets
+import androidx.annotation.IdRes
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.MenuProvider
+import io.github.yomitsuapp.yomitsu.core.icons.AppIconManager
+import io.github.yomitsuapp.yomitsu.core.prefs.MediaPanelStore
+import io.github.yomitsuapp.yomitsu.core.startup.StartupAnimationOverlay
+import io.github.yomitsuapp.yomitsu.core.startup.StartupAnimationPrefs
+import io.github.yomitsuapp.yomitsu.main.ui.portal.PortalSwitcherSheet
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
@@ -147,6 +157,15 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	@Inject
 	lateinit var backfillPlanner: TrackerBackfillPlanner
 
+	@Inject
+	lateinit var appIconManager: AppIconManager
+
+	@Inject
+	lateinit var startupAnimationPrefs: StartupAnimationPrefs
+
+	@Inject
+	lateinit var mediaPanelStore: MediaPanelStore
+
 	private val viewModel by viewModels<MainViewModel>()
 	private val searchSuggestionViewModel by viewModels<SearchSuggestionViewModel>()
 
@@ -179,22 +198,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	override fun onCreate(savedInstanceState: Bundle?) {
 		val splashScreen = installSplashScreen()
 		splashScreen.setOnExitAnimationListener { splashViewProvider ->
-			val icon = splashViewProvider.iconView
-			val scaleX = ObjectAnimator.ofFloat(icon, View.SCALE_X, 1f, 0.85f, 1.15f).apply {
-				duration = 260L
-				interpolator = OvershootInterpolator(1.2f)
-			}
-			val scaleY = ObjectAnimator.ofFloat(icon, View.SCALE_Y, 1f, 0.85f, 1.15f).apply {
-				duration = 260L
-				interpolator = OvershootInterpolator(1.2f)
-			}
-			val fade = ObjectAnimator.ofFloat(splashViewProvider.view, View.ALPHA, 1f, 0f).apply {
-				duration = 260L
-				doOnEnd { splashViewProvider.remove() }
-			}
-			scaleX.start()
-			scaleY.start()
-			fade.start()
+			// Exit OS splash immediately so our pure-Kotlin StartupAnimationOverlay plays cleanly
+			// and guard against ViewImpl31.getIconView() NPE on recreated/warm launches.
+			runCatching { splashViewProvider.remove() }
 		}
 		super.onCreate(savedInstanceState)
 		setContentView(ActivityMainBinding.inflate(layoutInflater))
@@ -204,8 +210,17 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 
 		viewBinding.fab?.setOnClickListener(this)
 		viewBinding.navRail?.headerView?.findViewById<View>(R.id.railFab)?.setOnClickListener(this)
-		(viewBinding.bottomNav as? FloatingBottomNavigationView)?.setOnContinueClickListener {
-			viewModel.openLastReader()
+		(viewBinding.bottomNav as? FloatingBottomNavigationView)?.apply {
+			setNavigationStyle(settings.navigationStyle)
+			setOnContinueClickListener {
+				viewModel.openLastReader()
+			}
+			setOnPortalSwitcherClickListener {
+				PortalSwitcherSheet.show(supportFragmentManager) { domain ->
+					mediaPanelStore.select(domain)
+					openNavTab(R.id.nav_sources)
+				}
+			}
 		}
 		fadingAppbarMediator =
 			FadingAppbarMediator(viewBinding.appbar, viewBinding.layoutSearch ?: viewBinding.searchBar)
@@ -301,15 +316,84 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		viewModel.appUpdate.observe(this, MenuInvalidator(this))
 		viewModel.onFirstStart.observeEvent(this) { router.showWelcomeSheet() }
 		viewModel.isBottomNavPinned.observe(this, ::setNavbarPinned)
-		settings.observe(AppSettings.KEY_FLOATING_NAV).onEach {
+		settings.observe(AppSettings.KEY_FLOATING_NAV, AppSettings.KEY_NAV_STYLE).onEach {
 			viewBinding.root.requestApplyInsets()
 			setNavbarPinned(settings.isNavBarPinned)
 		}.launchIn(lifecycleScope)
+		// Subtle active Midnight Neko emblem in the persistent header bar (28dp rounded BitmapDrawable so ConstantState is non-null for Material SearchView)
+		lifecycleScope.launch {
+			appIconManager.activeIcon.collect { entry ->
+				val px = (28f * resources.displayMetrics.density).toInt().coerceAtLeast(24)
+				val raw = androidx.core.content.ContextCompat.getDrawable(this@MainActivity, entry.previewRes)
+				if (raw != null) {
+					val bmp = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
+					val canvas = android.graphics.Canvas(bmp)
+					val clipPath = android.graphics.Path().apply {
+						addRoundRect(0f, 0f, px.toFloat(), px.toFloat(), px * 0.28f, px * 0.28f, android.graphics.Path.Direction.CW)
+					}
+					canvas.clipPath(clipPath)
+					raw.setBounds(0, 0, px, px)
+					raw.draw(canvas)
+					val iconDrawable = android.graphics.drawable.BitmapDrawable(resources, bmp)
+					viewBinding.searchBar.navigationIcon = iconDrawable
+					// MaterialToolbar mutates navigationIcon tint in-place; swap a clean untinted BitmapDrawable on the ImageButton.
+					viewBinding.searchBar.post {
+						for (i in 0 until viewBinding.searchBar.childCount) {
+							val child = viewBinding.searchBar.getChildAt(i)
+							if (child is android.widget.ImageButton) {
+								androidx.core.widget.ImageViewCompat.setImageTintList(child, null)
+								child.clearColorFilter()
+								child.setImageDrawable(android.graphics.drawable.BitmapDrawable(resources, bmp))
+							}
+						}
+					}
+				}
+				viewBinding.searchBar.setNavigationOnClickListener {
+					openNavTab(R.id.nav_hub)
+				}
+			}
+		}
 		searchSuggestionViewModel.isIncognitoModeEnabled.observe(this, this::onIncognitoModeChanged)
 		viewBinding.bottomNav?.addOnLayoutChangeListener(this)
 		viewBinding.searchView.addTransitionListener(this)
 		viewBinding.searchView.addTransitionListener(exitCallback)
 		initSearch()
+		// Stage 2: Non-blocking hardware-accelerated Startup Animation Studio overlay
+		val launchAnim = startupAnimationPrefs.resolveForLaunch(
+			isFreshCreate = savedInstanceState == null,
+			pairedIconAnimationId = appIconManager.getCurrentIcon().pairedAnimationId,
+		)
+		if (launchAnim != null) {
+			val rootGroup = viewBinding.root as? android.view.ViewGroup
+			if (rootGroup != null) {
+				var overlayView: ComposeView? = null
+				overlayView = ComposeView(this).apply {
+					setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+					elevation = 100f * resources.displayMetrics.density
+					setContent {
+						val cfg by startupAnimationPrefs.config.collectAsState()
+						StartupAnimationOverlay(
+							animation = launchAnim,
+							config = cfg,
+							onFinished = {
+								overlayView?.let { v -> rootGroup.removeView(v) }
+							},
+						)
+					}
+				}
+				rootGroup.addView(
+					overlayView,
+					android.view.ViewGroup.LayoutParams(
+						android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+						android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+					),
+				)
+			}
+		}
+	}
+
+	fun openNavTab(@IdRes itemId: Int) {
+		navigationDelegate.selectTab(itemId)
 	}
 
 	private fun showDonationReminderIfDue() {
@@ -709,7 +793,11 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 
 	private fun setNavbarPinned(isPinned: Boolean) {
 		val bottomNavBar = viewBinding.bottomNav
-		bottomNavBar?.isPinned = isPinned || settings.isFloatingNavBar
+		val style = settings.navigationStyle
+		bottomNavBar?.isPinned = when {
+			style.autoHidesOnScroll -> false
+			else -> isPinned || settings.isFloatingNavBar
+		}
 		for (view in viewBinding.appbar.children) {
 			val lp = view.layoutParams as? AppBarLayout.LayoutParams ?: continue
 			val scrollFlags = if (isPinned) {

@@ -21,7 +21,8 @@
 		android:icon="@drawable/ic_manga_source"
 		android:key="parsers_version"
 		android:persistent="false"
-		android:title="@string/sources_version" />
+		android:summary="OTA updates via YoMitsuApp/yomitsu-parsers"
+		android:title="@string/content_sources_version" />
 
 	<Preference
 		android:fragment="io.github.yomitsuapp.yomitsu.settings.about.changelog.ChangelogFragment"
@@ -57,8 +58,15 @@
 		android:icon="@drawable/ic_discord"
 		android:key="about_discord"
 		android:persistent="false"
-		android:summary="@string/url_discord"
-		android:title="@string/telegram_group" />
+		android:summary="GitHub Lounge &amp; Discord-synced community"
+		android:title="@string/discord_community" />
+
+	<Preference
+		android:icon="@drawable/ic_send"
+		android:key="about_telegram"
+		android:persistent="false"
+		android:summary="@string/url_telegram"
+		android:title="@string/telegram_community_group" />
 
 	<Preference
 		android:icon="@drawable/ic_heart"

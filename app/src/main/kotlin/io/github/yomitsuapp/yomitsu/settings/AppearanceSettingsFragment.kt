@@ -30,6 +30,10 @@ import io.github.yomitsuapp.yomitsu.core.util.ext.toList
 import io.github.yomitsuapp.parsers.util.mapToSet
 import io.github.yomitsuapp.parsers.util.names
 import io.github.yomitsuapp.parsers.util.toTitleCase
+import io.github.yomitsuapp.yomitsu.core.icons.AppIconManager
+import io.github.yomitsuapp.yomitsu.core.prefs.NavigationStyle
+import io.github.yomitsuapp.yomitsu.core.startup.StartupAnimationCatalog
+import io.github.yomitsuapp.yomitsu.core.startup.StartupAnimationPrefs
 import io.github.yomitsuapp.yomitsu.settings.utils.ActivityListPreference
 import io.github.yomitsuapp.yomitsu.settings.utils.MultiSummaryProvider
 import io.github.yomitsuapp.yomitsu.settings.utils.PercentSummaryProvider
@@ -44,8 +48,14 @@ class AppearanceSettingsFragment :
     @Inject
     lateinit var activityRecreationHandle: ActivityRecreationHandle
 
-    @Inject
-    lateinit var appShortcutManager: AppShortcutManager
+	@Inject
+	lateinit var appShortcutManager: AppShortcutManager
+
+	@Inject
+	lateinit var appIconManager: AppIconManager
+
+	@Inject
+	lateinit var startupAnimationPrefs: StartupAnimationPrefs
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.pref_appearance)
@@ -90,6 +100,19 @@ class AppearanceSettingsFragment :
             pref.summaryProvider = MultiSummaryProvider(R.string.none)
             pref.values = settings.searchSuggestionTypes.mapToSet { it.name }
         }
+        findPreference<ListPreference>(AppSettings.KEY_NAV_STYLE)?.run {
+            entries = NavigationStyle.entries.map { it.label }.toTypedArray()
+            entryValues = NavigationStyle.entries.names()
+            setDefaultValueCompat(NavigationStyle.FLOATING_CAPSULE.name)
+            value = settings.navigationStyle.name
+        }
+        findPreference<Preference>(AppSettings.KEY_APP_ICON_STUDIO)?.summary =
+            "Active: ${appIconManager.getCurrentIcon().title} • 37 black-cat icons"
+        findPreference<Preference>(AppSettings.KEY_STARTUP_ANIM_STUDIO)?.let { pref ->
+            val cfg = startupAnimationPrefs.config.value
+            val anim = StartupAnimationCatalog.findById(cfg.selectedAnimationId)
+            pref.summary = "${anim.title} • ${cfg.persistenceMode.label} • ${cfg.speedMultiplier}x"
+        }
         bindNavSummary()
     }
 
@@ -120,12 +143,42 @@ class AppearanceSettingsFragment :
             }
 
             AppSettings.KEY_NAV_MAIN -> {
-                bindNavSummary()
+                findPreference<ListPreference>(AppSettings.KEY_NAV_STYLE)?.run {
+            entries = NavigationStyle.entries.map { it.label }.toTypedArray()
+            entryValues = NavigationStyle.entries.names()
+            setDefaultValueCompat(NavigationStyle.FLOATING_CAPSULE.name)
+            value = settings.navigationStyle.name
+        }
+        findPreference<Preference>(AppSettings.KEY_APP_ICON_STUDIO)?.summary =
+            "Active: ${appIconManager.getCurrentIcon().title} • 37 black-cat icons"
+        findPreference<Preference>(AppSettings.KEY_STARTUP_ANIM_STUDIO)?.let { pref ->
+            val cfg = startupAnimationPrefs.config.value
+            val anim = StartupAnimationCatalog.findById(cfg.selectedAnimationId)
+            pref.summary = "${anim.title} • ${cfg.persistenceMode.label} • ${cfg.speedMultiplier}x"
+        }
+        bindNavSummary()
             }
 
             AppSettings.KEY_COVER_BG_STYLE -> {
                 updateCoverBackgroundDependencies()
             }
+
+            AppSettings.KEY_NAV_STYLE -> {
+                val chosen = settings.navigationStyle
+                settings.navigationStyle = chosen
+                postRestart()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        findPreference<Preference>(AppSettings.KEY_APP_ICON_STUDIO)?.summary =
+            "Active: ${appIconManager.getCurrentIcon().title} • 37 black-cat icons"
+        findPreference<Preference>(AppSettings.KEY_STARTUP_ANIM_STUDIO)?.let { pref ->
+            val cfg = startupAnimationPrefs.config.value
+            val anim = StartupAnimationCatalog.findById(cfg.selectedAnimationId)
+            pref.summary = "${anim.title} • ${cfg.persistenceMode.label} • ${cfg.speedMultiplier}x"
         }
     }
 

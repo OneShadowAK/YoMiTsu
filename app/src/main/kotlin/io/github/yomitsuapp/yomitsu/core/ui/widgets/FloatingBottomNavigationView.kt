@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.google.android.material.R as materialR
 import kotlinx.coroutines.flow.MutableStateFlow
 import io.github.yomitsuapp.yomitsu.core.prefs.NavItem
+import io.github.yomitsuapp.yomitsu.core.prefs.NavigationStyle
 import io.github.yomitsuapp.yomitsu.core.util.ext.getThemeColor
 import io.github.yomitsuapp.yomitsu.main.ui.nav.FloatingNavBar
 import io.github.yomitsuapp.yomitsu.main.ui.nav.FloatingNavBarColors
@@ -52,7 +53,9 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	private val labeledState = MutableStateFlow(true)
 	private val navColorsState = MutableStateFlow(readNavColors())
 	private val continueVisibleState = MutableStateFlow(false)
+	private val navigationStyleState = MutableStateFlow(NavigationStyle.FLOATING_CAPSULE)
 	private var continueClickListener: (() -> Unit)? = null
+	private var portalSwitcherClickListener: (() -> Unit)? = null
 	private val sourceItems = mutableListOf<NavItem>()
 	private val hiddenIds = mutableSetOf<Int>()
 	private val badgeCounts = mutableMapOf<Int, Int>()
@@ -70,10 +73,11 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 				val labeled by labeledState.collectAsState()
 				val navColors by navColorsState.collectAsState()
 				val showContinue by continueVisibleState.collectAsState()
+				val navStyle by navigationStyleState.collectAsState()
 				Box(
 					modifier = Modifier
 						.fillMaxWidth()
-						.padding(horizontal = 12.dp, vertical = 8.dp),
+						.padding(horizontal = 16.dp, vertical = 6.dp),
 					contentAlignment = Alignment.Center,
 				) {
 					FloatingNavBar(
@@ -89,6 +93,8 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 						modifier = Modifier.fillMaxWidth(),
 						showContinue = showContinue,
 						onContinueClick = { continueClickListener?.invoke() },
+						navigationStyle = navStyle,
+						onPortalSwitcherClick = portalSwitcherClickListener,
 					)
 				}
 			}
@@ -149,6 +155,16 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 
 	fun setOnContinueClickListener(listener: (() -> Unit)?) {
 		continueClickListener = listener
+	}
+
+	fun setOnPortalSwitcherClickListener(listener: (() -> Unit)?) {
+		portalSwitcherClickListener = listener
+	}
+
+	fun setNavigationStyle(style: NavigationStyle) {
+		navigationStyleState.value = style
+		setUseLegacyNavigation(!style.usesComposeDock)
+		isPinned = !style.autoHidesOnScroll
 	}
 
 	/** Falls back to Material's own bar, for when the floating setting is off. */

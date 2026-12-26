@@ -26,6 +26,22 @@
 			android:summary="@string/black_dark_theme_summary"
 			android:title="@string/black_dark_theme" />
 
+		<Preference
+			android:fragment="io.github.yomitsuapp.yomitsu.settings.appearance.AppIconPickerFragment"
+			android:icon="@drawable/ic_appearance"
+			android:key="app_icon_studio"
+			android:persistent="false"
+			android:summary="37 Midnight Neko launcher icons across 6 categories"
+			android:title="App Icon" />
+
+		<Preference
+			android:fragment="io.github.yomitsuapp.yomitsu.settings.appearance.StartupAnimationPickerFragment"
+			android:icon="@drawable/ic_play"
+			android:key="startup_anim_studio"
+			android:persistent="false"
+			android:summary="12 black-cat launch animations, pairing &amp; speed"
+			android:title="Startup Animation" />
+
 		<io.github.yomitsuapp.yomitsu.settings.utils.ActivityListPreference
 			android:icon="@drawable/ic_language"
 			android:key="app_locale"
@@ -162,7 +178,14 @@
 			android:key="nav_labels"
 			android:title="@string/show_labels_in_navbar" />
 
+		<ListPreference
+			android:icon="@drawable/ic_nav_bar"
+			android:key="nav_style"
+			android:title="Navigation Style"
+			app:useSimpleSummaryProvider="true" />
+
 		<SwitchPreferenceCompat
+			android:defaultValue="true"
 			android:icon="@drawable/ic_nav_bar"
 			android:key="floating_nav"
 			android:summary="@string/floating_nav_bar_summary"

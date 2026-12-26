@@ -17,7 +17,15 @@
 -dontwarn coil3.PlatformContext
 
 -keep class io.github.yomitsuapp.yomitsu.settings.NotificationSettingsLegacyFragment
--keep class io.github.yomitsuapp.yomitsu.settings.about.changelog.ChangelogFragment
+-keep class io.github.yomitsuapp.yomitsu.settings.about.changelog.ChangelogFragment { *; }
+-keep class io.github.yomitsuapp.yomitsu.settings.appearance.AppIconPickerFragment { *; }
+-keep class io.github.yomitsuapp.yomitsu.settings.appearance.StartupAnimationPickerFragment { *; }
+-keep class io.github.yomitsuapp.yomitsu.main.ui.hub.YoMiTsuHubFragment { *; }
+-keep class io.github.yomitsuapp.yomitsu.main.ui.portal.PortalSwitcherSheet { *; }
+-keep class io.github.yomitsuapp.yomitsu.settings.panel.** { *; }
+-keep class io.github.yomitsuapp.yomitsu.discussion.** { *; }
+-keep class io.github.yomitsuapp.yomitsu.core.icons.** { *; }
+-keep class io.github.yomitsuapp.yomitsu.core.startup.** { *; }
 
 -keep class io.github.yomitsuapp.yomitsu.core.exceptions.* { *; }
 -keep class io.github.yomitsuapp.yomitsu.core.prefs.ScreenshotsPolicy { *; }

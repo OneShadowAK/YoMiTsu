@@ -9,6 +9,11 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.edit
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -478,6 +483,34 @@ private fun AvatarPickerSheetContent(
 					onSupport = onOpenSponsor,
 					modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
 				)
+			}
+
+			// Custom Photo Upload (Midnight Neko v5.0.0)
+			val uploadContext = LocalContext.current
+			val photoPicker = rememberLauncherForActivityResult(
+				contract = ActivityResultContracts.PickVisualMedia(),
+			) { uri ->
+				if (uri != null) {
+					runCatching {
+						uploadContext.contentResolver.takePersistableUriPermission(
+							uri,
+							android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+						)
+					}
+					uploadContext.getSharedPreferences("yomitsu_custom_avatar_prefs", android.content.Context.MODE_PRIVATE)
+						.edit { putString("custom_avatar_uri", uri.toString()) }
+					Toast.makeText(uploadContext, "Custom profile photo saved locally!", Toast.LENGTH_SHORT).show()
+				}
+			}
+			TextButton(
+				onClick = {
+					photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+				},
+				modifier = Modifier
+					.align(Alignment.CenterHorizontally)
+					.padding(horizontal = 16.dp),
+			) {
+				Text("Upload Custom Photo", color = Color(0xFFC4A7E7), fontWeight = FontWeight.SemiBold)
 			}
 
 			// Anchored footer bar
