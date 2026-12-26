@@ -121,7 +121,12 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
   late final ChapterStreamController _streamCtrl;
   late final YoMiTsuTtsController _ttsCtrl;
   final NovelTranslatorEngine _novelTranslator = NovelTranslatorEngine();
+  final TranslationService _fallbackTranslator = TranslationService();
   bool _showTtsBar = false;
+  String _ttsEngine = 'system'; // system | sherpa
+  bool _ttsHighlightWords = true;
+  Color _ttsHighlightColor = const Color(0xFF00E5FF);
+  TtsVoiceInfo? _selectedTtsVoice;
 
   @override
   void initState() {
@@ -211,7 +216,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
       _lastProgressBucket = bucket;
       unawaited(_logHistory(progressPercent: pct));
     }
-    if (_seamlessNextChapter && pct >= 85.0 && !_seamlessTriggered && !_loading) {
+    if (_seamlessNextChapter && pct >= 80.0 && !_seamlessTriggered && !_loading) {
       final next = _nextChapter();
       if (next != null) {
         _seamlessTriggered = true;
@@ -298,21 +303,261 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     if (_translating) return;
     setState(() => _translating = true);
     try {
-      final tTitle = containsCjk(data.title)
-          ? await _novelTranslator.translateText(data.title)
-          : data.title;
-      final pairs = await _novelTranslator.translateParagraphs(
-        data.paragraphs.take(60).toList(),
-      );
+      String tTitle = data.title;
+      if (containsCjk(data.title)) {
+        final primary = await _novelTranslator.translateText(data.title);
+        if (primary.trim().isNotEmpty && primary.trim() != data.title.trim()) {
+          tTitle = primary;
+        } else {
+          tTitle = (await _fallbackTranslator.translateToEnglish(data.title)) ?? data.title;
+        }
+      }
+      final all = data.paragraphs;
+      final out = <String>[];
+      const chunkSize = 15;
+      for (var i = 0; i < all.length; i += chunkSize) {
+        final chunk = all.sublist(i, (i + chunkSize).clamp(0, all.length));
+        try {
+          final pairs = await _novelTranslator.translateParagraphs(chunk);
+          final candidate = pairs.map((e) => e.translated).toList();
+          if (candidate.length == chunk.length &&
+              candidate.any((s) => s.trim().isNotEmpty && s.trim() != chunk[candidate.indexOf(s)].trim())) {
+            out.addAll(candidate);
+            continue;
+          }
+        } catch (_) {}
+        final fb = await _fallbackTranslator.translateBatch(chunk);
+        for (var j = 0; j < chunk.length; j++) {
+          out.add((j < fb.length && fb[j] != null && fb[j]!.trim().isNotEmpty)
+              ? fb[j]!
+              : chunk[j]);
+        }
+      }
       if (!mounted) return;
       setState(() {
         _translatedTitle = tTitle;
-        _translatedParagraphs = pairs.map((e) => e.translated).toList();
+        _translatedParagraphs = out;
       });
       unawaited(_logHistory(progressPercent: _scrollPct));
     } finally {
       if (mounted) setState(() => _translating = false);
     }
+  }
+
+  Future<void> _openTtsSettingsSheet() async {
+    await _ttsCtrl.loadVoices();
+    if (!mounted) return;
+    final colors = const [
+      Color(0xFF00E5FF),
+      Color(0xFFFFB300),
+      Color(0xFF10B981),
+      Color(0xFFA855F7),
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: const Color(0xFF151924),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSt) {
+          final voices = _ttsCtrl.voices;
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.headphones_rounded, color: Color(0xFF10B981)),
+                      SizedBox(width: 8),
+                      Text(
+                        'TTS Voice & Engine Settings',
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('TTS Engine', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  const SizedBox(height: 8),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'system', label: Text('System TTS')),
+                      ButtonSegment(value: 'sherpa', label: Text('Sherpa-ONNX')),
+                    ],
+                    selected: {_ttsEngine},
+                    onSelectionChanged: (s) {
+                      setSt(() => _ttsEngine = s.first);
+                      setState(() => _ttsEngine = s.first);
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('Voice Selection', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  const SizedBox(height: 6),
+                  if (_ttsEngine == 'sherpa')
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        color: Colors.white.withValues(alpha: 0.05),
+                        border: Border.all(color: Colors.white12),
+                      ),
+                      child: const Text(
+                        'Sherpa-ONNX Offline voices ready: en_US-amy-medium, en_US-lessac-high, zh_CN-huayan-medium (falls back seamlessly to System TTS if model not downloaded).',
+                        style: TextStyle(fontSize: 11.5, color: Colors.white70),
+                      ),
+                    )
+                  else if (voices.isEmpty)
+                    const Text(
+                      'Using default device system voice.',
+                      style: TextStyle(fontSize: 12, color: Colors.white60),
+                    )
+                  else
+                    DropdownButtonFormField<TtsVoiceInfo>(
+                      initialValue: voices.contains(_selectedTtsVoice)
+                          ? _selectedTtsVoice
+                          : voices.first,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        border: OutlineInputBorder(),
+                      ),
+                      items: voices
+                          .take(40)
+                          .map((v) => DropdownMenuItem(
+                                value: v,
+                                child: Text(v.displayLabel, overflow: TextOverflow.ellipsis),
+                              ))
+                          .toList(),
+                      onChanged: (v) async {
+                        if (v == null) return;
+                        setSt(() => _selectedTtsVoice = v);
+                        setState(() => _selectedTtsVoice = v);
+                        await _ttsCtrl.selectVoice(v);
+                      },
+                    ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      const SizedBox(width: 56, child: Text('Speed')),
+                      Expanded(
+                        child: Slider(
+                          min: 0.6,
+                          max: 2.0,
+                          divisions: 14,
+                          value: _ttsCtrl.rate.clamp(0.6, 2.0),
+                          onChanged: (v) {
+                            _ttsCtrl.setRate(v);
+                            setSt(() {});
+                          },
+                        ),
+                      ),
+                      Text('${_ttsCtrl.rate.toStringAsFixed(2)}x'),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      const SizedBox(width: 56, child: Text('Pitch')),
+                      Expanded(
+                        child: Slider(
+                          min: 0.5,
+                          max: 1.5,
+                          divisions: 10,
+                          value: _ttsCtrl.pitch.clamp(0.5, 1.5),
+                          onChanged: (v) {
+                            _ttsCtrl.setPitch(v);
+                            setSt(() {});
+                          },
+                        ),
+                      ),
+                      Text(_ttsCtrl.pitch.toStringAsFixed(1)),
+                    ],
+                  ),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Live Word-by-Word Highlighting'),
+                    value: _ttsHighlightWords,
+                    onChanged: (v) {
+                      setSt(() => _ttsHighlightWords = v);
+                      setState(() => _ttsHighlightWords = v);
+                    },
+                  ),
+                  if (_ttsHighlightWords)
+                    Wrap(
+                      spacing: 8,
+                      children: colors
+                          .map(
+                            (c) => ChoiceChip(
+                              avatar: CircleAvatar(backgroundColor: c, radius: 7),
+                              label: const Text('Color'),
+                              selected: _ttsHighlightColor == c,
+                              onSelected: (_) {
+                                setSt(() => _ttsHighlightColor = c);
+                                setState(() => _ttsHighlightColor = c);
+                              },
+                            ),
+                          )
+                          .toList(),
+                    ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _content == null
+                              ? null
+                              : () {
+                                  Navigator.pop(sheetCtx);
+                                  setState(() => _showTtsBar = true);
+                                  final speakList =
+                                      (_autoTranslate && _translatedParagraphs != null)
+                                          ? _translatedParagraphs!
+                                          : _content!.paragraphs;
+                                  unawaited(
+                                    _ttsCtrl.playParagraphs(
+                                      speakList,
+                                      metadata: TtsMediaMetadata(
+                                        seriesTitle: widget.seriesTitle,
+                                        chapterTitle: _translatedTitle ?? _currentTitle,
+                                        coverUrl: widget.coverUrl,
+                                      ),
+                                      onChapterFinished: () {
+                                        final nxt = _nextChapter();
+                                        if (nxt != null) {
+                                          unawaited(_loadChapter(nxt.url, nxt.title));
+                                        }
+                                      },
+                                    ),
+                                  );
+                                },
+                          icon: Icon(
+                            _ttsCtrl.isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                          ),
+                          label: Text(_ttsCtrl.isPlaying ? 'Resume / Restart' : 'Listen Now'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          unawaited(_ttsCtrl.stop());
+                          setState(() => _showTtsBar = false);
+                          Navigator.pop(sheetCtx);
+                        },
+                        icon: const Icon(Icons.stop_rounded),
+                        label: const Text('Stop'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
   }
 
   Color _effectiveBg(BuildContext context) {
@@ -712,32 +957,8 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                           icon: const Icon(Icons.translate, color: Colors.white),
                         ),
                       IconButton(
-                        tooltip: 'TTS Listen (YoMiTsu-TTS)',
-                        onPressed: () {
-                          final next = !_showTtsBar;
-                          setState(() => _showTtsBar = next);
-                          if (next && _content != null && !_ttsCtrl.isPlaying) {
-                            final speakList = (_autoTranslate && _translatedParagraphs != null)
-                                ? _translatedParagraphs!
-                                : _content!.paragraphs;
-                            unawaited(_ttsCtrl.playParagraphs(
-                              speakList,
-                              metadata: TtsMediaMetadata(
-                                seriesTitle: widget.seriesTitle,
-                                chapterTitle: _translatedTitle ?? _currentTitle,
-                                coverUrl: widget.coverUrl,
-                              ),
-                              onChapterFinished: () {
-                                final nxt = _nextChapter();
-                                if (nxt != null) {
-                                  unawaited(_loadChapter(nxt.url, nxt.title));
-                                }
-                              },
-                            ));
-                          } else if (!next) {
-                            unawaited(_ttsCtrl.stop());
-                          }
-                        },
+                        tooltip: 'TTS Voice & Engine Settings (YoMiTsu-TTS)',
+                        onPressed: _openTtsSettingsSheet,
                         icon: Icon(
                           _ttsCtrl.isPlaying
                               ? Icons.record_voice_over_rounded

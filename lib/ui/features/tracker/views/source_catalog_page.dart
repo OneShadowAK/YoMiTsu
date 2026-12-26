@@ -45,15 +45,7 @@ class _SourceCatalogPageState extends State<SourceCatalogPage> {
   bool _challengeDetected = false;
   String? _error;
 
-  static const List<String> _genres = [
-    'All',
-    'Action',
-    'Fantasy',
-    'Cultivation',
-    'Romance',
-    'Sci-Fi',
-    'Mystery',
-  ];
+  List<String> _genres = const ['All'];
 
   @override
   void initState() {
@@ -117,6 +109,9 @@ class _SourceCatalogPageState extends State<SourceCatalogPage> {
 
     setState(() {
       _entries = merged;
+      if (reset && res.availableGenres.isNotEmpty) {
+        _genres = ['All', ...res.availableGenres];
+      }
       _page = targetPage;
       _hasMore = res.hasMore && res.entries.isNotEmpty;
       _challengeDetected = res.challengeDetected;
@@ -277,15 +272,74 @@ class _SourceCatalogPageState extends State<SourceCatalogPage> {
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: _genres.map((g) {
+                          final selected = _selectedGenre == g;
+                          final paletteSeed = g.hashCode.abs();
+                          final tagColors = const [
+                            Color(0xFF00E5FF),
+                            Color(0xFFE8C068),
+                            Color(0xFF8B5CF6),
+                            Color(0xFF10B981),
+                            Color(0xFFF43F5E),
+                            Color(0xFF38BDF8),
+                          ];
+                          final accent = tagColors[paletteSeed % tagColors.length];
                           return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: FilterChip(
-                              label: Text(g),
-                              selected: _selectedGenre == g,
-                              onSelected: (_) {
+                            padding: const EdgeInsets.only(right: 8),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(999),
+                              onTap: () {
                                 setState(() => _selectedGenre = g);
                                 _loadCatalog(reset: true);
                               },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(999),
+                                  gradient: LinearGradient(
+                                    colors: selected
+                                        ? [
+                                            accent.withValues(alpha: 0.45),
+                                            const Color(0xFF1A2238),
+                                          ]
+                                        : [
+                                            accent.withValues(alpha: 0.16),
+                                            const Color(0xFF121622),
+                                          ],
+                                  ),
+                                  border: Border.all(
+                                    color: selected
+                                        ? accent
+                                        : accent.withValues(alpha: 0.35),
+                                    width: selected ? 1.5 : 1.0,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      selected ? Icons.auto_awesome : Icons.label_outline,
+                                      size: 13,
+                                      color: accent,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      g,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: selected
+                                            ? FontWeight.w900
+                                            : FontWeight.w700,
+                                        color: selected
+                                            ? Colors.white
+                                            : Colors.white.withValues(alpha: 0.85),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           );
                         }).toList(),
@@ -324,21 +378,6 @@ class _SourceCatalogPageState extends State<SourceCatalogPage> {
                                     runSpacing: 8,
                                     alignment: WrapAlignment.center,
                                     children: [
-                                      if (_challengeDetected || widget.source.requiresWebViewVerify)
-                                        FilledButton.icon(
-                                          onPressed: () async {
-                                            final ok = await VerificationWebViewDialog.show(
-                                              context,
-                                              url: widget.source.browseUrl.replaceAll('{p}', '1').replaceAll('{off}', '0'),
-                                              sourceName: widget.source.name,
-                                            );
-                                            if (ok && mounted) {
-                                              await _loadCatalog(reset: true);
-                                            }
-                                          },
-                                          icon: const Icon(Icons.verified_user_outlined),
-                                          label: const Text('Verify in App'),
-                                        ),
                                       FilledButton.tonalIcon(
                                         onPressed: () => _loadCatalog(reset: true),
                                         icon: const Icon(Icons.refresh),
@@ -349,6 +388,21 @@ class _SourceCatalogPageState extends State<SourceCatalogPage> {
                                         icon: const Icon(Icons.add_link),
                                         label: const Text('Add by URL'),
                                       ),
+                                      if (_challengeDetected)
+                                        TextButton.icon(
+                                          onPressed: () async {
+                                            final ok = await VerificationWebViewDialog.show(
+                                              context,
+                                              url: widget.source.browseUrl.replaceAll('{p}', '1').replaceAll('{off}', '0'),
+                                              sourceName: widget.source.name,
+                                            );
+                                            if (ok && mounted) {
+                                              await _loadCatalog(reset: true);
+                                            }
+                                          },
+                                          icon: const Icon(Icons.verified_user_outlined, size: 16),
+                                          label: const Text('Fallback Check'),
+                                        ),
                                     ],
                                   ),
                                 ],
@@ -632,6 +686,19 @@ class _CatalogSeriesDetailPageState extends State<CatalogSeriesDetailPage> {
           statusText: d?.status,
           description: d?.description,
           genres: d?.genres ?? const [],
+          relatedEntries: d?.related ?? const [],
+          onRelatedTap: (rel) {
+            Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => CatalogSeriesDetailPage(
+                  source: widget.source,
+                  entry: rel,
+                  viewModel: widget.viewModel,
+                ),
+              ),
+            );
+          },
           chapters: items,
           isTracked: tracked,
           prefKeyPrefix: 'catalog_detail_${widget.source.id}',

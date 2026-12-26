@@ -4,7 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../domain/models/media_type.dart';
+import '../../domain/models/scrape_result.dart';
+import '../../features/bookmarks/global_bookmarks_store.dart';
 import '../../features/detail/series_comments_and_ratings.dart';
+import '../../features/yomitsu_tracker/yomitsu_tracker_models.dart';
 import 'app_theme.dart';
 import 'chapter_episode_list_view.dart';
 import 'chapter_number_parser.dart';
@@ -31,6 +34,8 @@ class KotatsuDetailScaffold extends StatefulWidget {
     this.statusText,
     this.description,
     this.genres = const [],
+    this.relatedEntries = const [],
+    this.onRelatedTap,
     this.isTracked = false,
     this.onTrackToggle,
     this.onCategoryPick,
@@ -55,6 +60,8 @@ class KotatsuDetailScaffold extends StatefulWidget {
   final String? statusText;
   final String? description;
   final List<String> genres;
+  final List<CatalogEntry> relatedEntries;
+  final ValueChanged<CatalogEntry>? onRelatedTap;
   final List<UniversalChapterItem> chapters;
   final bool isTracked;
   final VoidCallback? onTrackToggle;
@@ -80,18 +87,111 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
   bool _descExpanded = false;
   double? _userRating;
   bool _sheetGridMode = true;
+  bool _isFavorited = false;
+  bool _isInYoMiTsuTracker = false;
 
   String get _seriesKey => '${widget.sourceLabel}_${widget.title}'
       .toLowerCase()
       .replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+  String get _worldId => switch (widget.mediaType) {
+        MediaType.novel => 'novel',
+        MediaType.comic || MediaType.hentaiReading => 'comic',
+        MediaType.anime || MediaType.hentaiStreaming => 'anime',
+        MediaType.donghua => 'donghua',
+        MediaType.drama => 'drama',
+        MediaType.video => 'anime',
+        MediaType.custom => 'novel',
+      };
 
   @override
   void initState() {
     super.initState();
+    GlobalBookmarksStore.instance.ensureLoaded().then((_) {
+      if (!mounted) return;
+      final saved = GlobalBookmarksStore.instance.items
+          .any((b) => b.seriesKey == _seriesKey || b.seriesTitle == widget.title);
+      setState(() => _isFavorited = saved);
+    });
+    YoMiTsuTrackerStore.instance.ensureLoaded().then((_) {
+      if (!mounted) return;
+      final tracked = YoMiTsuTrackerStore.instance.entries
+          .any((e) => e.title.toLowerCase() == widget.title.toLowerCase());
+      setState(() => _isInYoMiTsuTracker = tracked);
+    });
     SharedPreferences.getInstance().then((p) {
       final r = p.getDouble('v32_rating_$_seriesKey');
       if (r != null && mounted) setState(() => _userRating = r);
     });
+  }
+
+  Future<void> _toggleGlobalFavorite() async {
+    final added = await GlobalBookmarksStore.instance.toggleBookmark(
+      BookmarkItem(
+        id: 'fav_${_seriesKey.hashCode}',
+        worldId: _worldId,
+        seriesKey: _seriesKey,
+        sourceId: widget.sourceLabel.toLowerCase().replaceAll(' ', '_'),
+        mediaType: widget.mediaType,
+        seriesTitle: widget.title,
+        itemTitle: widget.chapters.isNotEmpty ? widget.chapters.first.title : widget.title,
+        itemUrl: widget.sourceUrl ?? '',
+        coverUrl: widget.coverUrl,
+        seriesUrl: widget.sourceUrl,
+        savedAtIso: DateTime.now().toUtc().toIso8601String(),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _isFavorited = added);
+    widget.onTrackToggle?.call();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          added
+              ? 'Saved "${widget.title}" to Favourites & Bookmarks!'
+              : 'Removed "${widget.title}" from Favourites.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggleYoMiTsuTrack() async {
+    final store = YoMiTsuTrackerStore.instance;
+    final existing = store.entries
+        .where((e) => e.title.toLowerCase() == widget.title.toLowerCase())
+        .firstOrNull;
+    if (existing != null) {
+      await store.deleteEntry(existing.id);
+      if (!mounted) return;
+      setState(() => _isInYoMiTsuTracker = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Removed "${widget.title}" from YoMiTsu Tracker.')),
+      );
+    } else {
+      final isVideo = widget.mediaType == MediaType.anime ||
+          widget.mediaType == MediaType.donghua ||
+          widget.mediaType == MediaType.drama;
+      await store.upsertEntry(
+        YoMiTsuTrackerEntry(
+          id: 'yt_${widget.title.toLowerCase().replaceAll(RegExp(r"[^a-z0-9]+"), "_")}',
+          title: widget.title,
+          worldId: _worldId,
+          coverUrl: widget.coverUrl,
+          status: YoMiTsuTrackerStatus.watchingReading,
+          progress: 0,
+          totalUnits: widget.chapters.length,
+          unitLabel: isVideo ? 'Ep' : 'Ch',
+          score10: (_userRating ?? widget.rating) * 2,
+          updatedAtIso: DateTime.now().toUtc().toIso8601String(),
+        ),
+      );
+      if (!mounted) return;
+      setState(() => _isInYoMiTsuTracker = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Added "${widget.title}" to YoMiTsu Tracker with release alerts!'),
+        ),
+      );
+    }
   }
 
   @override
@@ -238,7 +338,7 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                                         borderRadius: const BorderRadius.horizontal(
                                           left: Radius.circular(999),
                                         ),
-                                        onTap: widget.onTrackToggle,
+                                        onTap: _toggleGlobalFavorite,
                                         child: Padding(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 12,
@@ -248,19 +348,21 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Icon(
-                                                widget.isTracked
+                                                (widget.isTracked || _isFavorited)
                                                     ? Icons.favorite
                                                     : Icons.favorite_border,
                                                 size: 16,
-                                                color: widget.isTracked
+                                                color: (widget.isTracked || _isFavorited)
                                                     ? scheme.primary
                                                     : Colors.white,
                                               ),
                                               const SizedBox(width: 6),
                                               Text(
-                                                widget.isTracked
-                                                    ? 'In Library'
-                                                    : 'Favourite this',
+                                                _isFavorited
+                                                    ? 'Favourited'
+                                                    : (widget.isTracked
+                                                        ? 'In Library'
+                                                        : 'Favourite this'),
                                                 style: const TextStyle(
                                                   color: Colors.white,
                                                   fontSize: 12.5,
@@ -343,7 +445,55 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(width: 8),
+                                    const SizedBox(width: 6),
+                                    InkWell(
+                                      key: const Key('yomitsu_global_track_button'),
+                                      borderRadius: BorderRadius.circular(999),
+                                      onTap: _toggleYoMiTsuTrack,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _isInYoMiTsuTracker
+                                              ? const Color(0xFF10B981).withValues(alpha: 0.25)
+                                              : const Color(0xFFE8C068).withValues(alpha: 0.2),
+                                          borderRadius: BorderRadius.circular(999),
+                                          border: Border.all(
+                                            color: _isInYoMiTsuTracker
+                                                ? const Color(0xFF10B981)
+                                                : const Color(0xFFE8C068),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              _isInYoMiTsuTracker
+                                                  ? Icons.check_circle_rounded
+                                                  : Icons.track_changes_rounded,
+                                              size: 13,
+                                              color: _isInYoMiTsuTracker
+                                                  ? const Color(0xFF4ADE80)
+                                                  : const Color(0xFFFFE29A),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              _isInYoMiTsuTracker ? 'Tracked' : '+YoMiTsu Track',
+                                              style: TextStyle(
+                                                color: _isInYoMiTsuTracker
+                                                    ? const Color(0xFF4ADE80)
+                                                    : const Color(0xFFFFE29A),
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
                                     IconButton.filledTonal(
                                       visualDensity: VisualDensity.compact,
                                       constraints: const BoxConstraints.tightFor(
@@ -582,38 +732,62 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  SizedBox(
-                    height: 144,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: 5,
-                      separatorBuilder: (_, _) => const SizedBox(width: 10),
-                      itemBuilder: (_, idx) => SizedBox(
-                        width: 96,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: RefererAwareNetworkImage(
-                                url: widget.coverUrl,
-                                title: '${widget.title} #${idx + 1}',
-                                mediaType: widget.mediaType,
-                                sourceUrl: widget.sourceUrl,
-                                borderRadius: BorderRadius.circular(10),
+                  if (widget.relatedEntries.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.04),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.white10),
+                      ),
+                      child: const Text(
+                        'No related series returned by this source yet.',
+                        style: TextStyle(color: Colors.white54, fontSize: 12),
+                      ),
+                    )
+                  else
+                    SizedBox(
+                      height: 144,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: widget.relatedEntries.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 10),
+                        itemBuilder: (_, idx) {
+                          final rel = widget.relatedEntries[idx];
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: widget.onRelatedTap == null
+                                ? null
+                                : () => widget.onRelatedTap!(rel),
+                            child: SizedBox(
+                              width: 96,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: RefererAwareNetworkImage(
+                                      url: rel.coverUrl,
+                                      title: rel.title,
+                                      mediaType: rel.mediaType,
+                                      sourceUrl: rel.urlOrId,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    rel.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11, color: Colors.white70),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${widget.genres.isNotEmpty ? widget.genres[idx % widget.genres.length] : 'Related'} Pick ${idx + 1}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11, color: Colors.white70),
-                            ),
-                          ],
-                        ),
+                          );
+                        },
                       ),
                     ),
-                  ),
                   const SizedBox(height: 22),
                   // Embedded Chapter/Episode Toolbar + List
                   Container(

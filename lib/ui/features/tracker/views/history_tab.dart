@@ -8,6 +8,7 @@ import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/reading_history_entry.dart';
 import '../../../core/app_theme.dart';
 import '../../../core/referer_network_image.dart';
+import '../../../../features/portal/media_world_kind.dart';
 import '../view_models/tracker_view_model.dart';
 import 'comic_reader_page.dart';
 import 'episode_player_page.dart';
@@ -120,10 +121,12 @@ class HistoryTab extends StatefulWidget {
     super.key,
     required this.viewModel,
     this.initialViewMode,
+    this.worldScope,
   });
 
   final TrackerViewModel viewModel;
   final HistoryViewMode? initialViewMode;
+  final MediaWorldKind? worldScope;
 
   @override
   State<HistoryTab> createState() => _HistoryTabState();
@@ -226,11 +229,20 @@ class _HistoryTabState extends State<HistoryTab> {
   @override
   Widget build(BuildContext context) {
     final vm = widget.viewModel;
+    final scope = widget.worldScope;
     final items = vm.history
         .where(
           (entry) => SecurityGatekeeper.instance.isItemVisible(
             isAdult: entry.mediaType.isAdult,
           ),
+        )
+        .where(
+          (entry) =>
+              scope == null ||
+              scope.acceptsMediaType(
+                entry.mediaType,
+                includeAdult: !SecurityGatekeeper.instance.hide18Content,
+              ),
         )
         .toList();
     final groups = <String, List<ReadingHistoryEntry>>{};

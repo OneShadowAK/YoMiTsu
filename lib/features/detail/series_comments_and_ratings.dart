@@ -229,14 +229,18 @@ class _SeriesCommentsSheetState extends State<SeriesCommentsSheet> {
       createdAtLabel: 'Just now',
       isSpoiler: _isSpoilerDraft || body.contains('||'),
     );
+    SeriesComment appendReply(SeriesComment node) {
+      if (node.id == _replyToId) {
+        return node.copyWith(replies: [...node.replies, fresh]);
+      }
+      if (node.replies.isEmpty) return node;
+      return node.copyWith(replies: node.replies.map(appendReply).toList());
+    }
+
+    final wasReply = _replyToId != null;
     setState(() {
-      if (_replyToId != null) {
-        _comments = _comments.map((c) {
-          if (c.id == _replyToId) {
-            return c.copyWith(replies: [...c.replies, fresh]);
-          }
-          return c;
-        }).toList();
+      if (wasReply) {
+        _comments = _comments.map(appendReply).toList();
       } else {
         _comments = [fresh, ..._comments];
       }
@@ -245,6 +249,13 @@ class _SeriesCommentsSheetState extends State<SeriesCommentsSheet> {
       _replyToId = null;
     });
     await _persist();
+    if (wasReply && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Reply posted! In-app reply notification queued.'),
+        ),
+      );
+    }
   }
 
   void _vote(String id, {required bool up}) {

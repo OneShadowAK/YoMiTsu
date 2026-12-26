@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 
+import '../../../../core/net/headless_webview_bridge.dart';
 import '../../../../data/services/ad_block_service.dart';
 import '../../../../data/services/catalogs/catalog_service.dart';
 import '../../../../data/services/media_server_splitter.dart';
@@ -661,6 +662,10 @@ iframe{border:0;width:100%;height:100%}</style></head>
       },
       shouldOverrideUrlLoading: (_, navAction) async {
         final target = navAction.request.url?.toString() ?? '';
+        if (HeadlessWebViewBridge.isBlockedCommentOrPushUrl(target)) {
+          adBlock.recordBlocked();
+          return NavigationActionPolicy.CANCEL;
+        }
         final allow = AdBlockService.shouldAllowNavigation(
           targetUrl: target,
           allowedHost: allowedHost,
@@ -671,6 +676,11 @@ iframe{border:0;width:100%;height:100%}</style></head>
           return NavigationActionPolicy.CANCEL;
         }
         return NavigationActionPolicy.ALLOW;
+      },
+      onLoadStop: (ctrl, _) async {
+        await ctrl.evaluateJavascript(
+          source: HeadlessWebViewBridge.stripExternalCommentsAndPushJs,
+        );
       },
       onReceivedError: (_, req, _) {
         final u = req.url.toString();

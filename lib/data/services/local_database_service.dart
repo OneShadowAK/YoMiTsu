@@ -59,6 +59,7 @@ class LocalDatabaseService {
   LocalDatabaseService({
     this._overrideDbPath,
     this._overrideFactory,
+    this.singleInstance = true,
   });
 
   static const String _dbFileName = 'qidian_tracker.db';
@@ -71,6 +72,7 @@ class LocalDatabaseService {
 
   final String? _overrideDbPath;
   final DatabaseFactory? _overrideFactory;
+  final bool singleInstance;
 
   Database? _db;
   String? _resolvedPath;
@@ -108,6 +110,7 @@ class LocalDatabaseService {
       dbPath,
       options: OpenDatabaseOptions(
         version: schemaVersion,
+        singleInstance: singleInstance,
         onConfigure: (db) async {
           await db.execute('PRAGMA foreign_keys = ON');
         },

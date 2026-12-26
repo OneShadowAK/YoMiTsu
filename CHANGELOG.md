@@ -1,5 +1,35 @@
 # Changelog
 
+## [3.3.0] - 2026-12-26
+### 🔧 Donghua & Drama Sources + Silent Cloudflare Bypass (Fixes #1, Fixes #2)
+- **Strict Tiered Episode Extraction:** Stopped merging `.eplister` with global `a[href*="episode"]` selectors and added series-slug filtering + `isSocialOrNonEpisodeLink` so **ChikiAnimation**, **Donghua4K**, **LmAnime**, **WowTopix**, **MyDonghua**, **DonghuaNation**, **AnimeKhor**, and **OnlyKDrama** never pull cross-series episodes, social share buttons (`Facebook`, `Twitter`, `WhatsApp`, `Telegram`), or standalone `Download` links.
+- **KissKH Direct Stream Resolution:** Resolved actual `.m3u8`/`.mp4` video URLs via `https://kisskh.is/api/DramaList/Episode/<epId>.png` instead of passing the drama detail page URL to the player.
+- **Updated Verified Drama Mirrors:** Switched `AsianLoad` to `https://asianload.org/` (fixes `ClientException`), `DramaCool` to `https://wxx.dramacool.com.tr/drama-list/`, `KissKH` to `https://kisskh.is/`, and `GoPlay` to KissKH/AsianLoad mirrors (preventing ad redirect hijacks).
+- **Silent Background Cloudflare/JS Bypass (`HeadlessWebViewBridge`):** Automatically solves Cloudflare/JS challenges and SPA shells (`DonghuaWorld`, `DramaDay`, `DramaHQ`, `OneTouchTV`) silently without forcing manual `"Verify in App"` dialogs.
+
+### 🧭 Database Stability, Panel Isolation, Favorites, Related Series & Source Tags (Fixes #3)
+- **Fixed `DatabaseException(database_closed 2)`:** Passed `singleInstance: false` inside Android `background_worker.dart` so headless WorkManager cleanup never closes the foreground UI's SQLite connection.
+- **Strict Panel-Scoped History & Feed:** Added `worldScope` filtering to `HistoryTab` and `ReleasesTab` inside `MediaWorldShell`; combined cross-world history stays exclusively in YoMiTsu Main History.
+- **Home Cards, Stats, Favorites, Related & Tags:**
+  - World Home cards always fall back cleanly to `CatalogSeriesDetailPage` when not yet tracked.
+  - Wrapped `ReadingStatistics` loading in `try/catch` + `8s` timeout so it can never spin forever.
+  - Wired `Favourite this` directly to persistent `GlobalBookmarksStore` across all detail views.
+  - Replaced placeholder `Related Pick 1 / 2` cards with real source-scraped related series (`extractRelatedSeriesFromDoc`).
+  - Wired `Popular`/`Latest` sort order (`order=popular`/`order=update`) and replaced hardcoded tags with live website-scraped illustrated gradient tag pills (`extractSourceGenresFromHtml`).
+
+### 📖 Sequential Reader, TTS Headphone Drawer & Translation (Fixes #4)
+- **Strict Sequential Comic Preloading & Live Sync:** Replaced parallel `precacheImage` calls with a sequential `await` preload queue (`Page 1 -> Page 2 -> Page 3...`), added real-time Webtoon scroll-to-page slider sync + throttled History recording, and synced scrubber jumps cleanly in Webtoon mode.
+- **Headphone TTS Settings Sheet (`YoMiTsu-TTS`):** Tapping the headphone icon opens a dedicated sheet with **System TTS / Sherpa-ONNX** engine toggle, voice picker, speed/pitch sliders, and live word-by-word highlighting controls.
+- **Chunked Novel Translation:** Removed the 60-paragraph cap and added batched 15-paragraph translation with automatic `TranslationService` fallback.
+
+### 📊 Tracker v2, Community Wiki & Discord-Style Discussion (Fixes #5, Fixes #6, Fixes #7)
+- **Tracker v2 API Fixes & Redesign:** Fixed **ComicK HTTP 400** (`comic_types` repeated params), increased **AniList** timeout to `22s` with retry, added **Shikimori mirror fallback** for **MyAnimeList/Jikan**, added `Accept: application/vnd.api+json` for **Kitsu**, updated **Shikimori** to `shikimori.io`, rebuilt `YoMiTsu Tracker` with **Home | Updates | [Portal] | Sources (`AL/MAL/KT/SH/CK/MB/HC`) | Settings**, and added a global **`+YoMiTsu Track`** button across all detail pages.
+- **Wiki Grids, Full Dossier Cards & Community Wiki Creator:** Added categorized multi-wiki sections, styled dossier cards for `Biography`/`Abilities`/`Relations`, clickable full-text modals for truncated infobox fields (`Age`/`Debut`), and the **`+ Add/Start a Wiki`** creator publishing to **Community Wikis** with **26 modular creation pills**.
+- **Discord Discussion & External Comment Blocker:** Stripped Disqus/OneSignal/web-push comment widgets and blocked redirects in `HeadlessWebViewBridge` & `EpisodePlayerPage`; added recursive multi-level nested replies (`reply on a reply`) with in-app reply notifications, Discord-style `Photos`/`GIF`/`@Series` composer bar, **1 custom Discussion Group per user** (`Public`/`Private`), and **Google / Discord / Telegram** OAuth sign-in.
+
+### 🤖 Automated Discord CI Webhooks
+- Added `assets/branding/github_logo.png`, `scripts/notify_discord.py`, `.github/workflows/discord-commits.yml`, and the `notify-discord` job in `.github/workflows/release.yml` posting branded embeds (`#commits`, `#release`, `#changelog`) with the GitHub Octocat avatar and YoMiTsu icon thumbnail.
+
 ## [3.2.0] - 2026-12-26
 ### 🔧 Live Source Inspection & Verification Gate (`yomitsu-parsers` v3.2.0)
 - **Real DOM & Playwright Chromium Inspection:** Audited all **243 sources** live via `scripts/live_inspect_sources.py` and `scripts/verify_all_sources.py` — **175 live**, **1 slow**, **36 CF/verify**, **31 offline** (recovered 4 JS-rendered portals via Playwright: `animecube`, `chikarimoe`, `comicomoe`, `coolmic`; **0 offline drama sources**).

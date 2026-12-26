@@ -7,6 +7,7 @@ import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:xml/xml.dart';
 
+import '../../../core/net/headless_webview_bridge.dart';
 import '../../../domain/models/media_type.dart';
 import '../../../domain/models/scrape_result.dart';
 import '../anti_bot_http_client.dart';
@@ -78,6 +79,7 @@ class CatalogResult {
     this.challengeDetected = false,
     this.errorMessage,
     this.sourceUrl,
+    this.availableGenres = const [],
   });
 
   final List<CatalogEntry> entries;
@@ -86,6 +88,133 @@ class CatalogResult {
   final bool challengeDetected;
   final String? errorMessage;
   final String? sourceUrl;
+  final List<String> availableGenres;
+}
+
+/// Rejects social share widgets, external trackers, and standalone download links
+/// mistakenly captured by broad episode selectors (e.g. WowTopix / MyDonghua / OnlyKDrama).
+bool isSocialOrNonEpisodeLink(String href, String label) {
+  final lowUrl = href.toLowerCase();
+  final lowLabel = label.toLowerCase().trim();
+  if (lowUrl.isEmpty || lowUrl.startsWith('javascript:') || lowUrl.startsWith('mailto:')) {
+    return true;
+  }
+  const blockedUrlTokens = [
+    'facebook.com',
+    'fb.com',
+    'twitter.com',
+    'x.com/intent',
+    'intent/tweet',
+    'whatsapp',
+    't.me/',
+    'telegram.me',
+    'pinterest.com',
+    'reddit.com/submit',
+    'linkedin.com/share',
+    'tumblr.com/share',
+    'addtoany',
+    'sharer.php',
+    '/share?',
+    'disqus.com',
+    'onesignal.com',
+    'instagram.com',
+    'youtube.com/channel',
+  ];
+  if (blockedUrlTokens.any(lowUrl.contains)) return true;
+
+  const exactBadLabels = {
+    'facebook',
+    'twitter',
+    'whatsapp',
+    'telegram',
+    'pinterest',
+    'reddit',
+    'share',
+    'tweet',
+    'download',
+    'download now',
+    'next',
+    'prev',
+    'previous',
+    'home',
+    'comments',
+  };
+  if (exactBadLabels.contains(lowLabel)) return true;
+  if (lowLabel.startsWith('share on ') || lowLabel.startsWith('post on ')) return true;
+  return false;
+}
+
+/// Scrapes real website-specific genres/tags from catalog HTML so every source
+/// displays its own live tag list instead of hardcoded placeholder tags.
+List<String> extractSourceGenresFromHtml(String htmlBody) {
+  if (htmlBody.length < 120) return const [];
+  final doc = html_parser.parse(htmlBody);
+  final seen = <String>{};
+  final out = <String>[];
+  for (final el in doc.querySelectorAll(
+    '.genxed a, .genre a, .genres a, .filter-genre a, ul.filter li a, '
+    '.mgen a, .tag-links a, a[href*="/genre/"], a[href*="/genres/"], '
+    'select[name*="genre"] option, input[name="genre[]"] + label',
+  )) {
+    var t = el.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (t.isEmpty || t.length < 2 || t.length > 24) continue;
+    final low = t.toLowerCase();
+    if (low == 'all' || low == 'genres' || low == 'genre' || low == 'default' || low == 'any') {
+      continue;
+    }
+    if (RegExp(r'^\d+$').hasMatch(t)) continue;
+    if (seen.add(low)) out.add(t);
+    if (out.length >= 24) break;
+  }
+  return out;
+}
+
+/// Scrapes genuine related/recommended series from a detail page rather than
+/// showing dummy placeholder cards that reuse the current series cover.
+List<CatalogEntry> extractRelatedSeriesFromDoc(
+  dom.Document doc, {
+  required String baseUrl,
+  required String currentTitle,
+  required MediaType mediaType,
+  required String siteName,
+}) {
+  final out = <CatalogEntry>[];
+  final seen = <String>{baseUrl};
+  final lowCur = currentTitle.trim().toLowerCase();
+  final containers = doc.querySelectorAll(
+    '.related .bs, .related-anime .bs, .bixbox .listupd .bs, .related-series .item, '
+    '.related-posts article, .similar-manga .item, .recommend-list .item, '
+    '.listupd .bsx, #related-items .item',
+  );
+  for (final c in containers) {
+    final a = c.querySelector('a[href]');
+    if (a == null) continue;
+    final href = _resolveUrl(baseUrl, a.attributes['href']);
+    if (href.isEmpty || isSocialOrNonEpisodeLink(href, a.text) || !seen.add(href)) {
+      continue;
+    }
+    final titleEl = c.querySelector('.tt, .title, h2, h3, h4, .name');
+    final title = (titleEl?.text ?? a.attributes['title'] ?? a.text)
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    if (title.isEmpty || title.toLowerCase() == lowCur) continue;
+    final cover = HtmlImageExtractor.extractFirstFromContainer(c, baseUrl);
+    if (cover == null || cover.isEmpty) continue;
+    out.add(
+      CatalogEntry(
+        urlOrId: href,
+        canonicalId: href,
+        title: title,
+        subtitle: siteName,
+        coverUrl: cover,
+        mediaType: mediaType,
+        providerType: ProviderType.custom,
+        siteName: siteName,
+      ),
+    );
+    if (out.length >= 10) break;
+  }
+  return out;
 }
 
 bool _looksLikeChallenge(int statusCode, String body) {
@@ -735,11 +864,17 @@ class CatalogService {
       }
 
       // 5. Paginated HTML catalog fetching for QuickNovel / Kotatsu / AnimeStream sites
-      final template = (cleanQ.isNotEmpty && source.searchUrlTemplate != null)
+      var template = (cleanQ.isNotEmpty && source.searchUrlTemplate != null)
           ? source.searchUrlTemplate!
           : (sort == CatalogSort.latest && source.latestUrl != null
               ? source.latestUrl!
               : source.browseUrl);
+      // Ensure Popular/Latest toggle actually updates AnimeStream query order
+      if (cleanQ.isEmpty && source.engine == 'animestream' && template.contains('order=')) {
+        template = sort == CatalogSort.latest
+            ? template.replaceAll(RegExp(r'order=\w+'), 'order=update')
+            : template.replaceAll(RegExp(r'order=\w+'), 'order=popular');
+      }
       final targetUrl = _formatPageUrl(template, page, query: cleanQ);
       final uri = Uri.parse(targetUrl);
       final extra = source.engine == 'weebcentral'
@@ -750,22 +885,36 @@ class CatalogService {
           .get(uri, headers: _headersFor(targetUrl, extra: extra))
           .timeout(const Duration(seconds: 18));
 
-      if (isCloudflareChallengeResponse(
+      var htmlBody = HeadlessWebViewBridge.sanitizeExternalHtml(resp.body);
+      final isChallenge = isCloudflareChallengeResponse(
             statusCode: resp.statusCode,
             body: resp.body,
             headers: resp.headers,
           ) ||
-          _looksLikeChallenge(resp.statusCode, resp.body)) {
-        return CatalogResult(
-          entries: const [],
-          page: page,
-          challengeDetected: true,
-          errorMessage:
-              '${source.bannerTitle} requires interactive verification (HTTP ${resp.statusCode}). Tap "Verify in App" to unlock it.',
-          sourceUrl: targetUrl,
+          _looksLikeChallenge(resp.statusCode, resp.body);
+      final isSpaShell = resp.statusCode == 200 &&
+          htmlBody.length < 22000 &&
+          (source.id == 'donghuaworld' || source.id == 'onetouchtv');
+
+      if (isChallenge || isSpaShell) {
+        // Attempt silent background Cloudflare/JS solve (no manual Verify in App prompt!)
+        final solvedHtml = await HeadlessWebViewBridge.instance.solveAndFetchHtml(
+          targetUrl,
+          timeout: const Duration(seconds: 16),
         );
-      }
-      if (resp.statusCode != 200) {
+        if (solvedHtml != null && solvedHtml.length >= 400) {
+          htmlBody = solvedHtml;
+        } else if (isChallenge) {
+          return CatalogResult(
+            entries: const [],
+            page: page,
+            challengeDetected: true,
+            errorMessage:
+                '${source.bannerTitle} is still running background Cloudflare verification (HTTP ${resp.statusCode}). Tap Retry in a moment.',
+            sourceUrl: targetUrl,
+          );
+        }
+      } else if (resp.statusCode != 200) {
         return CatalogResult(
           entries: const [],
           page: page,
@@ -777,48 +926,49 @@ class CatalogService {
       List<CatalogEntry> entries;
       switch (source.engine) {
         case 'weebcentral':
-          entries = parseWeebCentralCatalogHtml(resp.body, targetUrl);
+          entries = parseWeebCentralCatalogHtml(htmlBody, targetUrl);
         case 'wuxiaclick':
-          entries = parseWuxiaClickCatalogHtml(resp.body, targetUrl);
+          entries = parseWuxiaClickCatalogHtml(htmlBody, targetUrl);
         case 'novelbuddy':
         case 'wtrlab':
           entries = parseNextDataNovelCatalog(
-            resp.body,
+            htmlBody,
             targetUrl,
             source.bannerTitle,
           );
           if (entries.isEmpty) {
-            entries = parseGenericHtmlCatalog(resp.body, targetUrl, source);
+            entries = parseGenericHtmlCatalog(htmlBody, targetUrl, source);
           }
         case 'animestream':
           entries = parseAnimeStreamCatalogHtml(
-            resp.body,
+            htmlBody,
             targetUrl,
             source.bannerTitle,
             source.mediaType,
           );
           if (entries.isEmpty) {
-            entries = parseGenericHtmlCatalog(resp.body, targetUrl, source);
+            entries = parseGenericHtmlCatalog(htmlBody, targetUrl, source);
           }
         case 'novelfull_family':
           entries = parseNovelFullFamilyCatalogHtml(
-            resp.body,
+            htmlBody,
             targetUrl,
             source.bannerTitle,
           );
           if (entries.isEmpty) {
-            entries = parseGenericHtmlCatalog(resp.body, targetUrl, source);
+            entries = parseGenericHtmlCatalog(htmlBody, targetUrl, source);
           }
         case 'freewebnovel':
-          entries = parseFreeWebNovelCatalogHtml(resp.body, targetUrl);
+          entries = parseFreeWebNovelCatalogHtml(htmlBody, targetUrl);
           if (entries.isEmpty) {
-            entries = parseGenericHtmlCatalog(resp.body, targetUrl, source);
+            entries = parseGenericHtmlCatalog(htmlBody, targetUrl, source);
           }
         default:
           entries = source.id == 'royalroad'
-              ? parseRoyalRoadCatalogHtml(resp.body, targetUrl)
-              : parseGenericHtmlCatalog(resp.body, targetUrl, source);
+              ? parseRoyalRoadCatalogHtml(htmlBody, targetUrl)
+              : parseGenericHtmlCatalog(htmlBody, targetUrl, source);
       }
+      final availableGenres = extractSourceGenresFromHtml(htmlBody);
 
       if (entries.isEmpty && source.id == 'qidian') {
         final regex = RegExp(r'/book/(\d{6,})');
@@ -861,6 +1011,7 @@ class CatalogService {
         hasMore: supportsPaging && entries.length >= 8,
         page: page,
         sourceUrl: targetUrl,
+        availableGenres: availableGenres,
       );
     } catch (exc) {
       return CatalogResult(
@@ -1212,23 +1363,71 @@ class CatalogService {
         }
       }
 
-      // Direct HTML chapter/episode fallback
+      // Strict tiered HTML chapter/episode extraction: stop at the FIRST selector
+      // tier that matches so sidebar/latest episodes & social buttons NEVER mix in!
       if (chapters.isEmpty) {
-        final seen = <String>{};
-        for (final a in doc.querySelectorAll(
-          '.eplister ul li a[href], .eplister li a[href], #chapterlist li a[href], ul.list-chapter a[href], .chapters a[href], li.wp-manga-chapter a[href], a[href*="chapter"], a[href*="episode"]',
-        )) {
-          final href = _resolveUrl(entry.urlOrId, a.attributes['href']);
-          final label = a.text.replaceAll(RegExp(r'\s+'), ' ').trim();
-          if (href.isEmpty ||
-              label.isEmpty ||
-              href == entry.urlOrId ||
-              !seen.add(href)) {
-            continue;
+        final seriesHost = Uri.tryParse(entry.urlOrId)?.host.toLowerCase() ?? '';
+        final slugParts = (Uri.tryParse(entry.urlOrId)?.pathSegments ?? const [])
+            .where((s) => s.isNotEmpty && s != 'anime' && s != 'drama' && s != 'series' && s != 'show' && s != 'novel')
+            .toList();
+        final seriesSlug = slugParts.isNotEmpty ? slugParts.last.toLowerCase().replaceAll('.html', '') : '';
+
+        const tieredSelectors = [
+          '.eplister ul li a[href]',
+          '.eplister li a[href]',
+          '.episodelist ul li a[href]',
+          '.episodelist a[href]',
+          '.episode-list a[href]',
+          'ul.all-episode a[href]',
+          '#chapterlist li a[href]',
+          'ul.list-chapter a[href]',
+          'li.wp-manga-chapter a[href]',
+          '.episodes a[href]',
+          '.chapters a[href]',
+          'main a[href*="episode"], article a[href*="episode"], .content a[href*="episode"], main a[href*="chapter"], article a[href*="chapter"]',
+        ];
+
+        for (final selector in tieredSelectors) {
+          final seen = <String>{};
+          final tierHits = <SeriesTocChapter>[];
+          for (final a in doc.querySelectorAll(selector)) {
+            final href = _resolveUrl(entry.urlOrId, a.attributes['href']);
+            final label = a.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+            if (href.isEmpty ||
+                label.isEmpty ||
+                href == entry.urlOrId ||
+                isSocialOrNonEpisodeLink(href, label) ||
+                !seen.add(href)) {
+              continue;
+            }
+            final linkHost = Uri.tryParse(href)?.host.toLowerCase() ?? '';
+            if (seriesHost.isNotEmpty && linkHost.isNotEmpty && linkHost != seriesHost) {
+              continue;
+            }
+            tierHits.add(SeriesTocChapter(title: label, url: href));
           }
-          chapters.add(SeriesTocChapter(title: label, url: href));
+          if (tierHits.isNotEmpty) {
+            // If series slug is present and a subset matches the series slug (preventing cross-series mixing on LmAnime / ChikiAnimation / Donghua4K), keep that subset!
+            if (seriesSlug.length >= 4 && tierHits.length > 1) {
+              final slugMatched = tierHits
+                  .where((c) => c.url.toLowerCase().contains(seriesSlug))
+                  .toList();
+              chapters = slugMatched.isNotEmpty ? slugMatched : tierHits;
+            } else {
+              chapters = tierHits;
+            }
+            break;
+          }
         }
       }
+
+      final related = extractRelatedSeriesFromDoc(
+        doc,
+        baseUrl: entry.urlOrId,
+        currentTitle: title.isNotEmpty ? title : entry.title,
+        mediaType: entry.mediaType,
+        siteName: source.bannerTitle,
+      );
 
       return SeriesDetailPayload(
         title: title.isNotEmpty ? title : entry.title,
@@ -1239,6 +1438,7 @@ class CatalogService {
         coverUrl: cover,
         genres: genres,
         chapters: chapters,
+        related: related,
       );
     } catch (_) {
       return SeriesDetailPayload(
@@ -1459,6 +1659,41 @@ class CatalogService {
         ),
       ];
     }
+    // KissKH API real `.m3u8`/`.mp4` stream resolver (fixes passing drama page URL as video source!)
+    if (url.toLowerCase().contains('kisskh.')) {
+      final epId = RegExp(r'[?&]ep=(\d+)').firstMatch(url)?.group(1);
+      if (epId != null) {
+        for (final host in const ['kisskh.is', 'kisskh.co', 'kisskh.org']) {
+          try {
+            final apiUri = Uri.parse(
+              'https://$host/api/DramaList/Episode/$epId.png?err=false&ts=&time=',
+            );
+            final resp = await _client
+                .get(apiUri, headers: _headersFor('https://$host/'))
+                .timeout(const Duration(seconds: 12));
+            if (resp.statusCode == 200 && resp.body.trim().startsWith('{')) {
+              final data = jsonDecode(resp.body) as Map<String, Object?>;
+              final videoUrl = (data['Video'] ?? data['video'] ?? '').toString().trim();
+              if (videoUrl.startsWith('http')) {
+                return [
+                  VideoStreamSource(
+                    label: 'KissKH Direct HD',
+                    url: videoUrl,
+                    isDirectStream: RegExp(r'\.(m3u8|mp4)(\?|$)', caseSensitive: false)
+                        .hasMatch(videoUrl),
+                    headers: {
+                      'Referer': 'https://$host/',
+                      'Origin': 'https://$host',
+                      'User-Agent': kDefaultChromeUserAgent,
+                    },
+                  ),
+                ];
+              }
+            }
+          } catch (_) {}
+        }
+      }
+    }
     final parsedUri = Uri.tryParse(url);
     if (parsedUri != null &&
         (parsedUri.scheme == 'http' || parsedUri.scheme == 'https')) {
@@ -1467,7 +1702,10 @@ class CatalogService {
             .get(parsedUri, headers: _headersFor(url))
             .timeout(const Duration(seconds: 18));
         if (resp.statusCode == 200) {
-          return parseVideoStreamsHtml(resp.body, url);
+          return parseVideoStreamsHtml(
+            HeadlessWebViewBridge.sanitizeExternalHtml(resp.body),
+            url,
+          );
         }
       } catch (_) {}
     }

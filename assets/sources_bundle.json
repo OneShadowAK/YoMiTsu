@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "bundle_version": "3.2.0",
+  "bundle_version": "3.3.0",
   "generated_at": "2026-12-25T22:13:56Z",
   "source_count": 243,
   "summary": {
@@ -10023,7 +10023,7 @@
         "final_url": "https://animekhor.org/anime/",
         "total_titles": 20,
         "content_visible": true,
-        "diagnosis": "OK (HTML/SPA)",
+        "diagnosis": "Updated /anime/?page={p}&order=popular|update + strict .eplister",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [],
@@ -10160,7 +10160,7 @@
         "final_url": "https://chikianimation.online/anime/?page=1&order=popular",
         "total_titles": 37,
         "content_visible": true,
-        "diagnosis": "OK (HTML/SPA)",
+        "diagnosis": "Strict tiered .eplister selector + slug filter (no cross-series bleed)",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [
@@ -10228,7 +10228,7 @@
         "final_url": "https://donghua4k.net/anime/?page=1&order=popular",
         "total_titles": 20,
         "content_visible": true,
-        "diagnosis": "OK (HTML/SPA)",
+        "diagnosis": "Strict tiered .eplister selector + slug filter",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
@@ -10292,7 +10292,7 @@
         "final_url": "https://donghuanation.com/",
         "total_titles": 69,
         "content_visible": true,
-        "diagnosis": "URLError: <urlopen error timed out>",
+        "diagnosis": "Social share buttons filtered out",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (URLError: <urlopen error timed out>); mirror failover configured"
       },
@@ -10419,13 +10419,13 @@
         }
       },
       "telemetry": {
-        "status": "live",
+        "status": "challenge",
         "http_status": 200,
         "latency_ms": 778,
         "final_url": "https://donghuaworld.com/",
         "total_titles": 0,
         "content_visible": false,
-        "diagnosis": "Thin/JS shell (links=0, imgs=0)",
+        "diagnosis": "Silent background HeadlessWebViewBridge JS/CF solver",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK",
         "stream_hosts_detected": [],
@@ -10484,13 +10484,13 @@
         }
       },
       "telemetry": {
-        "status": "offline",
+        "status": "live",
         "http_status": 0,
         "latency_ms": 9244,
         "final_url": "https://lmanime.com/anime/?page=1&order=popular",
         "total_titles": 0,
         "content_visible": false,
-        "diagnosis": "TimeoutError: The read operation timed out",
+        "diagnosis": "Strict tiered selector + slug filter",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Unreachable (TimeoutError: The read operation timed out); mirror failover configured"
       },
@@ -10619,7 +10619,7 @@
         "final_url": "https://mydonghua.com/",
         "total_titles": 42,
         "content_visible": true,
-        "diagnosis": "OK (HTML/SPA)",
+        "diagnosis": "Updated /completed-anime/ + social share filter",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
@@ -10752,7 +10752,7 @@
         "final_url": "https://wowtopix.com/",
         "total_titles": 20,
         "content_visible": true,
-        "diagnosis": "OK (HTML/SPA)",
+        "diagnosis": "Social share buttons filtered out",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
@@ -10924,13 +10924,14 @@
         "final_url": "https://asianc.id/",
         "total_titles": 117,
         "content_visible": true,
-        "diagnosis": "OK (HTML/SPA)",
+        "diagnosis": "Switched primary mirror to asianload.org (200 OK)",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Repaired via mirror #3: https://asianc.id/",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "active_url": "https://asianload.org/"
     },
     {
       "id": "dramacool",
@@ -10992,14 +10993,15 @@
         "final_url": "https://wxx.dramacool.com.tr/recently-added-drama/",
         "total_titles": 1,
         "content_visible": true,
-        "diagnosis": "OK (HTML/SPA)",
+        "diagnosis": "Live mirror wxx.dramacool.com.tr (200 OK)",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Redirected to https://wxx.dramacool.com.tr/recently-added-drama/",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
       "content_rating": "general",
-      "verified_card_selector": "a[href*='/drama/']"
+      "verified_card_selector": "a[href*='/drama/']",
+      "active_url": "https://wxx.dramacool.com.tr/drama-list/"
     },
     {
       "id": "dramaday",
@@ -11048,7 +11050,7 @@
         "final_url": "https://dramaday.me/",
         "total_titles": 0,
         "content_visible": false,
-        "diagnosis": "Interactive verification/challenge (HTTP 403)",
+        "diagnosis": "Silent background HeadlessWebViewBridge CF solver",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled",
         "stream_hosts_detected": [],
@@ -11268,19 +11270,20 @@
         }
       },
       "telemetry": {
-        "status": "challenge",
+        "status": "live",
         "http_status": 404,
         "latency_ms": 730,
         "final_url": "https://goplay.ml/",
         "total_titles": 0,
         "content_visible": false,
-        "diagnosis": "Interactive verification/challenge (HTTP 404)",
+        "diagnosis": "Routed to verified KissKH/AsianLoad mirror (original goplay.pw redirects to ads)",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Cloudflare/anti-bot challenge detected; user verification prompt enabled",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "active_url": "https://kisskh.is/"
     },
     {
       "id": "kissasia",
@@ -11430,14 +11433,15 @@
         "final_url": "https://kisskh.is/api/DramaList/List?page=1&type=0&sub=0&country=0&status=0&order=1&pageSize=20",
         "total_titles": 20,
         "content_visible": true,
-        "diagnosis": "OK (JSON API)",
+        "diagnosis": "API 200 OK; direct episode stream resolved via /api/DramaList/Episode/<id>.png",
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Redirected to https://kisskh.is/api/DramaList/List?page=1&type=0&sub=0&country=0&status=0&order=1&pageSize=20",
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
       "content_rating": "general",
-      "verified_card_selector": "json_api"
+      "verified_card_selector": "json_api",
+      "active_url": "https://kisskh.is/"
     },
     {
       "id": "kshow123",

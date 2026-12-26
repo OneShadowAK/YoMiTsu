@@ -256,22 +256,36 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     );
   }
 
-  /// Zero-gap N+5 lookahead image pre-decoder.
+  /// Strict sequential preload queue (`current -> current+1 -> current+2...`)
+  /// so pages always decode in reading order without jumping ahead.
+  bool _preloadBusy = false;
+  int _lastWebtoonHistoryBucket = -1;
+
   void _precacheAhead(int startIndex, {int count = 5}) {
-    if (!mounted || _pages.imageUrls.isEmpty) return;
-    final end = (startIndex + count).clamp(0, _pages.imageUrls.length);
-    for (var i = startIndex; i < end; i++) {
-      final u = _pages.imageUrls[i];
-      if (!u.startsWith('http') || !_precachedUrls.add(u)) continue;
-      unawaited(
-        precacheImage(
-          NetworkImage(
-            u,
-            headers: buildRefererImageHeaders(u, sourceUrl: _currentUrl),
-          ),
-          context,
-        ).catchError((_) {}),
-      );
+    if (_preloadBusy || !mounted || _pages.imageUrls.isEmpty) return;
+    _preloadBusy = true;
+    unawaited(_runSequentialPreload(startIndex, count));
+  }
+
+  Future<void> _runSequentialPreload(int startIndex, int count) async {
+    try {
+      final end = (startIndex + count).clamp(0, _pages.imageUrls.length);
+      for (var i = startIndex; i < end; i++) {
+        if (!mounted) break;
+        final u = _pages.imageUrls[i];
+        if (!u.startsWith('http') || !_precachedUrls.add(u)) continue;
+        try {
+          await precacheImage(
+            NetworkImage(
+              u,
+              headers: buildRefererImageHeaders(u, sourceUrl: _currentUrl),
+            ),
+            context,
+          );
+        } catch (_) {}
+      }
+    } finally {
+      _preloadBusy = false;
     }
   }
 
@@ -1306,6 +1320,13 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                                     if (_readMode != ComicReadMode.webtoon &&
                                         _pageCtrl.hasClients) {
                                       _pageCtrl.jumpToPage(target);
+                                    } else if (_readMode == ComicReadMode.webtoon &&
+                                        _webtoonScrollCtrl.hasClients &&
+                                        _webtoonScrollCtrl.position.maxScrollExtent > 0) {
+                                      final ratio = target / maxPage;
+                                      _webtoonScrollCtrl.jumpTo(
+                                        ratio * _webtoonScrollCtrl.position.maxScrollExtent,
+                                      );
                                     }
                                   }
                                 : null,
@@ -1536,11 +1557,39 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   }
 
   void _onWebtoonScroll() {
-    if (!_seamlessNextChapter || _appendingNext || _loading) return;
-    if (_readMode != ComicReadMode.webtoon || !_webtoonScrollCtrl.hasClients) return;
+    if (_readMode != ComicReadMode.webtoon || !_webtoonScrollCtrl.hasClients || _loading) {
+      return;
+    }
     final pos = _webtoonScrollCtrl.position;
-    if (pos.maxScrollExtent > 0 && pos.pixels >= pos.maxScrollExtent * 0.80) {
-      unawaited(_appendNextWebtoonChapter());
+    if (pos.maxScrollExtent > 0) {
+      final frac = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
+      final totalPages = _pages.imageUrls.isNotEmpty ? _pages.imageUrls.length : 1;
+      final estPage = (frac * (totalPages - 1)).round().clamp(0, totalPages - 1);
+      if (estPage != _pageIndex && mounted) {
+        setState(() => _pageIndex = estPage);
+      }
+      final pct = frac * 100.0;
+      final bucket = (pct / 10).floor();
+      if (bucket != _lastWebtoonHistoryBucket) {
+        _lastWebtoonHistoryBucket = bucket;
+        unawaited(
+          widget.viewModel.recordHistory(
+            seriesKey: widget.seriesKey,
+            sourceId: widget.sourceId,
+            mediaType: MediaType.comic,
+            seriesTitle: widget.seriesTitle,
+            translatedSeriesTitle: widget.translatedSeriesTitle,
+            coverUrl: widget.coverUrl,
+            seriesUrl: widget.seriesUrl,
+            itemTitle: _currentTitle,
+            itemUrl: _currentUrl,
+            progressPercent: pct.clamp(1.0, 100.0),
+          ),
+        );
+      }
+      if (_seamlessNextChapter && !_appendingNext && frac >= 0.80) {
+        unawaited(_appendNextWebtoonChapter());
+      }
     }
   }
 

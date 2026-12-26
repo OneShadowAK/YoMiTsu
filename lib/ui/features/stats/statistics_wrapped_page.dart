@@ -66,15 +66,46 @@ class _StatisticsWrappedPageState extends State<StatisticsWrappedPage> {
 
   Future<void> _load() async {
     setState(() => _loading = true);
-    final snap = await widget.viewModel.loadStatistics(
-      _period,
-      filterTypes: _filterSet,
-    );
-    if (!mounted) return;
-    setState(() {
-      _snapshot = snap;
-      _loading = false;
-    });
+    try {
+      final snap = await widget.viewModel
+          .loadStatistics(
+            _period,
+            filterTypes: _filterSet,
+          )
+          .timeout(const Duration(seconds: 8));
+      if (!mounted) return;
+      setState(() {
+        _snapshot = snap;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _snapshot ??= ReadingStatisticsSnapshot(
+          period: _period,
+          totalSeconds: 0,
+          previousPeriodSeconds: 0,
+          totalPages: 0,
+          totalChapters: 0,
+          totalEpisodes: 0,
+          uniqueSeriesCount: 0,
+          uniqueSourcesCount: 0,
+          sessionCount: 0,
+          currentStreakDays: 0,
+          bestStreakDays: 0,
+          last7DaysStreakMask: const [false, false, false, false, false, false, false],
+          last7Days: const [],
+          peakDayLabel: '—',
+          topSeries: const [],
+          mediaBreakdown: const {},
+          rankTitle: 'Novice Reader',
+          rankLevel: 1,
+          xpProgress: 0.0,
+          readerType: 'Explorer',
+        );
+        _loading = false;
+      });
+    }
   }
 
   void _openWrappedStory(ReadingStatisticsSnapshot snap) {

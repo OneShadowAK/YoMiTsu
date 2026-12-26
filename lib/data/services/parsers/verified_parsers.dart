@@ -36,6 +36,7 @@ class SeriesDetailPayload {
     this.coverUrl,
     this.genres = const [],
     this.chapters = const [],
+    this.related = const [],
   });
 
   final String title;
@@ -47,6 +48,7 @@ class SeriesDetailPayload {
   final String? coverUrl;
   final List<String> genres;
   final List<SeriesTocChapter> chapters;
+  final List<CatalogEntry> related;
 }
 
 @immutable

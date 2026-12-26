@@ -21,7 +21,7 @@ void callbackDispatcher() {
     WidgetsFlutterBinding.ensureInitialized();
     DartPluginRegistrant.ensureInitialized();
 
-    final db = LocalDatabaseService();
+    final db = LocalDatabaseService(singleInstance: false);
     final scraper = UniversalScraperService();
     final notifications = NotificationService();
     final updates = AppUpdateService();

@@ -1,9 +1,9 @@
 <div align="center">
-  <img src="assets/images/yomitsu_v3_banner.png" width="100%" alt="YoMiTsu v3.2.0 — The Ultimate Unified Media Adventure" />
+  <img src="assets/images/yomitsu_v3_banner.png" width="100%" alt="YoMiTsu v3.3.0 — The Ultimate Unified Media Adventure" />
   <br />
   <br />
   <img src="assets/images/yomitsu_logo.png" width="112" height="112" alt="YoMiTsu (ヨミツ) Mascot" />
-  <h1>YoMiTsu (ヨミツ) v3.2.0</h1>
+  <h1>YoMiTsu (ヨミツ) v3.3.0</h1>
   <h3><em>READ • WATCH • TRANSLATE • TRACK • CREATE</em></h3>
   <p>
     <strong>A hybrid Flutter + Rust cross-platform universe for Novels, Comics, Anime, Donghua, and Asian Live-Action Drama — featuring 7 Portal Worlds (including <em>YoMiTsu Tracker</em>), 25 Themes, 18 Ambient Background Animations, Brave <code>adblock-rust</code> Shields, 100+ language live translation, Wiki &amp; Guild chat, and a hidden 7-tap Creator CMS.</strong>
@@ -92,7 +92,7 @@ Reach any world anytime via the **Animated Circular Portal** at the center of th
 
 ---
 
-## 📦 Download `v3.2.0` & Installation
+## 📦 Download `v3.3.0` & Installation
 
 | Platform | Artifact | Install Notes |
 | :--- | :--- | :--- |
@@ -110,6 +110,20 @@ Download from [**YoMiTsu Releases**](https://github.com/YoMitsuApp/YoMiTsu/relea
 cd rust && cargo test --no-fail-fast
 cd .. && flutter pub get && flutter analyze && flutter test
 flutter build linux --release   # or apk / windows / macos / ios --no-codesign
+```
+
+---
+
+## 🔔 Automated Discord CI Webhooks
+
+Configure these optional repository secrets in GitHub (**Settings → Secrets and variables → Actions**) to receive branded GitHub-logo embeds in Discord:
+- `DISCORD_COMMITS_WEBHOOK` — posts pushes to `main` (`#commits`)
+- `DISCORD_RELEASE_WEBHOOK` — posts live multi-platform release links & sizes (`#release`)
+- `DISCORD_CHANGELOG_WEBHOOK` — posts the latest `CHANGELOG.md` section (`#changelog`)
+
+Test manually anytime via:
+```bash
+gh workflow run discord-commits.yml --repo YoMitsuApp/YoMiTsu -f test_mode=all
 ```
 
 ---

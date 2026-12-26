@@ -18,6 +18,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "3.3.0",
+          "buildVersion": "13",
+          "date": "2026-12-26",
+          "localizedDescription": "YoMiTsu v3.3.0 — Repaired Donghua & Drama sources + KissKH direct stream resolver, silent background Cloudflare bypass, panel-scoped History/Feed, Reading Statistics deadlock fix, persistent Favorites + real source Related Series + dynamic source-specific illustrated tags, sequential Comic page preloading + live progress sync, TTS Headphone Settings drawer (System/Sherpa-ONNX, voices, rate/pitch, word highlighting), chunked Novel/Comic translation, Tracker v2 (AL/MAL/KT/SH/CK/MB/HC + global +YoMiTsu Track), categorized multi-Wiki grids + Community Wiki creator (26 modular pills), Discord-style Discussion (Photos/GIF/@Series/groups/OAuth/nested replies), external comment/push script blocking, and automated GitHub-logo Discord CI webhooks.",
+          "downloadURL": "https://github.com/YoMitsuApp/YoMiTsu/releases/download/v3.3.0/yomitsu-ios-unsigned.ipa",
+          "size": 0,
+          "minOSVersion": "13.0"
+        },
+        {
           "version": "3.2.0",
           "buildVersion": "12",
           "date": "2026-12-26",

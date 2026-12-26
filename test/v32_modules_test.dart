@@ -212,7 +212,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('YoMiTsu Comic'), findsOneWidget);
-      expect(find.text('v3.2.0'), findsWidgets);
+      expect(find.text('v3.3.0'), findsWidgets);
     });
   });
 }

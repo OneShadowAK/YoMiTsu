@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'community_wiki_creator.dart';
+
 class SavedWikiSite {
   const SavedWikiSite({required this.name, required this.baseUrl});
   final String name;
@@ -278,6 +280,7 @@ class _WikiBrowserTabState extends State<WikiBrowserTab> {
   void initState() {
     super.initState();
     _loadPersisted();
+    CommunityWikiStore.instance.ensureLoaded();
     if (widget.initialQuery != null && widget.initialQuery!.isNotEmpty) {
       _searchCtrl.text = widget.initialQuery!;
       _runSearch();
@@ -646,11 +649,150 @@ class _WikiBrowserTabState extends State<WikiBrowserTab> {
                           },
                         ))
                   : (_results.isEmpty
-                      ? const Center(
-                          child: Text(
-                            'Uses MediaWiki Action API (`opensearch` + `parse`) for fast,\nad-free dark-mode wiki reading and offline bookmarking.',
-                            textAlign: TextAlign.center,
-                          ),
+                      ? ListenableBuilder(
+                          listenable: CommunityWikiStore.instance,
+                          builder: (context, _) {
+                            final cw = CommunityWikiStore.instance.wikis;
+                            return ListView(
+                              padding: const EdgeInsets.only(bottom: 84),
+                              children: [
+                                if (cw.isNotEmpty) ...[
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 6),
+                                    child: Text(
+                                      'Community Wikis',
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFFFFE29A),
+                                      ),
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    height: 150,
+                                    child: ListView.separated(
+                                      scrollDirection: Axis.horizontal,
+                                      itemCount: cw.length,
+                                      separatorBuilder: (_, _) => const SizedBox(width: 10),
+                                      itemBuilder: (_, idx) {
+                                        final wiki = cw[idx];
+                                        return InkWell(
+                                          borderRadius: BorderRadius.circular(14),
+                                          onTap: () => Navigator.push(
+                                            context,
+                                            MaterialPageRoute<void>(
+                                              builder: (_) => CommunityWikiDetailPage(wikiId: wiki.id),
+                                            ),
+                                          ),
+                                          child: Container(
+                                            width: 140,
+                                            padding: const EdgeInsets.all(10),
+                                            decoration: BoxDecoration(
+                                              borderRadius: BorderRadius.circular(14),
+                                              color: const Color(0xFF141A2B),
+                                              border: Border.all(
+                                                color: const Color(0xFFE8C068).withValues(alpha: 0.45),
+                                              ),
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              mainAxisAlignment: MainAxisAlignment.end,
+                                              children: [
+                                                const Icon(Icons.public_rounded, color: Color(0xFFFFE29A)),
+                                                const Spacer(),
+                                                Text(
+                                                  wiki.title,
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                                                ),
+                                                Text(
+                                                  '${wiki.entries.length} card(s)',
+                                                  style: const TextStyle(fontSize: 10.5, color: Color(0xFF00E5FF)),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(height: 12),
+                                ],
+                                // Categorized Multi-Wiki Character Grids
+                                for (var wi = 0; wi < _wikis.length; wi++) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 6),
+                                    child: Row(
+                                      children: [
+                                        Text(
+                                          _wikis[wi].name,
+                                          style: const TextStyle(
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                        const Spacer(),
+                                        TextButton(
+                                          onPressed: () {
+                                            setState(() => _selectedWikiIdx = wi);
+                                            _searchCtrl.text = _wikis[wi].name.split(' ').first;
+                                            _runSearch();
+                                          },
+                                          child: const Text('Browse'),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    height: 82,
+                                    child: ListView(
+                                      scrollDirection: Axis.horizontal,
+                                      children: [
+                                        for (final topic in _quickTopicsFor(_wikis[wi].name))
+                                          Padding(
+                                            padding: const EdgeInsets.only(right: 8),
+                                            child: InkWell(
+                                              borderRadius: BorderRadius.circular(14),
+                                              onTap: () {
+                                                setState(() => _selectedWikiIdx = wi);
+                                                _searchCtrl.text = topic;
+                                                _runSearch();
+                                              },
+                                              child: Container(
+                                                width: 128,
+                                                padding: const EdgeInsets.all(10),
+                                                decoration: BoxDecoration(
+                                                  borderRadius: BorderRadius.circular(14),
+                                                  gradient: const LinearGradient(
+                                                    colors: [Color(0xFF1A2238), Color(0xFF111624)],
+                                                  ),
+                                                  border: Border.all(color: Colors.white12),
+                                                ),
+                                                child: Column(
+                                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                                  mainAxisAlignment: MainAxisAlignment.center,
+                                                  children: [
+                                                    const Icon(Icons.person_search_rounded, size: 18, color: Color(0xFF00E5FF)),
+                                                    const SizedBox(height: 6),
+                                                    Text(
+                                                      topic,
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            );
+                          },
                         )
                       : ListView.builder(
                           itemCount: _results.length,
@@ -682,7 +824,37 @@ class _WikiBrowserTabState extends State<WikiBrowserTab> {
           ],
         ),
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('wiki_create_community_fab'),
+        onPressed: () async {
+          final created = await showCreateCommunityWikiDialog(context);
+          if (created != null && context.mounted) {
+            Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => CommunityWikiDetailPage(wikiId: created.id),
+              ),
+            );
+          }
+        },
+        icon: const Icon(Icons.add_circle_outline_rounded),
+        label: const Text('+ Add/Start a Wiki'),
+      ),
     );
+  }
+
+  List<String> _quickTopicsFor(String wikiName) {
+    final low = wikiName.toLowerCase();
+    if (low.contains('martial')) {
+      return const ['Lin Ming', 'Mu Qianyu', 'Sheng Mei', 'Cultivation'];
+    }
+    if (low.contains('mysteries')) {
+      return const ['Klein Moretti', 'Audrey Hall', 'Amon', 'Pathways'];
+    }
+    if (low.contains('solo')) {
+      return const ['Sung Jinwoo', 'Cha Hae-In', 'Shadow Army'];
+    }
+    return const ['Main Character', 'Abilities', 'Power System', 'World'];
   }
 }
 
@@ -747,8 +919,14 @@ class _WikiDossierPageState extends State<_WikiDossierPage>
             ),
           );
         }
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
+        return Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            color: const Color(0xFF131929),
+            border: Border.all(color: Colors.white12),
+          ),
           child: SelectableText(
             b,
             style: const TextStyle(
@@ -914,41 +1092,57 @@ class _WikiDossierPageState extends State<_WikiDossierPage>
                     itemCount: d.stats.length > 6 ? 6 : d.stats.length,
                     itemBuilder: (_, idx) {
                       final s = d.stats[idx];
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(10),
-                          color: Colors.white.withValues(alpha: 0.05),
-                          border: Border.all(color: Colors.white12),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              s.label.toUpperCase(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white54,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => showDialog<void>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: Text(s.label),
+                            content: SelectableText(s.value),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text('Close'),
                               ),
-                            ),
-                            Text(
-                              s.value,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
+                            ],
+                          ),
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            color: Colors.white.withValues(alpha: 0.05),
+                            border: Border.all(color: Colors.white12),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                s.label.toUpperCase(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white54,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
-                            ),
-                          ],
+                              Text(
+                                s.value,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     },

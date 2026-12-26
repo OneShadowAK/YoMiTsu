@@ -12,6 +12,7 @@ import '../../core/theme/yomitsu_themes.dart';
 import '../../data/services/catalogs/source_registry.dart';
 import '../../domain/models/media_type.dart';
 import '../../domain/models/novel.dart';
+import '../../domain/models/scrape_result.dart';
 import '../../ui/core/cover_image.dart';
 import '../../ui/features/stats/statistics_wrapped_page.dart';
 import '../../ui/features/tracker/view_models/tracker_view_model.dart';
@@ -212,11 +213,34 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
           ),
         ),
       );
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open "$title". Try browsing Sources.')),
-      );
+      return;
     }
+    // Always fall back to CatalogSeriesDetailPage so tapping ANY Home card opens cleanly!
+    final fallbackSrc = kBuiltInSources.firstWhere(
+      (s) =>
+          (cleanUrl.isNotEmpty &&
+              s.browseUrl.isNotEmpty &&
+              Uri.tryParse(s.browseUrl)?.host == Uri.tryParse(cleanUrl)?.host) ||
+          widget.world.acceptsSource(s, hideAdult: SecurityGatekeeper.instance.hide18Content),
+      orElse: () => kBuiltInSources.first,
+    );
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => CatalogSeriesDetailPage(
+          source: fallbackSrc,
+          entry: CatalogEntry(
+            urlOrId: cleanUrl.isNotEmpty ? cleanUrl : fallbackSrc.browseUrl,
+            canonicalId: cleanUrl.isNotEmpty ? cleanUrl : title,
+            title: title,
+            mediaType: mediaType,
+            providerType: ProviderType.custom,
+            siteName: fallbackSrc.bannerTitle,
+          ),
+          viewModel: widget.viewModel,
+        ),
+      ),
+    );
   }
 
   Future<void> _refreshHomeFeed({bool force = false}) async {
@@ -308,8 +332,8 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
         final body = switch (_tabIdx) {
           0 => _buildWorldHome(worldNovels),
           1 => _buildWorldSources(hideAdult, q),
-          2 => HistoryTab(viewModel: widget.viewModel),
-          3 => ReleasesTab(viewModel: widget.viewModel),
+          2 => HistoryTab(viewModel: widget.viewModel, worldScope: w),
+          3 => ReleasesTab(viewModel: widget.viewModel, worldScope: w),
           4 => StatisticsWrappedPage(viewModel: widget.viewModel),
           _ => _buildPanelSettings(),
         };
@@ -1634,7 +1658,7 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
           icon: Icons.system_update_rounded,
           accent: const Color(0xFF10B981),
           title: 'Check for Updates',
-          subtitle: 'YoMiTsu v3.2.0 • GitHub Releases & changelog',
+          subtitle: 'YoMiTsu v3.3.0 • GitHub Releases & changelog',
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute<void>(builder: (_) => const CheckForUpdatesPage()),

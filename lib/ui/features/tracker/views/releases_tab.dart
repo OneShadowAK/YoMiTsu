@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../data/services/system_bridge.dart';
 import '../../../../domain/models/chapter_release.dart';
 import '../../../../domain/models/media_type.dart';
+import '../../../../features/portal/media_world_kind.dart';
 import '../../../core/app_theme.dart';
 import '../../../core/referer_network_image.dart';
 import '../view_models/tracker_view_model.dart';
@@ -25,9 +26,10 @@ enum UpdatesViewMode {
 /// category filter chips respecting `hideAdultSources`, and a rich detail modal
 /// sheet on tap with cover poster, release info, and direct Read/Watch launch.
 class ReleasesTab extends StatefulWidget {
-  const ReleasesTab({super.key, required this.viewModel});
+  const ReleasesTab({super.key, required this.viewModel, this.worldScope});
 
   final TrackerViewModel viewModel;
+  final MediaWorldKind? worldScope;
 
   @override
   State<ReleasesTab> createState() => _ReleasesTabState();
@@ -273,11 +275,14 @@ class _ReleasesTabState extends State<ReleasesTab> {
     final statusFilter = vm.releaseStatusFilter;
     final hideAdult = vm.settings.hideAdultSources;
 
+    final scope = widget.worldScope;
     final visibleTypes = MediaType.values
         .where((m) => !hideAdult || !m.isAdult)
+        .where((m) => scope == null || scope.acceptsMediaType(m, includeAdult: !hideAdult))
         .toList();
     final releases = vm.releases
         .where((r) => !hideAdult || !r.mediaType.isAdult)
+        .where((r) => scope == null || scope.acceptsMediaType(r.mediaType, includeAdult: !hideAdult))
         .toList();
 
     return Column(
