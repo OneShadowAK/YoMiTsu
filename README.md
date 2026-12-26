@@ -1,9 +1,6 @@
 <div align="center">
-  <img src="assets/images/yomitsu_v3_banner.png" width="100%" alt="YoMiTsu v3.4.0 — The Ultimate Unified Media Adventure" />
-  <br />
-  <br />
-  <img src="assets/images/yomitsu_logo.png" width="112" height="112" alt="YoMiTsu (ヨミツ) Mascot" />
-  <h1>YoMiTsu (ヨミツ) v3.4.0</h1>
+<img src="assets/images/yomitsu_logo.png" width="112" height="112" alt="YoMiTsu (ヨミツ) Mascot" />
+  <h1>YoMiTsu (ヨミツ) v3.5.0</h1>
   <h3><em>READ • WATCH • TRANSLATE • TRACK • CREATE</em></h3>
   <p>
     <strong>A hybrid Flutter + Rust cross-platform universe for Novels, Comics, Anime, Donghua, and Asian Live-Action Drama — featuring 7 Portal Worlds (including <em>YoMiTsu Tracker</em>), 25 Themes, 18 Ambient Background Animations, Brave <code>adblock-rust</code> Shields, 100+ language live translation, Wiki &amp; Guild chat, and a hidden 7-tap Creator CMS.</strong>
@@ -22,16 +19,6 @@
     <img src="https://img.shields.io/badge/iOS-IPA-007AFF?style=flat-square&logo=apple&logoColor=white" alt="iOS" />
   </p>
 </div>
-
----
-
-## 🎮 First-Install Onboarding & Portal Experience
-
-<p align="center">
-  <img src="assets/images/yomitsu_onboarding_banner.jpg" width="100%" alt="YoMiTsu v3.0.0 First-Install RPG Onboarding Portal" />
-</p>
-
-On first launch (`isFirstRun == true`), YoMiTsu opens an ornate celestial **Starting World Selector** — pick your nickname (`Shadow` default), toggle **Brave Shields**, **Auto-Incognito for 18+**, and **Live Translation**, and step straight through the portal into your chosen world or **YoMiTsu Home**. Upgrading from older versions triggers the **What's New in v3.0.0** RPG HUD showcase automatically.
 
 ---
 
@@ -92,7 +79,7 @@ Reach any world anytime via the **Animated Circular Portal** at the center of th
 
 ---
 
-## 📦 Download `v3.4.0` & Installation
+## 📦 Download `v3.5.0` & Installation
 
 | Platform | Artifact | Install Notes |
 | :--- | :--- | :--- |

@@ -396,8 +396,8 @@ class _SourceCatalogPageState extends State<SourceCatalogPage> {
                                               await _loadCatalog(reset: true);
                                             }
                                           },
-                                          icon: const Icon(Icons.verified_user_outlined, size: 16),
-                                          label: const Text('Fallback Check'),
+                                          icon: const Icon(Icons.lock_open_rounded, size: 16),
+                                          label: const Text('Verify & Unlock Source'),
                                         ),
                                     ],
                                   ),
