@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../data/services/catalogs/catalog_service.dart';
 import '../../../../data/services/catalogs/source_registry.dart';
+import '../../../../features/feedback/github_feedback_reporter_page.dart';
+import '../../../../features/feedback/github_issue_reporter_service.dart';
 import '../../../../data/services/parsers/verified_parsers.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/scrape_result.dart';
@@ -399,6 +401,30 @@ class _SourceCatalogPageState extends State<SourceCatalogPage> {
                                           icon: const Icon(Icons.lock_open_rounded, size: 16),
                                           label: const Text('Verify & Unlock Source'),
                                         ),
+                                      TextButton.icon(
+                                        onPressed: () {
+                                          final panel = switch (widget.source.mediaType) {
+                                            MediaType.novel => IssuePanelScope.novel,
+                                            MediaType.comic => IssuePanelScope.comic,
+                                            MediaType.donghua => IssuePanelScope.donghua,
+                                            MediaType.anime => IssuePanelScope.anime,
+                                            MediaType.drama => IssuePanelScope.drama,
+                                            _ => IssuePanelScope.general,
+                                          };
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) => GitHubFeedbackReporterPage(
+                                                initialType: IssueReportType.brokenSource,
+                                                initialPanel: panel,
+                                                initialSourceName: widget.source.name,
+                                                initialErrorTrace: _error,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        icon: const Icon(Icons.bug_report_outlined, size: 16),
+                                        label: const Text('Report Issue'),
+                                      ),
                                     ],
                                   ),
                                 ],
