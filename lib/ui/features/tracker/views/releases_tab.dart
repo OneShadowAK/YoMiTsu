@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../data/services/system_bridge.dart';
+import '../../../../core/widgets/illustrated_pill.dart';
 import '../../../../domain/models/chapter_release.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../features/portal/media_world_kind.dart';
@@ -297,23 +298,23 @@ class _ReleasesTabState extends State<ReleasesTab> {
                   Row(
                     children: [
                       Expanded(
-                        child: SegmentedButton<String>(
-                          segments: const [
-                            ButtonSegment(value: 'all', label: Text('All')),
-                            ButtonSegment(value: 'pending', label: Text('Pending')),
-                            ButtonSegment(value: 'completed', label: Text('Done')),
-                          ],
-                          selected: {
-                            statusFilter == null ? 'all' : statusFilter.dbValue,
-                          },
-                          onSelectionChanged: (sel) {
-                            final val = sel.first;
-                            vm.setReleaseStatusFilter(switch (val) {
-                              'pending' => ReleaseStatus.pending,
-                              'completed' => ReleaseStatus.completed,
-                              _ => null,
-                            });
-                          },
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: IllustratedSortBar<String>(
+                            options: const [
+                              IllustratedSortOption(value: 'all', label: 'All'),
+                              IllustratedSortOption(value: 'pending', label: 'Pending'),
+                              IllustratedSortOption(value: 'completed', label: 'Done'),
+                            ],
+                            selected: statusFilter == null ? 'all' : statusFilter.dbValue,
+                            onChanged: (val) {
+                              vm.setReleaseStatusFilter(switch (val) {
+                                'pending' => ReleaseStatus.pending,
+                                'completed' => ReleaseStatus.completed,
+                                _ => null,
+                              });
+                            },
+                          ),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -358,19 +359,19 @@ class _ReleasesTabState extends State<ReleasesTab> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        FilterChip(
-                          label: const Text('All'),
+                        IllustratedPill(
+                          label: 'All',
                           selected: vm.releaseMediaFilter == null,
-                          onSelected: (_) => vm.setReleaseMediaFilter(null),
+                          onTap: () => vm.setReleaseMediaFilter(null),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         ...visibleTypes.map(
                           (m) => Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: FilterChip(
-                              label: Text(m.pluralLabel),
+                            padding: const EdgeInsets.only(right: 8),
+                            child: IllustratedPill(
+                              label: m.pluralLabel,
                               selected: vm.releaseMediaFilter == m,
-                              onSelected: (_) => vm.setReleaseMediaFilter(
+                              onTap: () => vm.setReleaseMediaFilter(
                                 vm.releaseMediaFilter == m ? null : m,
                               ),
                             ),

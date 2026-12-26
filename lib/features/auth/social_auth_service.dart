@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
@@ -155,6 +156,14 @@ class SocialAuthService extends ChangeNotifier {
       String.fromEnvironment('GOOGLE_OAUTH_CLIENT_ID', defaultValue: '');
   static const String envGithubClientId =
       String.fromEnvironment('GITHUB_OAUTH_CLIENT_ID', defaultValue: '');
+  static const String envGithubExchangeUrl =
+      String.fromEnvironment('GITHUB_OAUTH_EXCHANGE_URL', defaultValue: '');
+  static const String mobileCallbackUri = 'yomitsu://auth/callback';
+
+  String? _lastOAuthError;
+  String? _pendingPkceVerifier;
+  String? _pendingOAuthState;
+  Completer<Map<String, String>?>? _pendingDeepLinkCompleter;
 
   bool _googleInitialized = false;
   String _fluxerServerUrl = '';
@@ -309,15 +318,32 @@ class SocialAuthService extends ChangeNotifier {
     }
   }
 
-  /// One-tap GitHub OAuth via loopback browser callback (`http://127.0.0.1:<port>/callback`).
+  /// Generates a cryptographically random PKCE `code_verifier` (43–128 chars)
+  /// and its RFC 7636 `S256` `code_challenge`.
+  static ({String verifier, String challenge}) generatePkcePair() {
+    const chars =
+        'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~';
+    final rng = Random.secure();
+    final verifier =
+        List.generate(64, (_) => chars[rng.nextInt(chars.length)]).join();
+    final digest = sha256.convert(utf8.encode(verifier)).bytes;
+    final challenge = base64UrlEncode(digest).replaceAll('=', '');
+    return (verifier: verifier, challenge: challenge);
+  }
+
+  /// One-tap GitHub OAuth using PKCE (`S256`) via loopback browser callback on
+  /// desktop (`http://127.0.0.1:<port>/callback`) or `yomitsu://auth/callback`
+  /// on mobile deep links.
   Future<SocialAuthResult> signInWithGitHub({
     String? customClientId,
+    String? tokenExchangeUrl,
     http.Client? httpClient,
   }) async {
     if (_busy) {
       return const SocialAuthResult(ok: false, error: 'Sign-in already in progress.');
     }
     _busy = true;
+    _lastOAuthError = null;
     notifyListeners();
     try {
       final clientId = (customClientId?.trim().isNotEmpty == true)
@@ -332,44 +358,113 @@ class SocialAuthService extends ChangeNotifier {
       }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_kGithubClientId, clientId);
-      final token = await _runLoopbackOAuth(
+      final pkce = generatePkcePair();
+      _pendingPkceVerifier = pkce.verifier;
+
+      String? usedRedirectUri;
+      final params = await _runOAuthFlow(
         providerLabel: 'GitHub',
-        buildAuthUrl: (redirectUri, state) => Uri.https(
-          'github.com',
-          '/login/oauth/authorize',
-          {
-            'client_id': clientId,
-            'redirect_uri': redirectUri,
-            'scope': 'read:user user:email',
-            'state': state,
-          },
-        ),
-        extractTokenFromFragmentOrQuery: (params) =>
-            params['access_token'] ?? params['code'],
+        preferCustomScheme: !kIsWeb && (Platform.isAndroid || Platform.isIOS),
+        buildAuthUrl: (redirectUri, state) {
+          usedRedirectUri = redirectUri;
+          _pendingOAuthState = state;
+          return Uri.https(
+            'github.com',
+            '/login/oauth/authorize',
+            {
+              'client_id': clientId,
+              'redirect_uri': redirectUri,
+              'scope': 'read:user user:email',
+              'state': state,
+              'code_challenge': pkce.challenge,
+              'code_challenge_method': 'S256',
+            },
+          );
+        },
       );
-      if (token == null || token.isEmpty) {
-        return const SocialAuthResult(
+      if (params == null) {
+        return SocialAuthResult(
           ok: false,
-          error: 'GitHub authorization was cancelled or timed out.',
+          error: _lastOAuthError ?? 'GitHub authorization was cancelled or timed out.',
         );
       }
+      if (params['error']?.isNotEmpty == true) {
+        final desc = params['error_description'] ?? params['error']!;
+        return SocialAuthResult(ok: false, error: 'GitHub OAuth error: $desc');
+      }
+      if (_pendingOAuthState != null &&
+          params['state'] != null &&
+          params['state'] != _pendingOAuthState) {
+        return const SocialAuthResult(
+          ok: false,
+          error: 'GitHub OAuth state mismatch — please try signing in again.',
+        );
+      }
+
+      String? token = params['access_token'];
+      final code = params['code'];
       final client = httpClient ?? http.Client();
       try {
+        if ((token == null || token.isEmpty) && code != null && code.isNotEmpty) {
+          final exchangeUrl = (tokenExchangeUrl?.trim().isNotEmpty == true)
+              ? tokenExchangeUrl!.trim()
+              : envGithubExchangeUrl.trim();
+          if (exchangeUrl.isEmpty) {
+            return const SocialAuthResult(
+              ok: false,
+              error:
+                  'GitHub returned an authorization code, but GITHUB_OAUTH_EXCHANGE_URL is not configured to exchange it for an access token.',
+            );
+          }
+          final exResp = await client
+              .post(
+                Uri.parse(exchangeUrl),
+                headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+                body: jsonEncode({
+                  'code': code,
+                  'code_verifier': pkce.verifier,
+                  'redirect_uri': usedRedirectUri ?? mobileCallbackUri,
+                  'client_id': clientId,
+                }),
+              )
+              .timeout(const Duration(seconds: 15));
+          if (exResp.statusCode != 200) {
+            return SocialAuthResult(
+              ok: false,
+              error: 'GitHub token exchange failed (HTTP ${exResp.statusCode}).',
+            );
+          }
+          final exJson = jsonDecode(exResp.body) as Map<String, dynamic>;
+          token = exJson['access_token']?.toString();
+          if (token == null || token.isEmpty) {
+            return SocialAuthResult(
+              ok: false,
+              error:
+                  'GitHub token exchange error: ${exJson['error_description'] ?? exJson['error'] ?? 'missing access_token'}.',
+            );
+          }
+        }
+        if (token == null || token.isEmpty) {
+          return const SocialAuthResult(
+            ok: false,
+            error: 'GitHub did not return an access token or authorization code.',
+          );
+        }
+
         final resp = await client
             .get(
               Uri.parse('https://api.github.com/user'),
               headers: {
                 'Authorization': 'Bearer $token',
                 'Accept': 'application/vnd.github+json',
-                'User-Agent': 'YoMiTsu/3.5.4',
+                'User-Agent': 'YoMiTsu/3.5.5',
               },
             )
             .timeout(const Duration(seconds: 15));
         if (resp.statusCode != 200) {
           return SocialAuthResult(
             ok: false,
-            error:
-                'GitHub returned HTTP ${resp.statusCode} (an OAuth token exchange proxy is required for authorization codes).',
+            error: 'GitHub profile fetch failed (HTTP ${resp.statusCode}).',
           );
         }
         final me = jsonDecode(resp.body) as Map<String, dynamic>;
@@ -395,6 +490,8 @@ class SocialAuthService extends ChangeNotifier {
     } catch (e) {
       return SocialAuthResult(ok: false, error: 'GitHub sign-in failed: $e');
     } finally {
+      _pendingPkceVerifier = null;
+      _pendingOAuthState = null;
       _busy = false;
       notifyListeners();
     }
@@ -571,26 +668,33 @@ class SocialAuthService extends ChangeNotifier {
       }
 
       await saveOAuthClientIds(googleId: clientId);
+      final pkce = generatePkcePair();
+      _pendingPkceVerifier = pkce.verifier;
       final token = await _runLoopbackOAuth(
         providerLabel: 'Google',
-        buildAuthUrl: (redirectUri, state) => Uri.https(
-          'accounts.google.com',
-          '/o/oauth2/v2/auth',
-          {
-            'client_id': clientId,
-            'redirect_uri': redirectUri,
-            'response_type': 'token',
-            'scope': 'openid profile email',
-            'state': state,
-            'prompt': 'select_account',
-          },
-        ),
+        buildAuthUrl: (redirectUri, state) {
+          _pendingOAuthState = state;
+          return Uri.https(
+            'accounts.google.com',
+            '/o/oauth2/v2/auth',
+            {
+              'client_id': clientId,
+              'redirect_uri': redirectUri,
+              'response_type': 'token',
+              'scope': 'openid profile email',
+              'state': state,
+              'code_challenge': pkce.challenge,
+              'code_challenge_method': 'S256',
+              'prompt': 'select_account',
+            },
+          );
+        },
         extractTokenFromFragmentOrQuery: (params) => params['access_token'],
       );
       if (token == null || token.isEmpty) {
-        return const SocialAuthResult(
+        return SocialAuthResult(
           ok: false,
-          error: 'Google authorization was cancelled or timed out.',
+          error: _lastOAuthError ?? 'Google authorization was cancelled or timed out.',
         );
       }
       final client = httpClient ?? http.Client();
@@ -706,14 +810,26 @@ class SocialAuthService extends ChangeNotifier {
     }
   }
 
-  /// Processes deep-link callbacks (`yomitsu://auth/discord`, `yomitsu://auth/telegram`).
+  /// Processes deep-link callbacks (`yomitsu://auth/callback`, `/discord`,
+  /// `/github`, `/google`, `/telegram`) without dropping tokens or errors.
   Future<SocialAuthResult?> handleCallbackUri(Uri uri) async {
     if (uri.scheme != 'yomitsu' || uri.host != 'auth') return null;
-    final provider = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : '';
+    final provider = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : 'callback';
     final params = <String, String>{
       ...uri.queryParameters,
       ...Uri.splitQueryString(uri.fragment),
     };
+    if (params['error']?.isNotEmpty == true) {
+      final errText = params['error_description'] ?? params['error']!;
+      _lastOAuthError = '$provider OAuth error: $errText';
+      if (_pendingDeepLinkCompleter != null && !_pendingDeepLinkCompleter!.isCompleted) {
+        _pendingDeepLinkCompleter!.complete(params);
+      }
+      return SocialAuthResult(ok: false, error: _lastOAuthError);
+    }
+    if (_pendingDeepLinkCompleter != null && !_pendingDeepLinkCompleter!.isCompleted) {
+      _pendingDeepLinkCompleter!.complete(params);
+    }
     if (provider == 'telegram') {
       final uname = params['username'] ?? params['first_name'] ?? '';
       final uid = params['id'] ?? uname;
@@ -730,6 +846,13 @@ class SocialAuthService extends ChangeNotifier {
         return SocialAuthResult(ok: true, profile: profile);
       }
     }
+    final accessToken = params['access_token'];
+    if (accessToken != null && accessToken.isNotEmpty && _pendingPkceVerifier == null) {
+      try {
+        await SecureVault.instance.write('yomitsu_oauth_${provider}_token', accessToken);
+      } catch (_) {}
+      return null;
+    }
     return null;
   }
 
@@ -740,6 +863,7 @@ class SocialAuthService extends ChangeNotifier {
     try {
       await SecureVault.instance.delete('yomitsu_oauth_discord_token');
       await SecureVault.instance.delete('yomitsu_oauth_google_token');
+      await SecureVault.instance.delete('yomitsu_oauth_github_token');
       await SecureVault.instance.delete('yomitsu_oauth_telegram_token');
     } catch (_) {}
     notifyListeners();
@@ -753,24 +877,61 @@ class SocialAuthService extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String?> _runLoopbackOAuth({
+  Future<Map<String, String>?> _runOAuthFlow({
     required String providerLabel,
+    required bool preferCustomScheme,
     required Uri Function(String redirectUri, String state) buildAuthUrl,
-    required String? Function(Map<String, String> params) extractTokenFromFragmentOrQuery,
   }) async {
+    final state = List.generate(20, (_) => Random.secure().nextInt(36).toRadixString(36)).join();
+    if (preferCustomScheme) {
+      final completer = Completer<Map<String, String>?>();
+      _pendingDeepLinkCompleter = completer;
+      final authUri = buildAuthUrl(mobileCallbackUri, state);
+      final launched = await launchUrl(authUri, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        _pendingDeepLinkCompleter = null;
+        _lastOAuthError = 'Could not launch browser for $providerLabel sign-in.';
+        return null;
+      }
+      try {
+        return await completer.future.timeout(
+          const Duration(seconds: 120),
+          onTimeout: () => null,
+        );
+      } finally {
+        if (identical(_pendingDeepLinkCompleter, completer)) {
+          _pendingDeepLinkCompleter = null;
+        }
+      }
+    }
+
     await _activeLoopbackServer?.close(force: true);
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     _activeLoopbackServer = server;
-    final state = List.generate(16, (_) => Random.secure().nextInt(36).toRadixString(36)).join();
     final redirectUri = 'http://127.0.0.1:${server.port}/callback';
     final authUri = buildAuthUrl(redirectUri, state);
+    final completer = Completer<Map<String, String>?>();
 
-    final completer = Completer<String?>();
     unawaited(
       server.forEach((HttpRequest req) async {
         if (req.uri.path == '/callback') {
-          final qToken = extractTokenFromFragmentOrQuery(req.uri.queryParameters);
-          if (qToken != null && qToken.isNotEmpty) {
+          final qp = req.uri.queryParameters;
+          if (qp['error']?.isNotEmpty == true) {
+            _lastOAuthError =
+                '$providerLabel OAuth error: ${qp['error_description'] ?? qp['error']}';
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..headers.contentType = ContentType.html
+              ..write(
+                '<html><body style="background:#0F111A;color:#F8FAFC;font-family:sans-serif;text-align:center;padding:48px;">'
+                '<h2>$providerLabel sign-in returned an error</h2>'
+                '<p>${htmlEscape.convert(qp['error_description'] ?? qp['error'] ?? '')}</p></body></html>',
+              );
+            await req.response.close();
+            if (!completer.isCompleted) completer.complete(qp);
+            return;
+          }
+          if (qp['access_token']?.isNotEmpty == true || qp['code']?.isNotEmpty == true) {
             req.response
               ..statusCode = HttpStatus.ok
               ..headers.contentType = ContentType.html
@@ -780,10 +941,9 @@ class SocialAuthService extends ChangeNotifier {
                 '<p>You may return to the app now.</p></body></html>',
               );
             await req.response.close();
-            if (!completer.isCompleted) completer.complete(qToken);
+            if (!completer.isCompleted) completer.complete(qp);
             return;
           }
-          // Browser implicit-grant fragment relay (`#access_token=...` -> `/token?...`).
           req.response
             ..statusCode = HttpStatus.ok
             ..headers.contentType = ContentType.html
@@ -796,12 +956,16 @@ class SocialAuthService extends ChangeNotifier {
             );
           await req.response.close();
         } else if (req.uri.path == '/token') {
-          final token = extractTokenFromFragmentOrQuery(req.uri.queryParameters);
+          final qp = req.uri.queryParameters;
+          if (qp['error']?.isNotEmpty == true) {
+            _lastOAuthError =
+                '$providerLabel OAuth error: ${qp['error_description'] ?? qp['error']}';
+          }
           req.response
             ..statusCode = HttpStatus.ok
             ..write('ok');
           await req.response.close();
-          if (!completer.isCompleted) completer.complete(token);
+          if (!completer.isCompleted) completer.complete(qp);
         } else {
           req.response
             ..statusCode = HttpStatus.notFound
@@ -814,6 +978,7 @@ class SocialAuthService extends ChangeNotifier {
     if (!launched) {
       await server.close(force: true);
       _activeLoopbackServer = null;
+      _lastOAuthError = 'Could not launch browser for $providerLabel sign-in.';
       return null;
     }
 
@@ -826,5 +991,26 @@ class SocialAuthService extends ChangeNotifier {
       await server.close(force: true);
       if (identical(_activeLoopbackServer, server)) _activeLoopbackServer = null;
     }
+  }
+
+  Future<String?> _runLoopbackOAuth({
+    required String providerLabel,
+    required Uri Function(String redirectUri, String state) buildAuthUrl,
+    required String? Function(Map<String, String> params) extractTokenFromFragmentOrQuery,
+  }) async {
+    final params = await _runOAuthFlow(
+      providerLabel: providerLabel,
+      preferCustomScheme: false,
+      buildAuthUrl: buildAuthUrl,
+    );
+    if (params == null) return null;
+    if (params['error']?.isNotEmpty == true) return null;
+    if (_pendingOAuthState != null &&
+        params['state'] != null &&
+        params['state'] != _pendingOAuthState) {
+      _lastOAuthError = '$providerLabel OAuth state mismatch — please try again.';
+      return null;
+    }
+    return extractTokenFromFragmentOrQuery(params);
   }
 }

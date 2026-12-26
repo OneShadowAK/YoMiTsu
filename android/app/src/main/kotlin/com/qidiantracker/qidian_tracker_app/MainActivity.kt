@@ -56,6 +56,23 @@ class PackageInstallStatusReceiver : BroadcastReceiver() {
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.qidiantracker/system"
+    private var methodChannel: MethodChannel? = null
+    private var pendingAuthCallbackUri: String? = null
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        dispatchAuthIntent(intent)
+    }
+
+    private fun dispatchAuthIntent(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (data.scheme == "yomitsu" && data.host == "auth") {
+            val uriStr = data.toString()
+            pendingAuthCallbackUri = uriStr
+            methodChannel?.invokeMethod("onAuthCallback", uriStr)
+        }
+    }
 
     private fun installApkWithPackageInstaller(apkFile: File) {
         val installer = packageManager.packageInstaller
@@ -82,9 +99,17 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        dispatchAuthIntent(intent)
+        val ch = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+        methodChannel = ch
+        ch
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "getInitialAuthCallback" -> {
+                        val uri = pendingAuthCallbackUri
+                        pendingAuthCallbackUri = null
+                        result.success(uri)
+                    }
                     "openBatterySettings" -> {
                         try {
                             val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

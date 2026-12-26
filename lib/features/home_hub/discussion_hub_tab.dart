@@ -23,6 +23,10 @@ class DiscussionMessage {
     required this.badge,
     required this.body,
     required this.timestamp,
+    this.parentId,
+    this.replyToAuthor,
+    this.rootThreadId,
+    this.parentQuote,
     this.embeddedCardTitle,
     this.attachmentKind,
     this.upvotes = 0,
@@ -39,6 +43,10 @@ class DiscussionMessage {
   final String badge;
   final String body;
   final String timestamp;
+  final String? parentId;
+  final String? replyToAuthor;
+  final String? rootThreadId;
+  final String? parentQuote;
   final String? embeddedCardTitle;
   final String? attachmentKind; // photo | poll | thread | series | file | gif
   final int upvotes;
@@ -63,6 +71,10 @@ class DiscussionMessage {
         badge: badge,
         body: body ?? this.body,
         timestamp: timestamp,
+        parentId: parentId,
+        replyToAuthor: replyToAuthor,
+        rootThreadId: rootThreadId,
+        parentQuote: parentQuote,
         embeddedCardTitle: embeddedCardTitle,
         attachmentKind: attachmentKind,
         upvotes: upvotes ?? this.upvotes,
@@ -80,6 +92,10 @@ class DiscussionMessage {
         'badge': badge,
         'body': body,
         'timestamp': timestamp,
+        'parentId': parentId,
+        'replyToAuthor': replyToAuthor,
+        'rootThreadId': rootThreadId,
+        'parentQuote': parentQuote,
         'embeddedCardTitle': embeddedCardTitle,
         'attachmentKind': attachmentKind,
         'upvotes': upvotes,
@@ -98,6 +114,10 @@ class DiscussionMessage {
         badge: m['badge'] as String? ?? 'Member',
         body: m['body'] as String? ?? '',
         timestamp: m['timestamp'] as String? ?? '',
+        parentId: m['parentId'] as String?,
+        replyToAuthor: m['replyToAuthor'] as String?,
+        rootThreadId: m['rootThreadId'] as String?,
+        parentQuote: m['parentQuote'] as String?,
         embeddedCardTitle: m['embeddedCardTitle'] as String?,
         attachmentKind: m['attachmentKind'] as String?,
         upvotes: (m['upvotes'] as num?)?.toInt() ?? 0,
@@ -208,6 +228,7 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
 
   final Set<String> _revealedSpoilers = {};
   final Set<String> _collapsedCategories = {};
+  final Set<String> _collapsedThreads = {};
   final _msgCtrl = TextEditingController();
   final _channelSearchCtrl = TextEditingController();
   final _chatSearchCtrl = TextEditingController();
@@ -405,6 +426,12 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
   Future<void> _sendMessage() async {
     final text = _msgCtrl.text.trim();
     if (text.isEmpty && _attachedMediaLabel == null) return;
+    final parent = _replyingTo;
+    String? quote;
+    if (parent != null) {
+      final clean = parent.body.replaceAll(RegExp(r'\s+'), ' ').trim();
+      quote = clean.length > 64 ? '${clean.substring(0, 63)}…' : clean;
+    }
     final msg = DiscussionMessage(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       serverId: _activeServerId,
@@ -413,10 +440,13 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
       badge: _effectiveBadge,
       body: text.isEmpty ? (_attachedMediaLabel ?? '') : text,
       timestamp: TimeOfDay.now().format(context),
+      parentId: parent?.id,
+      replyToAuthor: parent?.author,
+      rootThreadId: parent?.rootThreadId ?? parent?.id,
+      parentQuote: quote,
       embeddedCardTitle: _attachedMediaLabel,
       attachmentKind: _attachedMediaKind,
     );
-    final parent = _replyingTo;
     DiscussionMessage insertReply(DiscussionMessage node) {
       if (node.id == parent?.id) {
         return node.copyWith(replies: [...node.replies, msg]);
@@ -427,6 +457,7 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
 
     setState(() {
       if (parent != null) {
+        _collapsedThreads.remove(parent.id);
         _messages = _messages.map(insertReply).toList();
         _unreadReplies++;
       } else {
@@ -1390,7 +1421,9 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Replying to ${_replyingTo!.author}',
+                      'Replying to @${_replyingTo!.author} · "${_replyingTo!.body.replaceAll(RegExp(r'\s+'), ' ').trim().length > 52 ? '${_replyingTo!.body.replaceAll(RegExp(r'\s+'), ' ').trim().substring(0, 51)}…' : _replyingTo!.body.replaceAll(RegExp(r'\s+'), ' ').trim()}"',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -1683,44 +1716,155 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
                   ),
                   if (m.replies.isNotEmpty) ...[
                     const SizedBox(height: 6),
-                    Container(
-                      padding: const EdgeInsets.only(left: 10),
-                      decoration: const BoxDecoration(
-                        border: Border(left: BorderSide(color: Colors.white24, width: 2)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: m.replies
-                            .map((r) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Text.rich(
-                                    TextSpan(
-                                      children: [
-                                        TextSpan(
-                                          text: '${r.author}: ',
-                                          style: const TextStyle(
-                                            color: Color(0xFF00E5FF),
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 12.5,
-                                          ),
-                                        ),
-                                        TextSpan(
-                                          text: r.body,
-                                          style: const TextStyle(color: Colors.white70, fontSize: 12.5),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ))
-                            .toList(),
-                      ),
-                    ),
+                    _buildNestedReplyBranch(m, depth: 1),
                   ],
                 ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  int _countDiscussionDescendants(DiscussionMessage node) {
+    var count = node.replies.length;
+    for (final r in node.replies) {
+      count += _countDiscussionDescendants(r);
+    }
+    return count;
+  }
+
+  Widget _buildNestedReplyBranch(DiscussionMessage parent, {required int depth}) {
+    final isCollapsed = _collapsedThreads.contains(parent.id);
+    final totalReplies = _countDiscussionDescendants(parent);
+    final visualIndent = depth <= 4 ? 10.0 : 0.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: () => setState(() {
+            if (isCollapsed) {
+              _collapsedThreads.remove(parent.id);
+            } else {
+              _collapsedThreads.add(parent.id);
+            }
+          }),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  isCollapsed ? Icons.expand_more_rounded : Icons.expand_less_rounded,
+                  size: 14,
+                  color: const Color(0xFF7CEBFF),
+                ),
+                const SizedBox(width: 3),
+                Text(
+                  isCollapsed ? 'View $totalReplies replies' : 'Hide replies',
+                  style: const TextStyle(
+                    color: Color(0xFF7CEBFF),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (!isCollapsed)
+          Container(
+            margin: const EdgeInsets.only(top: 4),
+            padding: EdgeInsets.only(left: visualIndent),
+            decoration: const BoxDecoration(
+              border: Border(left: BorderSide(color: Color(0x5500E5FF), width: 2)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final r in parent.replies) _buildNestedReplyTile(r, depth: depth),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildNestedReplyTile(DiscussionMessage r, {required int depth}) {
+    final nameColor = _authorColor(r.badge);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (r.replyToAuthor != null && r.replyToAuthor!.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(bottom: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFF00E5FF).withValues(alpha: 0.11),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.28)),
+              ),
+              child: Text(
+                '@${r.replyToAuthor}${r.parentQuote != null && r.parentQuote!.isNotEmpty ? ' · "${r.parentQuote}"' : ''}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF7CEBFF),
+                  fontSize: 10.2,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                r.author,
+                style: TextStyle(
+                  color: nameColor,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12.2,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Text(
+                r.timestamp,
+                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          _buildRichBody(r.id, r.body),
+          const SizedBox(height: 2),
+          InkWell(
+            onTap: () => setState(() => _replyingTo = r),
+            borderRadius: BorderRadius.circular(6),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.reply_rounded, size: 13, color: Colors.white54),
+                  SizedBox(width: 3),
+                  Text(
+                    'Reply',
+                    style: TextStyle(color: Colors.white54, fontSize: 10.8, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (r.replies.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: _buildNestedReplyBranch(r, depth: depth + 1),
+            ),
+        ],
       ),
     );
   }

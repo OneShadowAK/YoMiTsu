@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -117,6 +118,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
   bool _loading = true;
   bool _translating = false;
   double _scrollPct = 0.0;
+  final ValueNotifier<double?> _scrubPreviewPct = ValueNotifier<double?>(null);
   int _lastProgressBucket = -1;
   bool _seamlessTriggered = false;
   late final ChapterStreamController _streamCtrl;
@@ -158,6 +160,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     unawaited(_ttsCtrl.loadVoices());
     unawaited(_restorePrefs());
     _scrollCtrl.addListener(_onScrollProgress);
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     _loadChapter(_currentUrl, _currentTitle);
   }
 
@@ -167,6 +170,8 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
     _scrollCtrl.removeListener(_onScrollProgress);
     _scrollCtrl.dispose();
     _pageCtrl.dispose();
+    _scrubPreviewPct.dispose();
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     super.dispose();
   }
 
@@ -862,16 +867,34 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                 ),
               ),
             ),
-      body: Stack(
-        children: [
-          GestureDetector(
-            onTap: () => setState(() => _hudVisible = !_hudVisible),
-            child: SafeArea(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _buildNovelBody(fg, fontSizePx),
+      body: NotificationListener<ScrollStartNotification>(
+        onNotification: (n) {
+          if (_hudVisible && n.dragDetails != null) {
+            setState(() => _hudVisible = false);
+            unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+          }
+          return false;
+        },
+        child: Stack(
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTapUp: (details) {
+                final h = MediaQuery.sizeOf(context).height;
+                final y = details.localPosition.dy;
+                if (y >= h * 0.2 && y <= h * 0.8) {
+                  setState(() => _hudVisible = !_hudVisible);
+                  unawaited(
+                    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+                  );
+                }
+              },
+              child: SafeArea(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _buildNovelBody(fg, fontSizePx),
+              ),
             ),
-          ),
           // Persistent compact info bar when enabled
           if (_showInfoBar && !_hudVisible)
             Positioned(
@@ -898,13 +921,21 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                 ),
               ),
             ),
-          // Tap-to-toggle Top Bar
-          if (_hudVisible)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: Container(
+          // Tap-to-toggle Top Bar (200ms fade/slide)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              ignoring: !_hudVisible,
+              child: AnimatedSlide(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                offset: _hudVisible ? Offset.zero : const Offset(0, -1),
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 200),
+                  opacity: _hudVisible ? 1.0 : 0.0,
+                  child: Container(
                 color: Colors.black.withValues(alpha: 0.8),
                 child: SafeArea(
                   bottom: false,
@@ -1028,6 +1059,9 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                 ),
               ),
             ),
+          ),
+        ),
+      ),
           if (_showTtsBar)
             Positioned(
               bottom: _hudVisible ? 64 : 12,
@@ -1083,76 +1117,109 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                 ),
               ),
             ),
-          // Tap-to-toggle Bottom Bar
-          if (_hudVisible)
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                color: Colors.black.withValues(alpha: 0.84),
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Previous chapter',
-                          onPressed: prevItem != null
-                              ? () => _loadChapter(prevItem.url, prevItem.title)
-                              : null,
-                          icon: const Icon(Icons.skip_previous, color: Colors.white),
-                        ),
-                        Expanded(
-                          child: Slider(
-                            min: 0,
-                            max: 100,
-                            value: _scrollPct.clamp(0.0, 100.0),
-                            onChanged: (v) {
-                              if (_scrollCtrl.hasClients &&
-                                  _scrollCtrl.position.maxScrollExtent > 0) {
-                                _scrollCtrl.jumpTo(
-                                  (v / 100.0) *
-                                      _scrollCtrl.position.maxScrollExtent,
-                                );
-                              }
-                            },
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Next chapter',
-                          onPressed: nextItem != null
-                              ? () => _loadChapter(nextItem.url, nextItem.title)
-                              : null,
-                          icon: const Icon(Icons.skip_next, color: Colors.white),
-                        ),
-                        Builder(
-                          builder: (ctx) => IconButton(
-                            tooltip: 'Chapter list',
-                            onPressed: widget.chapters.isNotEmpty
-                                ? () => Scaffold.of(ctx).openEndDrawer()
-                                : null,
-                            icon: const Icon(Icons.list, color: Colors.white),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Open in browser',
-                          onPressed: () {
-                            final uri = Uri.tryParse(_currentUrl);
-                            if (uri != null) {
-                              launchUrl(uri, mode: LaunchMode.externalApplication);
-                            }
+          // Tap-to-toggle Bottom Bar (200ms fade/slide + smooth non-blocking scrubber)
+          Positioned(
+            bottom: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              ignoring: !_hudVisible,
+              child: AnimatedSlide(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                offset: _hudVisible ? Offset.zero : const Offset(0, 1),
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 200),
+                  opacity: _hudVisible ? 1.0 : 0.0,
+                  child: Container(
+                    color: Colors.black.withValues(alpha: 0.84),
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        child: ValueListenableBuilder<double?>(
+                          valueListenable: _scrubPreviewPct,
+                          builder: (_, previewVal, _) {
+                            final shownPct = (previewVal ?? _scrollPct).clamp(0.0, 100.0);
+                            return Row(
+                              children: [
+                                IconButton(
+                                  tooltip: 'Previous chapter',
+                                  onPressed: prevItem != null
+                                      ? () => _loadChapter(prevItem.url, prevItem.title)
+                                      : null,
+                                  icon: const Icon(Icons.skip_previous, color: Colors.white),
+                                ),
+                                Expanded(
+                                  child: Slider(
+                                    min: 0,
+                                    max: 100,
+                                    value: shownPct,
+                                    label: '${shownPct.round()}%',
+                                    onChanged: (v) => _scrubPreviewPct.value = v,
+                                    onChangeEnd: (v) {
+                                      _scrubPreviewPct.value = null;
+                                      if (_scrollCtrl.hasClients &&
+                                          _scrollCtrl.position.maxScrollExtent > 0) {
+                                        unawaited(
+                                          _scrollCtrl.animateTo(
+                                            (v / 100.0) *
+                                                _scrollCtrl.position.maxScrollExtent,
+                                            duration: const Duration(milliseconds: 220),
+                                            curve: Curves.easeOutCubic,
+                                          ),
+                                        );
+                                      }
+                                    },
+                                  ),
+                                ),
+                                Text(
+                                  '${shownPct.round()}%',
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Next chapter',
+                                  onPressed: nextItem != null
+                                      ? () => _loadChapter(nextItem.url, nextItem.title)
+                                      : null,
+                                  icon: const Icon(Icons.skip_next, color: Colors.white),
+                                ),
+                                Builder(
+                                  builder: (ctx) => IconButton(
+                                    tooltip: 'Chapter list',
+                                    onPressed: widget.chapters.isNotEmpty
+                                        ? () => Scaffold.of(ctx).openEndDrawer()
+                                        : null,
+                                    icon: const Icon(Icons.list, color: Colors.white),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: 'Open in browser',
+                                  onPressed: () {
+                                    final uri = Uri.tryParse(_currentUrl);
+                                    if (uri != null) {
+                                      launchUrl(uri, mode: LaunchMode.externalApplication);
+                                    }
+                                  },
+                                  icon: const Icon(Icons.open_in_new, color: Colors.white),
+                                ),
+                              ],
+                            );
                           },
-                          icon: const Icon(Icons.open_in_new, color: Colors.white),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
+          ),
         ],
+      ),
       ),
     );
   }
@@ -1247,22 +1314,27 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
       );
     }
 
-    return ListView(
+    return ListView.builder(
       controller: _scrollCtrl,
       padding: EdgeInsets.fromLTRB(_marginsDp, 64, _marginsDp, 72),
-      children: [
-        Text(
-          _translatedTitle ?? _currentTitle,
-          style: TextStyle(
-            color: fg,
-            fontSize: fontSizePx + 4,
-            fontWeight: FontWeight.w800,
-            fontFamily: _fontChoice.family,
-          ),
-        ),
-        const SizedBox(height: 18),
-        for (var i = 0; i < paras.length; i++) renderPara(i),
-      ],
+      itemCount: paras.length + 1,
+      itemBuilder: (_, idx) {
+        if (idx == 0) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 18),
+            child: Text(
+              _translatedTitle ?? _currentTitle,
+              style: TextStyle(
+                color: fg,
+                fontSize: fontSizePx + 4,
+                fontWeight: FontWeight.w800,
+                fontFamily: _fontChoice.family,
+              ),
+            ),
+          );
+        }
+        return renderPara(idx - 1);
+      },
     );
   }
 }

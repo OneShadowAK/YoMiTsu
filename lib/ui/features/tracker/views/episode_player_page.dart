@@ -75,6 +75,8 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
   bool _loading = true;
   bool _scrobbledCurrent = false;
   DateTime? _watchStartedAt;
+  DateTime _lastPosPersistAt = DateTime.fromMillisecondsSinceEpoch(0);
+  int _controllerSwapGen = 0;
   int _webReloadSeed = 0;
 
   VideoPlayerController? _videoCtrl;
@@ -116,6 +118,26 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
     if (c == null || !c.value.isInitialized) return;
     final dur = c.value.duration.inSeconds;
     final pos = c.value.position.inSeconds;
+    final now = DateTime.now();
+    // Debounce playback position persistence to every 5 seconds to prevent UI-thread ANRs.
+    if (dur > 0 && now.difference(_lastPosPersistAt) >= const Duration(seconds: 5)) {
+      _lastPosPersistAt = now;
+      final pct = ((pos / dur) * 100.0).clamp(1.0, 100.0);
+      unawaited(
+        widget.viewModel.recordHistory(
+          seriesKey: widget.seriesKey,
+          sourceId: widget.sourceId,
+          mediaType: widget.mediaType,
+          seriesTitle: widget.seriesTitle,
+          translatedSeriesTitle: widget.translatedSeriesTitle,
+          coverUrl: widget.coverUrl,
+          seriesUrl: widget.seriesUrl,
+          itemTitle: _currentTitle,
+          itemUrl: _currentUrl,
+          progressPercent: pct,
+        ),
+      );
+    }
     if (dur > 0 && pos >= (dur * 0.80) && !_scrobbledCurrent) {
       _scrobbledCurrent = true;
       unawaited(LiveTelemetryService.instance.recordEpisodeCompleted(
@@ -156,8 +178,11 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
   }
 
   Future<void> _loadEpisode(String url, String title) async {
-    await _videoCtrl?.dispose();
+    _controllerSwapGen++;
+    final old = _videoCtrl;
     _videoCtrl = null;
+    old?.removeListener(_onVideoTick);
+    await old?.dispose();
     _scrobbledCurrent = false;
     _watchStartedAt = DateTime.now();
 
@@ -265,9 +290,13 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
 
   Future<void> _activateServer(int index) async {
     if (index < 0 || index >= _streams.length) return;
-    await _videoCtrl?.dispose();
+    final gen = ++_controllerSwapGen;
+    final old = _videoCtrl;
     _videoCtrl = null;
+    old?.removeListener(_onVideoTick);
+    await old?.dispose();
 
+    if (!mounted || gen != _controllerSwapGen) return;
     final stream = _streams[index];
     setState(() {
       _selectedServerIndex = index;
@@ -281,9 +310,14 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
           httpHeaders: stream.headers,
         );
         await ctrl.initialize();
+        if (!mounted || gen != _controllerSwapGen) {
+          await ctrl.dispose();
+          return;
+        }
         ctrl.addListener(_onVideoTick);
         await ctrl.play();
-        if (!mounted) {
+        if (!mounted || gen != _controllerSwapGen) {
+          ctrl.removeListener(_onVideoTick);
           await ctrl.dispose();
           return;
         }

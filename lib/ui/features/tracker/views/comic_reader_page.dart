@@ -117,8 +117,9 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   ComicQualityEnhancer _qualityEnhancer = ComicQualityEnhancer.off;
   int _activeSegmentIndex = 0;
   double _lastKnownAspectRatio = 0.68;
-  static const int _maxAheadChapters = 5;
-  static const int _aheadPanelCount = 6;
+  static const int _maxAheadChapters = 2;
+  static const int _aheadPanelCount = 3;
+  final ValueNotifier<double?> _scrubPreviewPage = ValueNotifier<double?>(null);
   bool _lookaheadBusy = false;
   int _lastGlobalFlatIdx = 0;
   final List<({String title, String url, String? chapterId, List<String> urls, Map<String, String> headers})>
@@ -153,14 +154,29 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       initialUrl: _currentUrl,
     );
     _webtoonScrollCtrl.addListener(_onWebtoonScroll);
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     unawaited(_restoreSeriesPrefs());
     _loadPages(_currentUrl, _currentTitle, _currentChapterId);
+  }
+
+  void _evictDistantChapterBitmaps(int currentSegIdx) {
+    for (var sIdx = 0; sIdx < _webtoonSegments.length; sIdx++) {
+      if ((sIdx - currentSegIdx).abs() <= 1) continue;
+      for (final u in _webtoonSegments[sIdx].urls) {
+        final f = _cacheManager.cachedFileFor(u);
+        if (f != null) {
+          PaintingBinding.instance.imageCache.evict(FileImage(f));
+        }
+      }
+    }
   }
 
   @override
   void dispose() {
     _autoScrollTimer?.cancel();
     _scrollObserverDebounce?.cancel();
+    _scrubPreviewPage.dispose();
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     // Flush final live reading position back to HistoryRepository for Detail screen sync.
     if (!_loading && _activeSegmentUrls.isNotEmpty) {
       final total = _activeSegmentUrls.length;
@@ -1351,191 +1367,254 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     final pageFrac = activeUrls.isNotEmpty
         ? ((_pageIndex.clamp(0, maxPage) + 1) / activeUrls.length)
         : 0.0;
-    final overallPercent = (((currentChNumber - 1) + pageFrac) / totalChapters * 100)
-        .clamp(0.0, 100.0)
-        .round();
+    // Current-chapter reading percentage (0% - 100%) only — never whole-series %.
+    final chapterPercent = (pageFrac * 100.0).clamp(0.0, 100.0).round();
+    final memCacheWidth =
+        (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(720, 1440);
 
     return Scaffold(
       backgroundColor: const Color(0xFF28282C),
       endDrawer: widget.chapters.isEmpty ? null : _buildChapterDrawer(),
-      body: Stack(
-        children: [
-          GestureDetector(
-            onTap: () => setState(() => _hudVisible = !_hudVisible),
-            child: ColorFiltered(
-              colorFilter: _buildColorCorrectionFilter(),
-              child: _loading
-                  ? const ColoredBox(
-                      color: Color(0xFF28282C),
-                      child: KotatsuLoadingPill(progress: null),
-                    )
-                  : _pages.imageUrls.isEmpty
-                      ? _emptyState()
-                      : _buildReaderCanvas(useTwoPages: useTwoPages),
+      body: NotificationListener<ScrollStartNotification>(
+        onNotification: (n) {
+          if (_hudVisible && n.dragDetails != null) {
+            setState(() => _hudVisible = false);
+            unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+          }
+          return false;
+        },
+        child: Stack(
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTapUp: (details) {
+                final h = MediaQuery.sizeOf(context).height;
+                final y = details.localPosition.dy;
+                // Center tap toggles immersive HUD cleanly.
+                if (y >= h * 0.2 && y <= h * 0.8) {
+                  setState(() => _hudVisible = !_hudVisible);
+                  unawaited(
+                    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky),
+                  );
+                }
+              },
+              child: ColorFiltered(
+                colorFilter: _buildColorCorrectionFilter(),
+                child: _loading
+                    ? const ColoredBox(
+                        color: Color(0xFF28282C),
+                        child: KotatsuLoadingPill(progress: null),
+                      )
+                    : _pages.imageUrls.isEmpty
+                        ? _emptyState()
+                        : _buildReaderCanvas(
+                            useTwoPages: useTwoPages,
+                            memCacheWidth: memCacheWidth,
+                          ),
+              ),
             ),
-          ),
-          // Uninterrupted persistent Kotatsu top HUD (visible even when toolbars hidden).
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: ReaderInfoBar(
-              chapterNumber: currentChNumber,
-              chaptersTotal: totalChapters,
-              currentPage: _pageIndex.clamp(0, maxPage) + 1,
-              totalPages: activeUrls.isNotEmpty ? activeUrls.length : 1,
-              overallPercent: overallPercent,
-            ),
-          ),
-          // Translucent Top HUD Bar
-          if (_hudVisible)
+            // Uninterrupted persistent Kotatsu top HUD (current-chapter % only).
             Positioned(
               top: 0,
               left: 0,
               right: 0,
-              child: Container(
-                color: Colors.black.withValues(alpha: 0.78),
-                child: SafeArea(
-                  bottom: false,
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.arrow_back, color: Colors.white),
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
+              child: ReaderInfoBar(
+                chapterNumber: currentChNumber,
+                chaptersTotal: totalChapters,
+                currentPage: _pageIndex.clamp(0, maxPage) + 1,
+                totalPages: activeUrls.isNotEmpty ? activeUrls.length : 1,
+                overallPercent: chapterPercent,
+              ),
+            ),
+            // Animated Translucent Top HUD Bar (200ms fade/slide)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                ignoring: !_hudVisible,
+                child: AnimatedSlide(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  offset: _hudVisible ? Offset.zero : const Offset(0, -1),
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 200),
+                    opacity: _hudVisible ? 1.0 : 0.0,
+                    child: Container(
+                      color: Colors.black.withValues(alpha: 0.78),
+                      child: SafeArea(
+                        bottom: false,
+                        child: Row(
                           children: [
-                            Text(
-                              widget.translatedSeriesTitle ?? widget.seriesTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
+                            IconButton(
+                              icon: const Icon(Icons.arrow_back, color: Colors.white),
+                              onPressed: () => Navigator.of(context).pop(),
+                            ),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    widget.translatedSeriesTitle ?? widget.seriesTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    _currentTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            Text(
-                              _currentTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12,
+                            IconButton(
+                              tooltip: 'Instant Translate Overlay',
+                              icon: Icon(
+                                Icons.translate_rounded,
+                                color: _instantTranslateEnabled
+                                    ? const Color(0xFF00E5FF)
+                                    : Colors.white,
                               ),
+                              onPressed: _toggleInstantTranslate,
+                            ),
+                            IconButton(
+                              tooltip: 'Reading settings',
+                              icon: const Icon(Icons.more_vert, color: Colors.white),
+                              onPressed: _openComicSettingsSheet,
                             ),
                           ],
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Instant Translate Overlay',
-                        icon: Icon(
-                          Icons.translate_rounded,
-                          color: _instantTranslateEnabled
-                              ? const Color(0xFF00E5FF)
-                              : Colors.white,
-                        ),
-                        onPressed: _toggleInstantTranslate,
-                      ),
-                      IconButton(
-                        tooltip: 'Reading settings',
-                        icon: const Icon(Icons.more_vert, color: Colors.white),
-                        onPressed: _openComicSettingsSheet,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          // Non-blocking Chrome-style Instant Auto-Translate HUD Pill
-          if (_instantTranslateEnabled) _buildInstantTranslateHud(),
-          // Bottom M3 Discrete Page Scrubber Bar matching Screenshot #2
-          if (_hudVisible)
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Container(
-                color: Colors.black.withValues(alpha: 0.84),
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          tooltip: 'Previous chapter',
-                          onPressed: prevItem != null
-                              ? () => _jumpToChapter(prevItem.url, prevItem.title, prevItem.chapterId)
-                              : null,
-                          icon: const Icon(Icons.skip_previous, color: Colors.white),
-                        ),
-                        Expanded(
-                          child: Slider(
-                            min: 0,
-                            max: maxPage > 0 ? maxPage.toDouble() : 1.0,
-                            divisions: maxPage > 0 ? maxPage : null,
-                            value: _pageIndex.clamp(0, maxPage).toDouble(),
-                            label: '${_pageIndex.clamp(0, maxPage) + 1} / ${activeUrls.length}',
-                            onChanged: maxPage > 0
-                                ? (v) {
-                                    final target = v.round();
-                                    setState(() => _pageIndex = target);
-                                    if (_readMode != ComicReadMode.webtoon &&
-                                        _pageCtrl.hasClients) {
-                                      _pageCtrl.jumpToPage(target);
-                                    } else if (_readMode == ComicReadMode.webtoon &&
-                                        _webtoonScrollCtrl.hasClients) {
-                                      _jumpWebtoonToSegmentPage(_activeSegmentIndex, target);
-                                    }
-                                    _precacheAhead(_lastGlobalFlatIdx);
-                                  }
-                                : null,
-                          ),
-                        ),
-                        if (activeUrls.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 4),
-                            child: Text(
-                              '${_pageIndex.clamp(0, maxPage) + 1}/${activeUrls.length}',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        IconButton(
-                          tooltip: 'Next chapter',
-                          onPressed: nextItem != null
-                              ? () => _jumpToChapter(nextItem.url, nextItem.title, nextItem.chapterId)
-                              : null,
-                          icon: const Icon(Icons.skip_next, color: Colors.white),
-                        ),
-                        Builder(
-                          builder: (ctx) => IconButton(
-                            tooltip: 'Chapter list',
-                            onPressed: widget.chapters.isNotEmpty
-                                ? () => Scaffold.of(ctx).openEndDrawer()
-                                : null,
-                            icon: const Icon(Icons.list, color: Colors.white),
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Comic reading settings',
-                          onPressed: _openComicSettingsSheet,
-                          icon: const Icon(Icons.tune, color: Colors.white),
-                        ),
-                      ],
                     ),
                   ),
                 ),
               ),
             ),
-        ],
+            // Non-blocking Chrome-style Instant Auto-Translate HUD Pill
+            if (_instantTranslateEnabled) _buildInstantTranslateHud(),
+            // Animated Bottom Smooth Page Scrubber Bar (200ms fade/slide)
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                ignoring: !_hudVisible,
+                child: AnimatedSlide(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  offset: _hudVisible ? Offset.zero : const Offset(0, 1),
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 200),
+                    opacity: _hudVisible ? 1.0 : 0.0,
+                    child: Container(
+                      color: Colors.black.withValues(alpha: 0.84),
+                      child: SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                          child: ValueListenableBuilder<double?>(
+                            valueListenable: _scrubPreviewPage,
+                            builder: (_, previewVal, _) {
+                              final displayIdx = (previewVal?.round() ?? _pageIndex)
+                                  .clamp(0, maxPage);
+                              return Row(
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Previous chapter',
+                                    onPressed: prevItem != null
+                                        ? () => _jumpToChapter(prevItem.url, prevItem.title, prevItem.chapterId)
+                                        : null,
+                                    icon: const Icon(Icons.skip_previous, color: Colors.white),
+                                  ),
+                                  Expanded(
+                                    child: Slider(
+                                      min: 0,
+                                      max: maxPage > 0 ? maxPage.toDouble() : 1.0,
+                                      divisions: maxPage > 0 ? maxPage : null,
+                                      value: displayIdx.toDouble(),
+                                      label: '${displayIdx + 1} / ${activeUrls.length}',
+                                      onChanged: maxPage > 0
+                                          ? (v) => _scrubPreviewPage.value = v
+                                          : null,
+                                      onChangeEnd: maxPage > 0
+                                          ? (v) {
+                                              final target = v.round().clamp(0, maxPage);
+                                              _scrubPreviewPage.value = null;
+                                              setState(() => _pageIndex = target);
+                                              if (_readMode != ComicReadMode.webtoon &&
+                                                  _pageCtrl.hasClients) {
+                                                _pageCtrl.animateToPage(
+                                                  target,
+                                                  duration: const Duration(milliseconds: 220),
+                                                  curve: Curves.easeOutCubic,
+                                                );
+                                              } else if (_readMode == ComicReadMode.webtoon &&
+                                                  _webtoonScrollCtrl.hasClients) {
+                                                _jumpWebtoonToSegmentPage(_activeSegmentIndex, target);
+                                              }
+                                              _precacheAhead(_lastGlobalFlatIdx);
+                                            }
+                                          : null,
+                                    ),
+                                  ),
+                                  if (activeUrls.isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 4),
+                                      child: Text(
+                                        '${displayIdx + 1}/${activeUrls.length}',
+                                        style: const TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  IconButton(
+                                    tooltip: 'Next chapter',
+                                    onPressed: nextItem != null
+                                        ? () => _jumpToChapter(nextItem.url, nextItem.title, nextItem.chapterId)
+                                        : null,
+                                    icon: const Icon(Icons.skip_next, color: Colors.white),
+                                  ),
+                                  Builder(
+                                    builder: (ctx) => IconButton(
+                                      tooltip: 'Chapter list',
+                                      onPressed: widget.chapters.isNotEmpty
+                                          ? () => Scaffold.of(ctx).openEndDrawer()
+                                          : null,
+                                      icon: const Icon(Icons.list, color: Colors.white),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Comic reading settings',
+                                    onPressed: _openComicSettingsSheet,
+                                    icon: const Icon(Icons.tune, color: Colors.white),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1586,7 +1665,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     _webtoonScrollCtrl.jumpTo(clamped);
   }
 
-  Widget _buildReaderCanvas({required bool useTwoPages}) {
+  Widget _buildReaderCanvas({required bool useTwoPages, required int memCacheWidth}) {
     if (_readMode == ComicReadMode.webtoon) {
       final flat = _buildFlatWebtoonItems();
 
@@ -1597,7 +1676,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
           color: const Color(0xFF28282C),
           child: ListView.builder(
             controller: _webtoonScrollCtrl,
-            scrollCacheExtent: const ScrollCacheExtent.pixels(3200),
+            scrollCacheExtent: const ScrollCacheExtent.pixels(960),
             padding: EdgeInsets.zero,
             itemCount: flat.length + (_appendingNext ? 1 : 0),
             itemBuilder: (context, i) {
@@ -1685,7 +1764,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                     sourceUrl: _currentUrl,
                     extraHeaders: _pages.headers,
                     fit: BoxFit.contain,
-                    cacheWidth: null,
+                    cacheWidth: memCacheWidth,
                   ),
                 ),
                 if (rightIdx < _pages.imageUrls.length)
@@ -1695,7 +1774,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                       sourceUrl: _currentUrl,
                       extraHeaders: _pages.headers,
                       fit: BoxFit.contain,
-                      cacheWidth: null,
+                      cacheWidth: memCacheWidth,
                     ),
                   ),
               ],
@@ -1802,6 +1881,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
           _currentChapterId = current.chapterId;
           _readUrls.add(current.srcUrl);
           _streamCtrl.setActiveByUrl(current.srcUrl);
+          _evictDistantChapterBitmaps(nextSegIdx);
         }
       });
     }
