@@ -4,8 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/security/security_gatekeeper.dart';
+import '../../../../data/services/catalogs/source_registry.dart';
 import '../../../../domain/models/media_type.dart';
+import '../../../../domain/models/novel.dart';
 import '../../../../domain/models/reading_history_entry.dart';
+import '../../../../domain/models/scrape_result.dart';
 import '../../../core/app_theme.dart';
 import '../../../core/referer_network_image.dart';
 import '../../../../features/portal/media_world_kind.dart';
@@ -13,6 +16,8 @@ import '../view_models/tracker_view_model.dart';
 import 'comic_reader_page.dart';
 import 'episode_player_page.dart';
 import 'novel_reader_page.dart';
+import 'series_detail_page.dart';
+import 'source_catalog_page.dart';
 
 /// Persisted display layout modes for the `History` tab.
 enum HistoryViewMode {
@@ -210,19 +215,65 @@ class _HistoryTabState extends State<HistoryTab> {
       t == MediaType.hentaiStreaming;
 
   void _resume(ReadingHistoryEntry entry) {
-    openInBuiltInViewer(
-      context: context,
-      viewModel: widget.viewModel,
-      mediaType: entry.mediaType,
-      seriesKey: entry.seriesKey,
-      sourceId: entry.sourceId,
-      seriesTitle: entry.seriesTitle,
-      translatedSeriesTitle: entry.translatedSeriesTitle,
-      coverUrl: entry.coverUrl,
-      seriesUrl: entry.seriesUrl,
-      itemTitle: entry.itemTitle,
-      translatedItemTitle: entry.translatedItemTitle,
-      itemUrl: entry.itemUrl,
+    // Detail-first navigation across Main Panel & Per-Panel History views.
+    final normTitle = entry.displaySeriesTitle.trim().toLowerCase();
+    final cleanSeriesUrl = (entry.seriesUrl ?? '').trim();
+    Novel? tracked;
+    for (final n in widget.viewModel.novels) {
+      if (n.bookId == entry.seriesKey ||
+          (cleanSeriesUrl.isNotEmpty && n.pageUrl == cleanSeriesUrl) ||
+          (normTitle.isNotEmpty && n.displayName.trim().toLowerCase() == normTitle)) {
+        tracked = n;
+        break;
+      }
+    }
+    if (tracked != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SeriesDetailPage(
+            novelId: tracked!.id,
+            viewModel: widget.viewModel,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final targetUrl = cleanSeriesUrl.isNotEmpty ? cleanSeriesUrl : entry.itemUrl;
+    final src = kBuiltInSources.firstWhere(
+      (s) => s.id == entry.sourceId,
+      orElse: () => inferSourceForUrl(targetUrl, mediaType: entry.mediaType),
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CatalogSeriesDetailPage(
+          source: src,
+          entry: CatalogEntry(
+            urlOrId: targetUrl,
+            canonicalId: entry.seriesKey.isNotEmpty ? entry.seriesKey : targetUrl,
+            title: entry.displaySeriesTitle,
+            subtitle: entry.displayItemTitle,
+            coverUrl: entry.coverUrl,
+            mediaType: entry.mediaType,
+            providerType: ProviderType.custom,
+            siteName: src.bannerTitle,
+          ),
+          viewModel: widget.viewModel,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProgressBar(double progressPercent) {
+    final pct = progressPercent.clamp(0.0, 100.0);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: LinearProgressIndicator(
+        value: pct / 100.0,
+        minHeight: 3.5,
+        backgroundColor: Colors.white12,
+        color: pct >= 99 ? AppTheme.completedGreen : const Color(0xFF00E5FF),
+      ),
     );
   }
 
@@ -449,6 +500,10 @@ class _HistoryTabState extends State<HistoryTab> {
                             ),
                         ],
                       ),
+                      if (entry.progressPercent > 0) ...[
+                        const SizedBox(height: 6),
+                        _buildProgressBar(entry.progressPercent),
+                      ],
                     ],
                   ),
                 ),
@@ -466,11 +521,11 @@ class _HistoryTabState extends State<HistoryTab> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            isVideo ? Icons.play_arrow : Icons.menu_book,
+                            isVideo ? Icons.play_arrow : Icons.info_outline_rounded,
                             size: 16,
                           ),
                           const SizedBox(width: 4),
-                          Text(isVideo ? 'Watch' : 'Read'),
+                          const Text('Details'),
                         ],
                       ),
                     ),
@@ -647,6 +702,10 @@ class _HistoryTabState extends State<HistoryTab> {
                         fontSize: 11.5,
                       ),
                     ),
+                    if (entry.progressPercent > 0) ...[
+                      const SizedBox(height: 3),
+                      _buildProgressBar(entry.progressPercent),
+                    ],
                   ],
                 ),
               ),

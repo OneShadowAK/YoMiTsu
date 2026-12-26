@@ -14,6 +14,8 @@ import '../../../../data/services/catalogs/catalog_service.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../features/bookmarks/global_bookmarks_store.dart';
 import '../../../../features/comic_reader/comic_reader_addons.dart';
+import '../../../../features/comic_reader/kotatsu_reader_widgets.dart';
+import '../../../../features/comic_reader/reader_temp_cache_manager.dart';
 import '../../../../features/downloads/download_queue_service.dart';
 import '../../../../features/telemetry/live_telemetry_service.dart';
 import '../../../core/chapter_number_parser.dart';
@@ -111,8 +113,14 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   late final ChapterStreamController _streamCtrl;
   final Set<String> _precachedUrls = {};
   final List<String> _pendingPreloadUrls = [];
+  late final ReaderTempCacheManager _cacheManager = ReaderTempCacheManager();
+  ComicQualityEnhancer _qualityEnhancer = ComicQualityEnhancer.off;
   int _activeSegmentIndex = 0;
   double _lastKnownAspectRatio = 0.68;
+  static const int _maxAheadChapters = 5;
+  static const int _aheadPanelCount = 6;
+  bool _lookaheadBusy = false;
+  int _lastGlobalFlatIdx = 0;
   final List<({String title, String url, String? chapterId, List<String> urls, Map<String, String> headers})>
       _webtoonSegments = [];
 
@@ -174,6 +182,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     }
     _pageCtrl.dispose();
     _webtoonScrollCtrl.dispose();
+    unawaited(_cacheManager.dispose());
     if (_lockRotation) {
       SystemChrome.setPreferredOrientations(DeviceOrientation.values);
     }
@@ -229,22 +238,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
           ];
     for (var sIdx = 0; sIdx < segs.length; sIdx++) {
       final seg = segs[sIdx];
-      if (sIdx > 0) {
-        flat.add((
-          isDivider: true,
-          segmentIndex: sIdx,
-          pageIndexInSegment: 0,
-          segmentPageCount: seg.urls.length,
-          text: 'End of ${segs[sIdx - 1].title} • Continuing to ${seg.title}',
-          prevTitle: segs[sIdx - 1].title,
-          nextTitle: seg.title,
-          url: null,
-          srcUrl: seg.url,
-          chapterId: seg.chapterId,
-          chapterTitle: seg.title,
-          headers: const {},
-        ));
-      }
+      // Zero-gap seamless chapter stitching: no divider item between Chapter N and N+1.
       for (var pIdx = 0; pIdx < seg.urls.length; pIdx++) {
         flat.add((
           isDivider: false,
@@ -280,6 +274,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       final trLang = prefs.getString('v32_comic_lang');
       final koharu = prefs.getString('v32_comic_koharu_url');
       final autoAll = prefs.getBool('v32_comic_auto_translate_all');
+      final enhancerName = prefs.getString('v354_comic_quality_enhancer');
       if (mounted) {
         setState(() {
           if (twoP != null) _twoPageLandscape = twoP;
@@ -287,6 +282,11 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
           if (trLang != null && trLang.isNotEmpty) _translateTargetLang = trLang;
           if (koharu != null) _koharuEndpoint = koharu;
           if (autoAll != null) _autoTranslateAllPages = autoAll;
+          if (enhancerName != null) {
+            final match = ComicQualityEnhancer.values
+                .where((e) => e.name == enhancerName);
+            if (match.isNotEmpty) _qualityEnhancer = match.first;
+          }
         });
       }
     } catch (_) {}
@@ -372,7 +372,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   int _lastWebtoonHistoryBucket = -1;
   String _lastWebtoonHistoryUrl = '';
 
-  void _precacheAhead(int startFlatIndex, {int count = 3}) {
+  void _precacheAhead(int startFlatIndex, {int count = _aheadPanelCount}) {
     if (!mounted) return;
     final flat = _buildFlatWebtoonItems();
     if (flat.isEmpty) return;
@@ -397,6 +397,23 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     if (_preloadBusy) return;
     _preloadBusy = true;
     unawaited(_runSequentialPreload(wanted));
+
+    // Compress already-read pages behind the user (>3 panels back) so backward
+    // scrolling across 5+ read chapters stays instant with low RAM/disk usage.
+    if (center > 3) {
+      final behindStart = (center - 12).clamp(0, center - 3);
+      for (var i = behindStart; i <= center - 3; i++) {
+        final u = flat[i].url;
+        if (u != null && u.startsWith('http') && !_cacheManager.isCompressed(u)) {
+          unawaited(_cacheManager.compressReadPage(u));
+        }
+      }
+    }
+
+    // Trigger continuous background chapter lookahead (up to 5 chapters ahead).
+    if (_seamlessNextChapter && !_lookaheadBusy) {
+      unawaited(_ensureLookaheadChapters());
+    }
   }
 
   Future<void> _runSequentialPreload(
@@ -405,54 +422,27 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     try {
       for (final entry in queue) {
         if (!mounted) break;
-        if (_precachedUrls.contains(entry.url)) continue;
+        if (_precachedUrls.contains(entry.url) ||
+            _cacheManager.cachedFileFor(entry.url) != null) {
+          _precachedUrls.add(entry.url);
+          continue;
+        }
         final attempts = _preloadAttempts[entry.url] ?? 0;
         if (attempts >= 3) continue;
 
         bool loadedOk = false;
         for (var retry = attempts; retry < 3 && !loadedOk && mounted; retry++) {
           _preloadAttempts[entry.url] = retry + 1;
-          try {
-            final provider = NetworkImage(
-              entry.url,
-              headers: {
-                ...buildRefererImageHeaders(entry.url, sourceUrl: entry.srcUrl),
-                ...entry.headers,
-              },
-            );
-            final completer = Completer<bool>();
-            final stream = provider.resolve(ImageConfiguration.empty);
-            late final ImageStreamListener listener;
-            listener = ImageStreamListener(
-              (info, _) {
-                final w = info.image.width.toDouble();
-                final h = info.image.height.toDouble();
-                if (w > 0 && h > 0) {
-                  final ratio = (w / h).clamp(0.32, 1.5);
-                  _pageAspectRatios[entry.url] = ratio;
-                  _lastKnownAspectRatio = ratio.clamp(0.48, 0.85);
-                }
-                stream.removeListener(listener);
-                if (!completer.isCompleted) completer.complete(true);
-              },
-              onError: (_, _) {
-                stream.removeListener(listener);
-                if (!completer.isCompleted) completer.complete(false);
-              },
-            );
-            stream.addListener(listener);
-            loadedOk = await completer.future.timeout(
-              const Duration(seconds: 12),
-              onTimeout: () {
-                stream.removeListener(listener);
-                return false;
-              },
-            );
-          } catch (_) {
-            loadedOk = false;
-          }
+          final res = await _cacheManager.fetchPage(
+            url: entry.url,
+            headers: {
+              ...buildRefererImageHeaders(entry.url, sourceUrl: entry.srcUrl),
+              ...entry.headers,
+            },
+          );
+          loadedOk = res.ok;
           if (!loadedOk && retry < 2 && mounted) {
-            await Future<void>.delayed(Duration(milliseconds: 350 * (retry + 1)));
+            await Future<void>.delayed(Duration(milliseconds: 300 * (retry + 1)));
           }
         }
         if (loadedOk) {
@@ -461,6 +451,24 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       }
     } finally {
       _preloadBusy = false;
+    }
+  }
+
+  Future<void> _ensureLookaheadChapters() async {
+    if (_lookaheadBusy || _streamCtrl.chronologicalChapters.isEmpty) return;
+    _lookaheadBusy = true;
+    try {
+      while (mounted && _seamlessNextChapter) {
+        final aheadCount = (_webtoonSegments.length - 1 - _activeSegmentIndex)
+            .clamp(0, 999);
+        if (aheadCount >= _maxAheadChapters) break;
+        final next = _streamCtrl.nextChapterToAppend;
+        if (next == null || _webtoonSegments.any((s) => s.url == next.url)) break;
+        final added = await _appendNextWebtoonChapter(silent: true);
+        if (!added) break;
+      }
+    } finally {
+      _lookaheadBusy = false;
     }
   }
 
@@ -545,92 +553,6 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
             unawaited(_runPageTranslation());
           }
         },
-      ),
-    );
-  }
-
-  Widget _buildPercentLoader(ImageChunkEvent progress, {String? imageUrl}) {
-    final total = progress.expectedTotalBytes;
-    final loaded = progress.cumulativeBytesLoaded;
-    final pct = (total != null && total > 0)
-        ? ((loaded / total) * 100).clamp(0, 99).round()
-        : ((loaded / (loaded + 120000)) * 95).clamp(5, 95).round();
-    final value = (total != null && total > 0)
-        ? (loaded / total).clamp(0.0, 1.0)
-        : (pct / 100.0);
-    final aspect = (imageUrl != null ? _pageAspectRatios[imageUrl] : null) ??
-        _lastKnownAspectRatio;
-    return ColoredBox(
-      color: const Color(0xFF07090F),
-      child: AspectRatio(
-        aspectRatio: aspect.clamp(0.45, 0.90),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 56,
-                height: 56,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    CircularProgressIndicator(
-                      value: value,
-                      strokeWidth: 3.5,
-                      backgroundColor: Colors.white12,
-                      color: const Color(0xFF00E5FF),
-                    ),
-                    Text(
-                      '$pct%',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Loading page...',
-                style: TextStyle(color: Colors.white54, fontSize: 11),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildImageErrorRetry(String imageUrl) {
-    return ColoredBox(
-      color: const Color(0xFF07090F),
-      child: SizedBox(
-        height: 220,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.broken_image_outlined, color: Colors.white38, size: 36),
-              const SizedBox(height: 8),
-              const Text(
-                'Image failed to load',
-                style: TextStyle(color: Colors.white54, fontSize: 12),
-              ),
-              const SizedBox(height: 8),
-              FilledButton.tonalIcon(
-                onPressed: () {
-                  setState(() {
-                    _imageRetryNonce[imageUrl] = (_imageRetryNonce[imageUrl] ?? 0) + 1;
-                  });
-                },
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const Text('Retry'),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -740,8 +662,8 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   }
 
   ColorFilter _buildColorCorrectionFilter() {
-    final b = (_brightness - 1.0) * 100.0;
-    final c = _contrast;
+    final b = (_brightness - 1.0) * 100.0 + _qualityEnhancer.brightnessOffset;
+    final c = _contrast * _qualityEnhancer.contrastBoost;
     final w = _warmth * 25.0;
     final inv = _invertColors ? -1.0 : 1.0;
     final off = _invertColors ? 255.0 : 0.0;
@@ -911,7 +833,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                     contentPadding: EdgeInsets.zero,
                     secondary: const Icon(Icons.auto_stories_outlined),
                     title: const Text('Seamless next chapter'),
-                    subtitle: const Text('Auto-preload & append next chapter while scrolling'),
+                    subtitle: const Text('Preload up to 5 chapters ahead edge-to-edge'),
                     value: _seamlessNextChapter,
                     onChanged: (v) {
                       apply(() => _seamlessNextChapter = v);
@@ -919,6 +841,37 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                         seamlessComicNextChapter: v,
                       );
                     },
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Comic Quality Enhancer',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: ComicQualityEnhancer.values.map((preset) {
+                      final active = _qualityEnhancer == preset;
+                      return ChoiceChip(
+                        key: Key('quality_enhancer_${preset.name}'),
+                        label: Text(preset.label),
+                        selected: active,
+                        onSelected: (_) async {
+                          apply(() => _qualityEnhancer = preset);
+                          final prefs = await SharedPreferences.getInstance();
+                          await prefs.setString(
+                            'v354_comic_quality_enhancer',
+                            preset.name,
+                          );
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _qualityEnhancer.subtitle,
+                    style: const TextStyle(color: Colors.white54, fontSize: 11.5),
                   ),
                   // Automatic scroll
                   ExpansionTile(
@@ -1393,9 +1346,17 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
         (_readMode == ComicReadMode.standard || _readMode == ComicReadMode.rtl);
     final activeUrls = _activeSegmentUrls;
     final maxPage = activeUrls.isNotEmpty ? activeUrls.length - 1 : 0;
+    final totalChapters = orderedAsc.isNotEmpty ? orderedAsc.length : 1;
+    final currentChNumber = idx >= 0 ? idx + 1 : 1;
+    final pageFrac = activeUrls.isNotEmpty
+        ? ((_pageIndex.clamp(0, maxPage) + 1) / activeUrls.length)
+        : 0.0;
+    final overallPercent = (((currentChNumber - 1) + pageFrac) / totalChapters * 100)
+        .clamp(0.0, 100.0)
+        .round();
 
     return Scaffold(
-      backgroundColor: const Color(0xFF07090F),
+      backgroundColor: const Color(0xFF28282C),
       endDrawer: widget.chapters.isEmpty ? null : _buildChapterDrawer(),
       body: Stack(
         children: [
@@ -1404,10 +1365,26 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
             child: ColorFiltered(
               colorFilter: _buildColorCorrectionFilter(),
               child: _loading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const ColoredBox(
+                      color: Color(0xFF28282C),
+                      child: KotatsuLoadingPill(progress: null),
+                    )
                   : _pages.imageUrls.isEmpty
                       ? _emptyState()
                       : _buildReaderCanvas(useTwoPages: useTwoPages),
+            ),
+          ),
+          // Uninterrupted persistent Kotatsu top HUD (visible even when toolbars hidden).
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: ReaderInfoBar(
+              chapterNumber: currentChNumber,
+              chaptersTotal: totalChapters,
+              currentPage: _pageIndex.clamp(0, maxPage) + 1,
+              totalPages: activeUrls.isNotEmpty ? activeUrls.length : 1,
+              overallPercent: overallPercent,
             ),
           ),
           // Translucent Top HUD Bar
@@ -1492,11 +1469,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                         IconButton(
                           tooltip: 'Previous chapter',
                           onPressed: prevItem != null
-                              ? () => _loadPages(
-                                    prevItem.url,
-                                    prevItem.title,
-                                    prevItem.chapterId,
-                                  )
+                              ? () => _jumpToChapter(prevItem.url, prevItem.title, prevItem.chapterId)
                               : null,
                           icon: const Icon(Icons.skip_previous, color: Colors.white),
                         ),
@@ -1515,24 +1488,10 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                                         _pageCtrl.hasClients) {
                                       _pageCtrl.jumpToPage(target);
                                     } else if (_readMode == ComicReadMode.webtoon &&
-                                        _webtoonScrollCtrl.hasClients &&
-                                        _webtoonScrollCtrl.position.maxScrollExtent > 0) {
-                                      final flat = _buildFlatWebtoonItems();
-                                      final flatTarget = flat.indexWhere(
-                                        (f) =>
-                                            !f.isDivider &&
-                                            f.segmentIndex == _activeSegmentIndex &&
-                                            f.pageIndexInSegment == target,
-                                      );
-                                      final ratio = (flatTarget >= 0 && flat.length > 1)
-                                          ? flatTarget / (flat.length - 1)
-                                          : (target / maxPage);
-                                      _webtoonScrollCtrl.jumpTo(
-                                        (ratio * _webtoonScrollCtrl.position.maxScrollExtent)
-                                            .clamp(0.0, _webtoonScrollCtrl.position.maxScrollExtent),
-                                      );
+                                        _webtoonScrollCtrl.hasClients) {
+                                      _jumpWebtoonToSegmentPage(_activeSegmentIndex, target);
                                     }
-                                    _precacheAhead(target);
+                                    _precacheAhead(_lastGlobalFlatIdx);
                                   }
                                 : null,
                           ),
@@ -1552,11 +1511,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
                         IconButton(
                           tooltip: 'Next chapter',
                           onPressed: nextItem != null
-                              ? () => _loadPages(
-                                    nextItem.url,
-                                    nextItem.title,
-                                    nextItem.chapterId,
-                                  )
+                              ? () => _jumpToChapter(nextItem.url, nextItem.title, nextItem.chapterId)
                               : null,
                           icon: const Icon(Icons.skip_next, color: Colors.white),
                         ),
@@ -1585,6 +1540,52 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     );
   }
 
+  void _jumpToChapter(String url, String title, String? chapterId) {
+    if (_readMode == ComicReadMode.webtoon) {
+      final segIdx = _webtoonSegments.indexWhere((s) => s.url == url);
+      if (segIdx >= 0) {
+        setState(() {
+          _activeSegmentIndex = segIdx;
+          _currentUrl = url;
+          _currentTitle = title;
+          _currentChapterId = chapterId;
+          _pageIndex = 0;
+          _streamCtrl.setActiveByUrl(url);
+        });
+        _jumpWebtoonToSegmentPage(segIdx, 0);
+        return;
+      }
+    }
+    _loadPages(url, title, chapterId);
+  }
+
+  void _jumpWebtoonToSegmentPage(int segmentIndex, int pageIndexInSegment) {
+    final flat = _buildFlatWebtoonItems();
+    final flatTarget = flat.indexWhere(
+      (f) => f.segmentIndex == segmentIndex && f.pageIndexInSegment == pageIndexInSegment,
+    );
+    if (flatTarget < 0) return;
+    _lastGlobalFlatIdx = flatTarget;
+    final keyCtx = _webtoonItemKeys[flatTarget]?.currentContext;
+    if (keyCtx != null) {
+      Scrollable.ensureVisible(keyCtx, alignment: 0.0, duration: Duration.zero);
+      return;
+    }
+    if (!_webtoonScrollCtrl.hasClients) return;
+    final viewWidth = MediaQuery.sizeOf(context).width;
+    var estimatedOffset = 0.0;
+    for (var i = 0; i < flatTarget; i++) {
+      final u = flat[i].url;
+      final ratio = (u != null ? _pageAspectRatios[u] : null) ?? _lastKnownAspectRatio;
+      estimatedOffset += viewWidth / ratio.clamp(0.32, 1.4);
+    }
+    final clamped = estimatedOffset.clamp(
+      0.0,
+      _webtoonScrollCtrl.position.maxScrollExtent,
+    );
+    _webtoonScrollCtrl.jumpTo(clamped);
+  }
+
   Widget _buildReaderCanvas({required bool useTwoPages}) {
     if (_readMode == ComicReadMode.webtoon) {
       final flat = _buildFlatWebtoonItems();
@@ -1593,114 +1594,43 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
         minScale: 1.0,
         maxScale: 3.5,
         child: ColoredBox(
-          color: const Color(0xFF07090F),
+          color: const Color(0xFF28282C),
           child: ListView.builder(
             controller: _webtoonScrollCtrl,
-            scrollCacheExtent: const ScrollCacheExtent.pixels(2600),
+            scrollCacheExtent: const ScrollCacheExtent.pixels(3200),
             padding: EdgeInsets.zero,
             itemCount: flat.length + (_appendingNext ? 1 : 0),
             itemBuilder: (context, i) {
               if (i >= flat.length) {
-                return Container(
-                  margin: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
-                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF141926),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
-                    ),
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Color(0xFF00E5FF),
-                        ),
-                      ),
-                      SizedBox(width: 10),
-                      Text(
-                        'Preloading next chapter seamlessly…',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 28),
+                  child: KotatsuLoadingPill(progress: null),
                 );
               }
               final item = flat[i];
               final itemKey = _webtoonItemKeys.putIfAbsent(i, GlobalKey.new);
-              if (item.isDivider) {
-                return Container(
-                  key: itemKey,
-                  margin: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
-                  padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF161C2E), Color(0xFF111624)],
-                    ),
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.55),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF00E5FF).withValues(alpha: 0.14),
-                        blurRadius: 12,
-                      ),
-                    ],
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.auto_stories_rounded,
-                        size: 16,
-                        color: Color(0xFF00E5FF),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          item.text,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              }
               final imgUrl = item.url ?? '';
               final nonce = _imageRetryNonce[imgUrl] ?? 0;
+              final mergedHeaders = {
+                ...buildRefererImageHeaders(imgUrl, sourceUrl: item.srcUrl),
+                ...item.headers,
+              };
               final img = ColoredBox(
                 key: itemKey,
-                color: const Color(0xFF07090F),
-                child: RefererAwareNetworkImage(
+                color: const Color(0xFF28282C),
+                child: CachedComicPageTile(
                   key: ValueKey('$imgUrl#$nonce'),
-                  url: item.url,
-                  sourceUrl: item.srcUrl,
-                  extraHeaders: item.headers,
+                  cacheManager: _cacheManager,
+                  imageUrl: imgUrl,
+                  headers: mergedHeaders,
                   fit: BoxFit.fitWidth,
-                  cacheWidth: null,
-                  loadingBuilder: (_, child, progress) {
-                    if (progress == null) return child;
-                    return _buildPercentLoader(progress, imageUrl: imgUrl);
+                  enhancer: _qualityEnhancer,
+                  fallbackAspectRatio: _lastKnownAspectRatio,
+                  knownAspectRatio: _pageAspectRatios[imgUrl],
+                  onAspectRatioResolved: (ratio) {
+                    _pageAspectRatios[imgUrl] = ratio;
+                    _lastKnownAspectRatio = ratio.clamp(0.45, 0.90);
                   },
-                  fallbackWidget: _buildImageErrorRetry(imgUrl),
                 ),
               );
               return _wrapWithTranslationOverlay(imgUrl, img);
@@ -1774,26 +1704,32 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
         }
         final imgUrl = _pages.imageUrls[i];
         final nonce = _imageRetryNonce[imgUrl] ?? 0;
+        final mergedHeaders = {
+          ...buildRefererImageHeaders(imgUrl, sourceUrl: _currentUrl),
+          ..._pages.headers,
+        };
         return InteractiveViewer(
           minScale: 1.0,
           maxScale: 4.0,
           child: ColoredBox(
-            color: const Color(0xFF07090F),
+            color: const Color(0xFF28282C),
             child: Center(
               child: _wrapWithTranslationOverlay(
                 imgUrl,
-                RefererAwareNetworkImage(
+                CachedComicPageTile(
                   key: ValueKey('$imgUrl#$nonce'),
-                  url: imgUrl,
-                  sourceUrl: _currentUrl,
-                  extraHeaders: _pages.headers,
+                  cacheManager: _cacheManager,
+                  imageUrl: imgUrl,
+                  headers: mergedHeaders,
                   fit: BoxFit.contain,
-                  cacheWidth: null,
-                  loadingBuilder: (_, child, progress) {
-                    if (progress == null) return child;
-                    return _buildPercentLoader(progress, imageUrl: imgUrl);
+                  enhancer: _qualityEnhancer,
+                  shrinkToFitWidth: false,
+                  fallbackAspectRatio: _lastKnownAspectRatio,
+                  knownAspectRatio: _pageAspectRatios[imgUrl],
+                  onAspectRatioResolved: (ratio) {
+                    _pageAspectRatios[imgUrl] = ratio;
+                    _lastKnownAspectRatio = ratio.clamp(0.45, 0.90);
                   },
-                  fallbackWidget: _buildImageErrorRetry(imgUrl),
                 ),
               ),
             ),
@@ -1849,11 +1785,8 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     }
 
     final current = flat[visibleFlatIdx];
+    _lastGlobalFlatIdx = visibleFlatIdx;
     final nextSegIdx = current.segmentIndex;
-    // Guard against multi-chapter cascading jumps: allow at most ±1 segment per observer tick.
-    if ((nextSegIdx - _activeSegmentIndex).abs() > 1) {
-      return;
-    }
     final nextPageInSeg = current.pageIndexInSegment;
     final segTotal = current.segmentPageCount > 0 ? current.segmentPageCount : 1;
     final chapterChanged = current.srcUrl != _currentUrl;
@@ -1873,8 +1806,8 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       });
     }
 
-    // Strict ordered priority preload ahead from the exact visible flat index.
-    _precacheAhead(visibleFlatIdx, count: 3);
+    // Preload 6 panels ahead + compress already-read pages behind + 5-ch lookahead.
+    _precacheAhead(visibleFlatIdx, count: _aheadPanelCount);
 
     final pct = (((nextPageInSeg + 1) / segTotal) * 100.0).clamp(1.0, 100.0);
     final bucket = (pct / 10).floor();
@@ -1897,29 +1830,25 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       );
     }
 
-    if (_seamlessNextChapter &&
-        !_appendingNext &&
-        (frac >= 0.80 || visibleFlatIdx >= flat.length - 3)) {
-      unawaited(_appendNextWebtoonChapter());
+    if (_seamlessNextChapter && !_lookaheadBusy) {
+      unawaited(_ensureLookaheadChapters());
     }
   }
 
-  Future<void> _appendNextWebtoonChapter() async {
-    if (_appendingNext || _streamCtrl.chronologicalChapters.isEmpty) return;
+  Future<bool> _appendNextWebtoonChapter({bool silent = false}) async {
+    if (_appendingNext || _streamCtrl.chronologicalChapters.isEmpty) return false;
     final next = _streamCtrl.nextChapterToAppend;
-    if (next == null || _webtoonSegments.any((s) => s.url == next.url)) return;
+    if (next == null || _webtoonSegments.any((s) => s.url == next.url)) return false;
     _appendingNext = true;
-    setState(() {});
+    if (!silent && mounted) setState(() {});
     try {
       final loaded = await widget.viewModel.fetchComicPages(
         next.url,
         chapterId: next.chapterId,
       );
-      if (!mounted || loaded.imageUrls.isEmpty) return;
+      if (!mounted || loaded.imageUrls.isEmpty) return false;
       _streamCtrl.markNextAppended();
       unawaited(LiveTelemetryService.instance.recordChapterCompleted(worldId: 'comic'));
-      // Append inline WITHOUT popping/exiting or hijacking active chapter title until
-      // the user actually scrolls past the transition pill!
       setState(() {
         _webtoonSegments.add((
           title: next.title,
@@ -1929,7 +1858,10 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
           headers: loaded.headers,
         ));
       });
-      _precacheAhead(_buildFlatWebtoonItems().length - loaded.imageUrls.length, count: 3);
+      _precacheAhead(_lastGlobalFlatIdx, count: _aheadPanelCount);
+      return true;
+    } catch (_) {
+      return false;
     } finally {
       _appendingNext = false;
       if (mounted) setState(() {});

@@ -20,6 +20,7 @@ import 'core/animations/ambient_background_overlay.dart';
 import 'core/l10n/locale_controller.dart';
 import 'core/theme/yomitsu_themes.dart';
 import 'l10n/app_localizations.dart';
+import 'features/comic_reader/reader_temp_cache_manager.dart';
 import 'features/home_hub/check_for_updates_page.dart';
 import 'features/home_hub/yomitsu_home_shell.dart';
 import 'features/portal/first_install_onboarding.dart';
@@ -37,6 +38,8 @@ bool get _isDesktop =>
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   ensureSqflitePlatformInitialized();
+  // Purge any leftover comic reader temporary page cache from prior runs.
+  unawaited(ReaderTempCacheManager.purgeAllStaleCaches());
 
   final dbService = LocalDatabaseService();
   final scraperService = UniversalScraperService();

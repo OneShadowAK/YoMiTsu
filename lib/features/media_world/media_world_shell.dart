@@ -10,15 +10,10 @@ import '../../core/config/github_config.dart';
 import '../../core/security/security_gatekeeper.dart';
 import '../../core/theme/yomitsu_themes.dart';
 import '../../data/services/catalogs/source_registry.dart';
-import '../../domain/models/media_type.dart';
 import '../../domain/models/novel.dart';
-import '../../domain/models/scrape_result.dart';
-import '../../ui/core/cover_image.dart';
 import '../../ui/features/stats/statistics_wrapped_page.dart';
 import '../../ui/features/tracker/view_models/tracker_view_model.dart';
 import '../../ui/features/tracker/views/history_tab.dart';
-import '../../ui/features/tracker/views/releases_tab.dart';
-import '../../ui/features/tracker/views/series_detail_page.dart';
 import '../../ui/features/tracker/views/source_catalog_page.dart';
 import '../bookmarks/global_bookmarks_page.dart';
 import '../bookmarks/global_bookmarks_store.dart';
@@ -37,8 +32,6 @@ import '../portal/rpg_command_drawer.dart';
 import '../trackers/trackers_sync_page.dart';
 import '../updates/app_update_controller.dart';
 import '../video_player/shields_panel.dart';
-import 'world_home_feed_service.dart';
-import '../../ui/core/yomitsu_toast.dart';
 
 enum WorldHomeLayout { card, compactGrid, list }
 
@@ -90,15 +83,9 @@ class MediaWorldShell extends StatefulWidget {
 
 class _MediaWorldShellState extends State<MediaWorldShell> {
   final _searchCtrl = TextEditingController();
-  int _tabIdx = 0; // 0=Home, 1=Sources, 2=History, 3=Feed, 4=Stats, 5=Settings
-  WorldHomeLayout _layout = WorldHomeLayout.compactGrid;
-  double _gridColumns = 3;
+  int _tabIdx = 0; // 0=History (default), 1=Sources, 2=Stats, 3=Settings
   int _comicSourceSubTab = 0; // 0=General, 1=18+
   List<Map<String, dynamic>> _originals = const [];
-  bool _loadingOriginals = false;
-  final WorldHomeFeedService _feedService = WorldHomeFeedService();
-  WorldHomeFeedData? _homeFeed;
-  bool _loadingFeed = false;
 
   // Panel-scoped settings state
   String _novelTargetLang = 'en';
@@ -145,7 +132,6 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
     if (widget.world == MediaWorldKind.yomitsuOneNovel) {
       _loadOriginalsCatalog();
     }
-    _refreshHomeFeed();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       PanelStatusNoticeCard.maybeShowOnce(context, _panelIdForWorld(widget.world));
@@ -185,96 +171,6 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
     });
   }
 
-  Future<void> _openSeriesByRef({
-    required String? url,
-    required String title,
-    required MediaType mediaType,
-  }) async {
-    final cleanUrl = (url ?? '').trim();
-    Novel? existing;
-    final normTitle = title.trim().toLowerCase();
-    for (final n in widget.viewModel.novels) {
-      if ((cleanUrl.isNotEmpty && n.sourceUrl == cleanUrl) ||
-          (normTitle.isNotEmpty && n.displayName.trim().toLowerCase() == normTitle)) {
-        existing = n;
-        break;
-      }
-    }
-    if (existing == null && cleanUrl.isNotEmpty) {
-      final err = await widget.viewModel.addNovel(
-        urlOrId: cleanUrl,
-        aliasEn: title,
-        mediaTypeOverride: mediaType,
-      );
-      if (err != null && mounted) {
-        YoMiTsuToast.show(context, err);
-      }
-      await widget.viewModel.reloadData();
-      for (final n in widget.viewModel.novels) {
-        if (n.sourceUrl == cleanUrl ||
-            n.displayName.trim().toLowerCase() == normTitle) {
-          existing = n;
-          break;
-        }
-      }
-    }
-    if (!mounted) return;
-    if (existing != null) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          builder: (_) => SeriesDetailPage(
-            novelId: existing!.id,
-            viewModel: widget.viewModel,
-          ),
-        ),
-      );
-      return;
-    }
-    // Always fall back to CatalogSeriesDetailPage so tapping ANY Home card opens cleanly!
-    final fallbackSrc = kBuiltInSources.firstWhere(
-      (s) =>
-          (cleanUrl.isNotEmpty &&
-              s.browseUrl.isNotEmpty &&
-              Uri.tryParse(s.browseUrl)?.host == Uri.tryParse(cleanUrl)?.host) ||
-          widget.world.acceptsSource(s, hideAdult: SecurityGatekeeper.instance.hide18Content),
-      orElse: () => kBuiltInSources.first,
-    );
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => CatalogSeriesDetailPage(
-          source: fallbackSrc,
-          entry: CatalogEntry(
-            urlOrId: cleanUrl.isNotEmpty ? cleanUrl : fallbackSrc.browseUrl,
-            canonicalId: cleanUrl.isNotEmpty ? cleanUrl : title,
-            title: title,
-            mediaType: mediaType,
-            providerType: ProviderType.custom,
-            siteName: fallbackSrc.bannerTitle,
-          ),
-          viewModel: widget.viewModel,
-        ),
-      ),
-    );
-  }
-
-  Future<void> _refreshHomeFeed({bool force = false}) async {
-    setState(() => _loadingFeed = true);
-    try {
-      final hideAdult = SecurityGatekeeper.instance.hide18Content;
-      final feed = await _feedService.loadFeed(
-        world: widget.world,
-        allHistory: widget.viewModel.history,
-        trackedNovels: widget.viewModel.novels,
-        hideAdult: hideAdult,
-        forceRefresh: force,
-      );
-      if (mounted) setState(() => _homeFeed = feed);
-    } catch (_) {}
-    if (mounted) setState(() => _loadingFeed = false);
-  }
-
   @override
   void dispose() {
     _searchCtrl.dispose();
@@ -282,7 +178,6 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
   }
 
   Future<void> _loadOriginalsCatalog() async {
-    setState(() => _loadingOriginals = true);
     try {
       final resp = await http
           .get(
@@ -300,7 +195,6 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
         }
       }
     } catch (_) {}
-    if (mounted) setState(() => _loadingOriginals = false);
   }
 
   void _openPortal() {
@@ -346,11 +240,9 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
         );
 
         final body = switch (_tabIdx) {
-          0 => _buildWorldHome(worldNovels),
+          0 => HistoryTab(viewModel: widget.viewModel, worldScope: w),
           1 => _buildWorldSources(hideAdult, q),
-          2 => HistoryTab(viewModel: widget.viewModel, worldScope: w),
-          3 => ReleasesTab(viewModel: widget.viewModel, worldScope: w),
-          4 => StatisticsWrappedPage(viewModel: widget.viewModel),
+          2 => StatisticsWrappedPage(viewModel: widget.viewModel),
           _ => _buildPanelSettings(),
         };
 
@@ -424,10 +316,10 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
             trackedCount: worldNovels.length,
             onSelectWorld: widget.onSwitchWorld,
             onReturnHome: widget.onReturnHome,
-            onOpenHistory: () => setState(() => _tabIdx = 2),
-            onOpenFeed: () => setState(() => _tabIdx = 3),
+            onOpenHistory: () => setState(() => _tabIdx = 0),
+            onOpenFeed: () => setState(() => _tabIdx = 0),
             onOpenSources: () => setState(() => _tabIdx = 1),
-            onOpenSettings: () => setState(() => _tabIdx = 5),
+            onOpenSettings: () => setState(() => _tabIdx = 3),
           ),
           body: body,
           bottomNavigationBar: _WorldBottomBar(
@@ -438,345 +330,6 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
           ),
         );
       },
-    );
-  }
-
-  Widget _buildWorldHome(List<Novel> items) {
-    final w = widget.world;
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: Row(
-            children: [
-              SegmentedButton<WorldHomeLayout>(
-                showSelectedIcon: false,
-                segments: const [
-                  ButtonSegment(
-                    value: WorldHomeLayout.card,
-                    icon: Icon(Icons.view_agenda_outlined, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: WorldHomeLayout.compactGrid,
-                    icon: Icon(Icons.grid_view_rounded, size: 16),
-                  ),
-                  ButtonSegment(
-                    value: WorldHomeLayout.list,
-                    icon: Icon(Icons.view_list_rounded, size: 16),
-                  ),
-                ],
-                selected: {_layout},
-                onSelectionChanged: (s) => setState(() => _layout = s.first),
-              ),
-              if (_layout == WorldHomeLayout.compactGrid) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Slider(
-                    min: 2,
-                    max: 5,
-                    divisions: 3,
-                    value: _gridColumns,
-                    label: '${_gridColumns.round()} cols',
-                    onChanged: (v) => setState(() => _gridColumns = v),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        if ((w == MediaWorldKind.yomitsuOneNovel && _loadingOriginals) ||
-            _loadingFeed)
-          const LinearProgressIndicator(),
-        Expanded(
-          child: RefreshIndicator(
-            onRefresh: () => _refreshHomeFeed(force: true),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
-              children: [
-                if (_homeFeed != null && _homeFeed!.continueItems.isNotEmpty) ...[
-                  _sectionHeader('Continue Reading / Watching', Icons.play_circle_outline_rounded, w.accent),
-                  SizedBox(
-                    height: 158,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _homeFeed!.continueItems.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 10),
-                      itemBuilder: (_, idx) {
-                        final h = _homeFeed!.continueItems[idx];
-                        return SizedBox(
-                          width: 108,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => _openSeriesByRef(
-                              url: h.seriesUrl,
-                              title: h.seriesTitle,
-                              mediaType: h.mediaType,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: CoverNetworkImage(
-                                    url: h.coverUrl,
-                                    title: h.seriesTitle,
-                                    mediaType: h.mediaType,
-                                    sourceUrl: h.seriesUrl,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  h.seriesTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                if (_homeFeed != null && _homeFeed!.latestUpdates.isNotEmpty) ...[
-                  _sectionHeader('Latest Updates (Newest First)', Icons.new_releases_rounded, w.accent),
-                  SizedBox(
-                    height: 178,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _homeFeed!.latestUpdates.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 10),
-                      itemBuilder: (_, idx) {
-                        final c = _homeFeed!.latestUpdates[idx];
-                        return SizedBox(
-                          width: 116,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => _openSeriesByRef(
-                              url: c.urlOrId,
-                              title: c.title,
-                              mediaType: c.mediaType,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: CoverNetworkImage(
-                                    url: c.coverUrl,
-                                    title: c.title,
-                                    mediaType: c.mediaType,
-                                    sourceUrl: c.urlOrId,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  c.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                                ),
-                                Text(
-                                  c.siteName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 10, color: Colors.white60),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                if (_homeFeed != null && _homeFeed!.trendingItems.isNotEmpty) ...[
-                  _sectionHeader('Trending Across Sources', Icons.local_fire_department_rounded, w.accent),
-                  SizedBox(
-                    height: 172,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _homeFeed!.trendingItems.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 10),
-                      itemBuilder: (_, idx) {
-                        final c = _homeFeed!.trendingItems[idx];
-                        return SizedBox(
-                          width: 112,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => _openSeriesByRef(
-                              url: c.urlOrId,
-                              title: c.title,
-                              mediaType: c.mediaType,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: CoverNetworkImage(
-                                    url: c.coverUrl,
-                                    title: c.title,
-                                    mediaType: c.mediaType,
-                                    sourceUrl: c.urlOrId,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  c.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                if (_homeFeed != null && _homeFeed!.bookmarkedItems.isNotEmpty) ...[
-                  _sectionHeader('Recently Bookmarked', Icons.bookmark_rounded, w.accent),
-                  SizedBox(
-                    height: 158,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _homeFeed!.bookmarkedItems.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 10),
-                      itemBuilder: (_, idx) {
-                        final b = _homeFeed!.bookmarkedItems[idx];
-                        return SizedBox(
-                          width: 108,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () => _openSeriesByRef(
-                              url: b.seriesUrl,
-                              title: b.seriesTitle,
-                              mediaType: b.mediaType,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: CoverNetworkImage(
-                                    url: b.coverUrl,
-                                    title: b.seriesTitle,
-                                    mediaType: b.mediaType,
-                                    sourceUrl: b.seriesUrl,
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  b.seriesTitle,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                if (items.isNotEmpty) ...[
-                  _sectionHeader('Tracked in ${w.shortLabel} (${items.length})', w.icon, w.accent),
-                  if (_layout == WorldHomeLayout.compactGrid)
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: _gridColumns.round(),
-                        childAspectRatio: 0.66,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
-                      ),
-                      itemCount: items.length,
-                      itemBuilder: (_, idx) => _WorldPosterCard(
-                        novel: items[idx],
-                        viewModel: widget.viewModel,
-                      ),
-                    )
-                  else
-                    Column(
-                      children: items
-                          .map(
-                            (n) => Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                leading: SizedBox(
-                                  width: 44,
-                                  height: 60,
-                                  child: CoverNetworkImage(
-                                    url: n.coverUrl,
-                                    title: n.displayName,
-                                    mediaType: n.mediaType,
-                                    sourceUrl: n.sourceUrl,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                ),
-                                title: Text(
-                                  n.displayName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontWeight: FontWeight.w700),
-                                ),
-                                subtitle: Text(
-                                  n.latestChapterTitle ?? n.sourceSiteName ?? w.shortLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                onTap: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => SeriesDetailPage(
-                                      novelId: n.id,
-                                      viewModel: widget.viewModel,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          )
-                          .toList(),
-                    ),
-                ] else if (_homeFeed == null || _homeFeed!.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'No ${w.shortLabel} titles cached yet.\nPull down to load live ${w.shortLabel} feeds or tap ${w.sourcesTabLabel} below.',
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _sectionHeader(String title, IconData icon, Color accent) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          Icon(icon, size: 17, color: accent),
-          const SizedBox(width: 6),
-          Text(
-            title,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1715,64 +1268,6 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
   }
 }
 
-class _WorldPosterCard extends StatelessWidget {
-  const _WorldPosterCard({required this.novel, required this.viewModel});
-  final Novel novel;
-  final TrackerViewModel viewModel;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          builder: (_) => SeriesDetailPage(novelId: novel.id, viewModel: viewModel),
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            CoverNetworkImage(
-              url: novel.coverUrl,
-              title: novel.displayName,
-              mediaType: novel.mediaType,
-              sourceUrl: novel.sourceUrl,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xCC000000)],
-                ),
-              ),
-            ),
-            Positioned(
-              left: 8,
-              right: 8,
-              bottom: 8,
-              child: Text(
-                novel.displayName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _WorldBottomBar extends StatelessWidget {
   const _WorldBottomBar({
     required this.world,
@@ -1829,20 +1324,18 @@ class _WorldBottomBar extends StatelessWidget {
         top: false,
         child: Row(
           children: [
-            item(0, Icons.home_rounded, 'Home'),
+            item(0, Icons.history_rounded, 'History'),
             item(1, Icons.explore_rounded, world.sourcesTabLabel),
-            item(2, Icons.history_rounded, 'History'),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               child: PortalCenterButton(
                 size: 46,
                 accentColor: world.accent,
                 onTap: onOpenPortal,
               ),
             ),
-            item(3, Icons.rss_feed_rounded, 'Feed'),
-            item(4, Icons.bar_chart_rounded, 'Stats'),
-            item(5, Icons.settings_rounded, 'Settings'),
+            item(2, Icons.bar_chart_rounded, 'Stats'),
+            item(3, Icons.settings_rounded, 'Settings'),
           ],
         ),
       ),

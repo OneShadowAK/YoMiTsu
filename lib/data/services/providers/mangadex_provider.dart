@@ -310,11 +310,19 @@ class MangaDexProvider {
   }
 
   /// Searches MangaDex or fetches popular trending titles when [query] is empty.
-  Future<List<CatalogEntry>> searchCatalog({String query = ''}) async {
+  Future<List<CatalogEntry>> searchCatalog({
+    String query = '',
+    String orderBy = 'popular',
+    int page = 1,
+  }) async {
+    final offset = ((page < 1 ? 1 : page) - 1) * 20;
     final params = <String, dynamic>{
       'limit': '20',
+      'offset': '$offset',
       'includes[]': ['cover_art', 'author'],
-      'order[followedCount]': 'desc',
+      if (orderBy == 'latest') 'order[latestUploadedChapter]': 'desc'
+      else if (orderBy == 'oldest') 'order[latestUploadedChapter]': 'asc'
+      else 'order[followedCount]': 'desc',
     };
     if (query.trim().isNotEmpty) {
       params['title'] = query.trim();
