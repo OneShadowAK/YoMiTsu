@@ -63,7 +63,7 @@ class LocalDatabaseService {
   });
 
   static const String _dbFileName = 'qidian_tracker.db';
-  static const int schemaVersion = 5;
+  static const int schemaVersion = 6;
 
   static const List<({String bookId, String aliasEn})> defaultSeedNovels = [
     (bookId: '1042108416', aliasEn: 'The Primordial Law'),
@@ -122,6 +122,7 @@ class LocalDatabaseService {
           if (oldVersion < 3) await _migrateV2ToV3(db);
           if (oldVersion < 4) await _migrateV3ToV4(db);
           if (oldVersion < 5) await _migrateV4ToV5(db);
+          if (oldVersion < 6) await _migrateV5ToV6(db);
         },
         onOpen: (db) async {
           await _createSchemaV3(db);
@@ -129,6 +130,7 @@ class LocalDatabaseService {
           await _migrateV2ToV3(db);
           await _migrateV3ToV4(db);
           await _migrateV4ToV5(db);
+          await _migrateV5ToV6(db);
           await _seedDefaultsOnce(db);
         },
       ),
@@ -278,12 +280,36 @@ class LocalDatabaseService {
       )
     ''');
     await db.execute('''
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_history_series_item
-        ON reading_history (series_key, item_url)
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_history_media_series
+        ON reading_history (media_type, series_key)
     ''');
     await db.execute('''
       CREATE INDEX IF NOT EXISTS idx_history_last_opened
         ON reading_history (last_opened_at DESC)
+    ''');
+  }
+
+  /// v5 -> v6: deduplicate `reading_history` so every `(media_type, series_key)`
+  /// holds strictly ONE card (keeping the most recent timestamp / highest progress).
+  Future<void> _migrateV5ToV6(Database db) async {
+    await db.execute('''
+      DELETE FROM reading_history
+      WHERE id NOT IN (
+        SELECT id FROM (
+          SELECT id,
+                 ROW_NUMBER() OVER (
+                   PARTITION BY media_type, LOWER(series_key)
+                   ORDER BY last_opened_at DESC, progress_percent DESC, id DESC
+                 ) AS rn
+          FROM reading_history
+        )
+        WHERE rn = 1
+      )
+    ''');
+    await db.execute('DROP INDEX IF EXISTS idx_history_series_item');
+    await db.execute('''
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_history_media_series
+        ON reading_history (media_type, series_key)
     ''');
   }
 
@@ -1111,15 +1137,15 @@ class LocalDatabaseService {
         cover_url, series_url, item_title, translated_item_title, item_url,
         progress_percent, last_opened_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT (series_key, item_url) DO UPDATE SET
+      ON CONFLICT (media_type, series_key) DO UPDATE SET
         source_id = excluded.source_id,
-        media_type = excluded.media_type,
         series_title = excluded.series_title,
         translated_series_title = COALESCE(excluded.translated_series_title, reading_history.translated_series_title),
         cover_url = COALESCE(excluded.cover_url, reading_history.cover_url),
         series_url = COALESCE(excluded.series_url, reading_history.series_url),
         item_title = excluded.item_title,
         translated_item_title = COALESCE(excluded.translated_item_title, reading_history.translated_item_title),
+        item_url = excluded.item_url,
         progress_percent = excluded.progress_percent,
         last_opened_at = excluded.last_opened_at
     ''', [

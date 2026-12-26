@@ -152,6 +152,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   @override
   void dispose() {
     _autoScrollTimer?.cancel();
+    _scrollObserverDebounce?.cancel();
     // Flush final live reading position back to HistoryRepository for Detail screen sync.
     if (!_loading && _activeSegmentUrls.isNotEmpty) {
       final total = _activeSegmentUrls.length;
@@ -301,6 +302,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
 
   void _toggleAutoScroll(bool enabled) {
     _autoScrollTimer?.cancel();
+    _scrollObserverDebounce?.cancel();
     setState(() => _autoScrollActive = enabled);
     if (!enabled) return;
     _autoScrollTimer = Timer.periodic(const Duration(milliseconds: 32), (_) {
@@ -308,6 +310,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       final next = _webtoonScrollCtrl.offset + (_autoScrollSpeed * 2.2);
       if (next >= _webtoonScrollCtrl.position.maxScrollExtent) {
         _autoScrollTimer?.cancel();
+    _scrollObserverDebounce?.cancel();
         if (mounted) setState(() => _autoScrollActive = false);
       } else {
         _webtoonScrollCtrl.jumpTo(next);
@@ -361,27 +364,33 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
   }
 
   /// Strict Kotatsu-Redo `PageLoader` priority preload queue:
-  /// always prioritizes `current -> current+1 -> current+2...` across ALL
-  /// loaded segments (including seamlessly appended next chapters) with zero
-  /// out-of-order jumps and dark placeholder stability.
+  /// always prioritizes `current -> +1 -> +2 -> +3 -> -1` with 3x exponential
+  /// retry backoff and NEVER permanently blacklists failed URLs.
   bool _preloadBusy = false;
+  Timer? _scrollObserverDebounce;
+  final Map<String, int> _preloadAttempts = {};
   int _lastWebtoonHistoryBucket = -1;
   String _lastWebtoonHistoryUrl = '';
 
-  void _precacheAhead(int startFlatIndex, {int count = 5}) {
+  void _precacheAhead(int startFlatIndex, {int count = 3}) {
     if (!mounted) return;
     final flat = _buildFlatWebtoonItems();
     if (flat.isEmpty) return;
-    final start = startFlatIndex.clamp(0, flat.length - 1);
-    final end = (start + count + 1).clamp(start, flat.length);
+    final center = startFlatIndex.clamp(0, flat.length - 1);
+    final indices = <int>[];
+    for (var offset = 0; offset <= count; offset++) {
+      final idx = center + offset;
+      if (idx < flat.length) indices.add(idx);
+    }
+    if (center - 1 >= 0) indices.add(center - 1);
+
     final wanted = <({String url, String srcUrl, Map<String, String> headers})>[];
-    for (var i = start; i < end; i++) {
+    for (final i in indices) {
       final item = flat[i];
       if (!item.isDivider && item.url != null && item.url!.startsWith('http')) {
         wanted.add((url: item.url!, srcUrl: item.srcUrl, headers: item.headers));
       }
     }
-    // Keep only forward window at front of queue (matching `prefetchQueue.offerFirst`).
     _pendingPreloadUrls
       ..clear()
       ..addAll(wanted.map((w) => w.url));
@@ -396,43 +405,59 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     try {
       for (final entry in queue) {
         if (!mounted) break;
-        if (!_precachedUrls.add(entry.url)) continue;
-        try {
-          final provider = NetworkImage(
-            entry.url,
-            headers: {
-              ...buildRefererImageHeaders(entry.url, sourceUrl: entry.srcUrl),
-              ...entry.headers,
-            },
-          );
-          final completer = Completer<void>();
-          final stream = provider.resolve(ImageConfiguration.empty);
-          late final ImageStreamListener listener;
-          listener = ImageStreamListener(
-            (info, _) {
-              final w = info.image.width.toDouble();
-              final h = info.image.height.toDouble();
-              if (w > 0 && h > 0) {
-                final ratio = (w / h).clamp(0.32, 1.5);
-                _pageAspectRatios[entry.url] = ratio;
-                _lastKnownAspectRatio = ratio.clamp(0.48, 0.85);
-              }
-              stream.removeListener(listener);
-              if (!completer.isCompleted) completer.complete();
-            },
-            onError: (_, _) {
-              stream.removeListener(listener);
-              if (!completer.isCompleted) completer.complete();
-            },
-          );
-          stream.addListener(listener);
-          await completer.future.timeout(
-            const Duration(seconds: 12),
-            onTimeout: () {
-              stream.removeListener(listener);
-            },
-          );
-        } catch (_) {}
+        if (_precachedUrls.contains(entry.url)) continue;
+        final attempts = _preloadAttempts[entry.url] ?? 0;
+        if (attempts >= 3) continue;
+
+        bool loadedOk = false;
+        for (var retry = attempts; retry < 3 && !loadedOk && mounted; retry++) {
+          _preloadAttempts[entry.url] = retry + 1;
+          try {
+            final provider = NetworkImage(
+              entry.url,
+              headers: {
+                ...buildRefererImageHeaders(entry.url, sourceUrl: entry.srcUrl),
+                ...entry.headers,
+              },
+            );
+            final completer = Completer<bool>();
+            final stream = provider.resolve(ImageConfiguration.empty);
+            late final ImageStreamListener listener;
+            listener = ImageStreamListener(
+              (info, _) {
+                final w = info.image.width.toDouble();
+                final h = info.image.height.toDouble();
+                if (w > 0 && h > 0) {
+                  final ratio = (w / h).clamp(0.32, 1.5);
+                  _pageAspectRatios[entry.url] = ratio;
+                  _lastKnownAspectRatio = ratio.clamp(0.48, 0.85);
+                }
+                stream.removeListener(listener);
+                if (!completer.isCompleted) completer.complete(true);
+              },
+              onError: (_, _) {
+                stream.removeListener(listener);
+                if (!completer.isCompleted) completer.complete(false);
+              },
+            );
+            stream.addListener(listener);
+            loadedOk = await completer.future.timeout(
+              const Duration(seconds: 12),
+              onTimeout: () {
+                stream.removeListener(listener);
+                return false;
+              },
+            );
+          } catch (_) {
+            loadedOk = false;
+          }
+          if (!loadedOk && retry < 2 && mounted) {
+            await Future<void>.delayed(Duration(milliseconds: 350 * (retry + 1)));
+          }
+        }
+        if (loadedOk) {
+          _precachedUrls.add(entry.url);
+        }
       }
     } finally {
       _preloadBusy = false;
@@ -1782,13 +1807,24 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     if (_readMode != ComicReadMode.webtoon || !_webtoonScrollCtrl.hasClients || _loading) {
       return;
     }
+    _scrollObserverDebounce?.cancel();
+    _scrollObserverDebounce = Timer(const Duration(milliseconds: 90), _syncWebtoonPosition);
+  }
+
+  void _syncWebtoonPosition() {
+    if (!mounted ||
+        _readMode != ComicReadMode.webtoon ||
+        !_webtoonScrollCtrl.hasClients ||
+        _loading) {
+      return;
+    }
     final pos = _webtoonScrollCtrl.position;
     final flat = _buildFlatWebtoonItems();
     if (flat.isEmpty || pos.maxScrollExtent <= 0) return;
 
     final frac = (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0);
-    // Determine exact currently visible flat page via laid-out RenderBox positions first,
-    // falling back cleanly to proportional mapping for off-screen jumps.
+    // Determine exact currently visible flat page ONLY from laid-out RenderBoxes
+    // so rapid scrolling or newly appended segments can never jump chapters via proportion.
     int visibleFlatIdx = -1;
     final viewportCenter = MediaQuery.sizeOf(context).height * 0.42;
     for (final entry in _webtoonItemKeys.entries) {
@@ -1799,17 +1835,25 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       if (box == null || !box.hasSize || !box.attached) continue;
       final top = box.localToGlobal(Offset.zero).dy;
       final bottom = top + box.size.height;
-      if (top <= viewportCenter && bottom >= 0) {
+      if (top <= viewportCenter && bottom > 0) {
         visibleFlatIdx = entry.key;
         if (bottom >= viewportCenter) break;
       }
     }
     if (visibleFlatIdx < 0) {
-      visibleFlatIdx = (frac * (flat.length - 1)).round().clamp(0, flat.length - 1);
+      // Only trigger seamless append near the bottom; never change active chapter by guess!
+      if (_seamlessNextChapter && !_appendingNext && frac >= 0.88) {
+        unawaited(_appendNextWebtoonChapter());
+      }
+      return;
     }
 
     final current = flat[visibleFlatIdx];
     final nextSegIdx = current.segmentIndex;
+    // Guard against multi-chapter cascading jumps: allow at most ±1 segment per observer tick.
+    if ((nextSegIdx - _activeSegmentIndex).abs() > 1) {
+      return;
+    }
     final nextPageInSeg = current.pageIndexInSegment;
     final segTotal = current.segmentPageCount > 0 ? current.segmentPageCount : 1;
     final chapterChanged = current.srcUrl != _currentUrl;
@@ -1830,7 +1874,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     }
 
     // Strict ordered priority preload ahead from the exact visible flat index.
-    _precacheAhead(visibleFlatIdx + 1, count: 5);
+    _precacheAhead(visibleFlatIdx, count: 3);
 
     final pct = (((nextPageInSeg + 1) / segTotal) * 100.0).clamp(1.0, 100.0);
     final bucket = (pct / 10).floor();

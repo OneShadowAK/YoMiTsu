@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/locale_controller.dart';
+import '../../data/services/system_bridge.dart';
 import '../../l10n/app_localizations.dart';
 import '../../ui/core/yomitsu_toast.dart';
 
@@ -25,7 +28,14 @@ class AppLanguageSheet extends StatefulWidget {
 }
 
 class _AppLanguageSheetState extends State<AppLanguageSheet> {
+  final _searchCtrl = TextEditingController();
   bool _cachingDynamic = false;
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   Map<String, String> _templateMap(AppLocalizations l10n) => {
         'navHistory': l10n.navHistory,
@@ -72,9 +82,17 @@ class _AppLanguageSheetState extends State<AppLanguageSheet> {
         .where((c) => c.isNotEmpty && !LocaleController.bundledCodes.contains(c))
         .toList();
 
+    final q = _searchCtrl.text.trim().toLowerCase();
+    final filteredBundled = LocaleController.bundledLanguages.where((l) {
+      if (q.isEmpty) return true;
+      return l.nativeName.toLowerCase().contains(q) ||
+          l.englishName.toLowerCase().contains(q) ||
+          l.code.toLowerCase().contains(q);
+    }).toList();
+
     return DraggableScrollableSheet(
-      initialChildSize: 0.72,
-      maxChildSize: 0.92,
+      initialChildSize: 0.78,
+      maxChildSize: 0.94,
       minChildSize: 0.45,
       expand: false,
       builder: (_, sc) => ListenableBuilder(
@@ -105,6 +123,32 @@ class _AppLanguageSheetState extends State<AppLanguageSheet> {
             Text(
               'Instant switching — zero restart required. RTL supported for Arabic & Urdu.',
               style: TextStyle(fontSize: 12, color: Colors.white.withValues(alpha: 0.68)),
+            ),
+            if (Platform.isAndroid) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const Key('open_system_app_languages_btn'),
+                onPressed: () async {
+                  final opened = await SystemBridge.openSystemAppLanguageSettings();
+                  if (!opened && context.mounted) {
+                    YoMiTsuToast.show(context, 'Native picker requires Android 13+; select a language below.');
+                  }
+                },
+                icon: const Icon(Icons.settings_suggest_rounded, size: 18),
+                label: const Text('Open Android System App Languages'),
+              ),
+            ],
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('app_lang_search_field'),
+              controller: _searchCtrl,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                isDense: true,
+                prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                hintText: 'Search 28 bundled languages...',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              ),
             ),
             const SizedBox(height: 12),
             ListTile(
@@ -147,12 +191,12 @@ class _AppLanguageSheetState extends State<AppLanguageSheet> {
               ),
             ],
             const SizedBox(height: 14),
-            const Text(
-              'Bundled Languages (16)',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white70),
+            Text(
+              'All Languages (${filteredBundled.length} of ${LocaleController.bundledLanguages.length})',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Colors.white70),
             ),
             const SizedBox(height: 6),
-            ...LocaleController.bundledLanguages.map((lang) {
+            ...filteredBundled.map((lang) {
               final selected = !ctrl.isAuto && ctrl.overrideCode == lang.code;
               return Padding(
                 padding: const EdgeInsetsDirectional.only(bottom: 6),

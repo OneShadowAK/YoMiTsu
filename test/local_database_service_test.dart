@@ -40,7 +40,7 @@ void main() {
   test('pre-seeds defaults at schema v4 and persists across reopen', () async {
     final initial = await db.listNovels();
     expect(initial.map((n) => n.bookId).toSet(), equals({'1042108416', '1040765595'}));
-    expect(await db.getDbVersion(), equals(5));
+    expect(await db.getDbVersion(), equals(6));
 
     await db.deleteNovel(initial.firstWhere((n) => n.bookId == '1042108416').id);
     await db.close();
@@ -131,7 +131,7 @@ void main() {
       overrideFactory: databaseFactoryFfi,
     );
     await upgraded.init();
-    expect(await upgraded.getDbVersion(), equals(5));
+    expect(await upgraded.getDbVersion(), equals(6));
 
     final novel = (await upgraded.listNovels()).first;
     expect(novel.bookId, equals('1042108416'));

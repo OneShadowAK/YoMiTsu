@@ -17,8 +17,8 @@ void main() {
       LocaleController.instance.resetForTesting();
     });
 
-    test('supports all 16 bundled locales, RTL detection, and persistent switching', () async {
-      expect(LocaleController.bundledLanguages.length, 16);
+    test('supports all 28 bundled locales, RTL detection, and persistent switching', () async {
+      expect(LocaleController.bundledLanguages.length, 28);
       expect(LocaleController.isRtlCode('ar'), isTrue);
       expect(LocaleController.isRtlCode('ur'), isTrue);
       expect(LocaleController.isRtlCode('en'), isFalse);
