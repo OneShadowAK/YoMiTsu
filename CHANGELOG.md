@@ -1,5 +1,16 @@
 # Changelog
 
+## [3.5.3] - 2026-12-26
+
+### Fixed & Added
+- **History Deduplication (SQLite v6):** Changed `reading_history` unique index from `(series_key, item_url)` to `(media_type, series_key)` with an automatic `_migrateV5ToV6` migration collapsing duplicate chapters/episodes into **one card per series** (preserving latest timestamp & highest progress) while keeping full Detail Page navigation across `Cards`, `Grid`, and `Compact`.
+- **Kotatsu-Redo Native Per-App Language & 28 Locales:** Added `android/app/src/main/res/xml/locales_config.xml`, `android:localeConfig="@xml/locales_config"`, `MainActivity.kt` `Settings.ACTION_APP_LOCALE_SETTINGS` bridge (`SystemBridge.openSystemAppLanguageSettings`), searchable `AppLanguageSheet`, and expanded bundled `.arb` locales from 16 to **28** (`en`, `hi`, `ne`, `bn`, `pa`, `gu`, `or`, `ta`, `ml`, `id`, `es`, `pt`, `ru`, `ar`, `zh`, `ja`, `ko`, `fr`, `de`, `tr`, `vi`, `th`, `it`, `ca`, `cs`, `et`, `hr`, `fil`).
+- **Kotatsu-Redo Comic Reader Fixes:** Replaced unbounded scroll proportion jumps with debounced `±1`-segment guarded RenderBox viewport tracking (fixing `Ch. 1 → Ch. 8` jump) and upgraded sequential preloading (`current -> +1 -> +2 -> +3 -> -1`) with **3x exponential retry backoff** without permanently blacklisting failed URLs.
+- **Main Panel `Updates` Feed & Qidian Live Inspector:** Replaced `Discussion` on the Main Panel bottom bar with **`UpdatesPage`** aggregating tracked releases across all panels + an **Add / Inspect Qidian URL** bar (auto-tracking *The Primordial Law* `1042108416` & *Night Without Borders* `1040765595`).
+- **Dedicated Fluxer-Style `YoMiTsu Discussion` Panel & Repo:** Created `YoMitsuApp/yomitsu-discussion`, moved Discussion into its own standalone `YoMiTsuDiscussionPanelPage` reachable from the header/drawer, and fixed custom server channel isolation (zero `YoMiTsu APP` channel leakage).
+- **Automatic Startup Update Card & Persistent Header Update Icon:** Added global `AppUpdateController` auto-checking on launch & resume to pop up `InAppUpdateCard`, plus a persistent glowing `HeaderUpdateButton` with unread dot badge & circular `%` progress ring in top headers across the app.
+- **12-Hour Telegram Source Health Monitor:** Added `scripts/report_source_health.py`, `.github/workflows/source-health-12h.yml` (`cron: '0 */12 * * *'`), and `scripts/install_local_health_cron.sh` posting live health metrics directly to `# Source Health & Requests` in `-1005685072238`.
+
 ## [3.5.2] - 2026-12-26
 
 ### Added & Improved

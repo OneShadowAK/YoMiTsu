@@ -427,7 +427,7 @@ class RpgCommandDrawer extends StatelessWidget {
                       ActionChip(
                         visualDensity: VisualDensity.compact,
                         avatar: const Icon(Icons.system_update_rounded, size: 14),
-                        label: const Text('v3.5.2',
+                        label: const Text('v3.5.3',
                             style: TextStyle(
                                 fontSize: 11, fontWeight: FontWeight.w800)),
                         onPressed: () {

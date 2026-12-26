@@ -215,7 +215,7 @@ class _FirstInstallOnboardingScreenState
             colors: [_goldBright, _gold, _goldDeep],
           ).createShader(bounds),
           child: const Text(
-            'WELCOME TO YOMITSU v3.5.2',
+            'WELCOME TO YOMITSU v3.5.3',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Colors.white,

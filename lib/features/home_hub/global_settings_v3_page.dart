@@ -608,7 +608,7 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
               icon: Icons.system_update_rounded,
               accent: const Color(0xFF10B981),
               title: localeCtrl.resolve('settingsCheckUpdates', l10n?.settingsCheckUpdates ?? 'Check for Updates'),
-              subtitle: 'YoMiTsu v3.5.2 • In-app OTA updater & changelog',
+              subtitle: 'YoMiTsu v3.5.3 • In-app OTA updater & changelog',
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(
@@ -623,7 +623,7 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
               tileKey: const Key('settings_about_version_tile'),
               icon: Icons.info_rounded,
               accent: const Color(0xFFFFB300),
-              title: 'YoMiTsu (ヨミツ) v3.5.2',
+              title: 'YoMiTsu (ヨミツ) v3.5.3',
               subtitle: 'OTA v${ota.bundleVersion} • ${ota.sourceCount} sources (${ota.liveCount} live)',
               trailing: IconButton(
                 icon: const Icon(Icons.sync_rounded),

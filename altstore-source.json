@@ -18,6 +18,13 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "3.5.3",
+          "date": "2026-12-26",
+          "localizedDescription": "YoMiTsu v3.5.3 — History deduplication (1 card per series), Kotatsu-Redo native Android per-app languages (28 locales), smooth Comic reader jump/preload fixes, Main Panel Updates feed + Qidian inspector, Fluxer-style standalone YoMiTsu Discussion (yomitsu-discussion), startup Update card + header icon, and 12-hour Telegram Source Health monitor.",
+          "downloadURL": "https://github.com/YoMitsuApp/YoMiTsu/releases/download/v3.5.3/yomitsu-ios-unsigned.ipa",
+          "size": 0
+        },
+        {
           "version": "3.5.2",
           "date": "2026-12-26",
           "localizedDescription": "YoMiTsu v3.5.2 — Device-aware App Language selector (16 bundled .arb locales + RTL + dynamic auto-cache fallback), Telegram Community forum topics & automated release broadcaster, plus all v3.5.1 status cards, GitHub issue reporter & in-app OTA updater.",

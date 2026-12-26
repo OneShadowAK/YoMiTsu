@@ -231,7 +231,7 @@ class PanelStatusNoticeCard extends StatelessWidget {
   final VoidCallback onDismiss;
   final VoidCallback? onReportIssue;
 
-  static const String _fallbackVersion = '3.5.2';
+  static const String _fallbackVersion = '3.5.3';
 
   static String prefsKey(String appVersion, YoMiTsuPanelId panel) =>
       'panel_status_seen_${appVersion}_${panel.id}';
