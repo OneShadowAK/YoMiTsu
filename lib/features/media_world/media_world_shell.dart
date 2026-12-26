@@ -1702,7 +1702,7 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
           icon: Icons.system_update_rounded,
           accent: const Color(0xFF10B981),
           title: 'Check for Updates',
-          subtitle: 'YoMiTsu v3.5.1 • In-app OTA updater & changelog',
+          subtitle: 'YoMiTsu v3.5.2 • In-app OTA updater & changelog',
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute<void>(builder: (_) => const CheckForUpdatesPage()),

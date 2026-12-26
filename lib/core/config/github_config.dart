@@ -6,6 +6,7 @@ abstract final class GitHubConfig {
   static const String parsersRepo = 'yomitsu-parsers';
   static const String originalsRepo = 'yomitsu-originals';
   static const String contactEmail = 'yomitsu.app@gmail.com';
+  static const String telegramCommunityUrl = 'https://t.me/+ayCxpz7ovjQ0NWRl';
 
   static const String repositoryUrl = 'https://github.com/$owner/$repo';
   static const String parsersRepositoryUrl =

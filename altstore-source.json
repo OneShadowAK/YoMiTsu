@@ -18,6 +18,13 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "3.5.2",
+          "date": "2026-12-26",
+          "localizedDescription": "YoMiTsu v3.5.2 — Device-aware App Language selector (16 bundled .arb locales + RTL + dynamic auto-cache fallback), Telegram Community forum topics & automated release broadcaster, plus all v3.5.1 status cards, GitHub issue reporter & in-app OTA updater.",
+          "downloadURL": "https://github.com/YoMitsuApp/YoMiTsu/releases/download/v3.5.2/yomitsu-ios-unsigned.ipa",
+          "size": 0
+        },
+        {
           "version": "3.5.1",
           "date": "2026-12-26",
           "localizedDescription": "YoMiTsu v3.5.1 — GPL-3.0 licensing, per-panel one-time illustrated status cards, in-app GitHub issue & screenshot reporter, true in-app OTA download/install/auto-restart with illustrated update card (Android PackageInstaller + MY_PACKAGE_REPLACED relaunch), and verified Drama/Captcha flows.",

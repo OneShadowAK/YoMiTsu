@@ -17,7 +17,9 @@ import 'data/services/providers/universal_scraper_service.dart';
 import 'data/services/translation_service.dart';
 import 'domain/models/app_settings.dart';
 import 'core/animations/ambient_background_overlay.dart';
+import 'core/l10n/locale_controller.dart';
 import 'core/theme/yomitsu_themes.dart';
+import 'l10n/app_localizations.dart';
 import 'features/home_hub/check_for_updates_page.dart';
 import 'features/home_hub/yomitsu_home_shell.dart';
 import 'features/portal/first_install_onboarding.dart';
@@ -64,6 +66,7 @@ Future<void> main() async {
   );
   final viewModel = TrackerViewModel(repository: repository);
   await viewModel.initialize();
+  await LocaleController.instance.ensureLoaded();
   final startupState = await StartupPreferences.load();
 
   runApp(UniversalTrackerApp(viewModel: viewModel, startupState: startupState));
@@ -262,9 +265,10 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: widget.viewModel,
+      listenable: Listenable.merge([widget.viewModel, LocaleController.instance]),
       builder: (context, _) {
         final s = widget.viewModel.settings;
+        final localeCtrl = LocaleController.instance;
         final isAmoled = s.themePreference == AppThemePreference.amoled;
         final mode = switch (s.themePreference) {
           AppThemePreference.dark || AppThemePreference.amoled => ThemeMode.dark,
@@ -279,6 +283,12 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
           navigatorKey: yomitsuNavigatorKey,
           title: 'YoMiTsu (ヨミツ)',
           debugShowCheckedModeBanner: false,
+          locale: localeCtrl.effectiveLocale,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          supportedLocales: LocaleController.supportedLocales,
           theme: useCustomTheme
               ? YoMiTsuThemeFactory.build(
                   palette: _v3Palette,

@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/l10n/locale_controller.dart';
 import '../../core/security/security_gatekeeper.dart';
 import '../../core/theme/yomitsu_themes.dart';
+import '../../l10n/app_localizations.dart';
 import '../../ui/features/tracker/view_models/tracker_view_model.dart';
 import '../../ui/features/tracker/views/history_tab.dart';
 import '../creator_cms/creator_cms_dashboard.dart';
@@ -124,6 +126,8 @@ class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
       ]),
       builder: (context, _) {
         final gate = SecurityGatekeeper.instance;
+        final l10n = AppLocalizations.of(context);
+        final loc = LocaleController.instance;
 
         final body = switch (_tabIndex) {
           0 => HistoryTab(viewModel: widget.viewModel),
@@ -167,7 +171,7 @@ class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
                       decoration: InputDecoration(
                         hintText: gate.hide18Content
                             ? 'Global search (18+ hidden)...'
-                            : 'Global search...',
+                            : loc.resolve('searchHint', l10n?.searchHint ?? 'Global search...'),
                         isDense: true,
                         prefixIcon: const Icon(Icons.search_rounded, size: 18),
                         contentPadding: EdgeInsets.zero,
@@ -230,15 +234,17 @@ class _HomeBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
-    Widget item(int idx, IconData icon, String label) {
+    final l10n = AppLocalizations.of(context);
+    final loc = LocaleController.instance;
+    Widget item(int idx, IconData icon, String label, String semanticKey) {
       final selected = idx == activeIndex;
       final color = selected ? accent : Colors.white60;
       return Expanded(
         child: InkWell(
-          key: Key('home_tab_${label.toLowerCase()}'),
+          key: Key('home_tab_$semanticKey'),
           onTap: () => onSelectTab(idx),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsetsDirectional.symmetric(vertical: 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -272,18 +278,18 @@ class _HomeBottomBar extends StatelessWidget {
         top: false,
         child: Row(
           children: [
-            item(0, Icons.history_rounded, 'History'),
-            item(1, Icons.menu_book_rounded, 'Wiki'),
+            item(0, Icons.history_rounded, loc.resolve('navHistory', l10n?.navHistory ?? 'History'), 'history'),
+            item(1, Icons.menu_book_rounded, loc.resolve('navWiki', l10n?.navWiki ?? 'Wiki'), 'wiki'),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 4),
               child: PortalCenterButton(
                 size: 50,
                 accentColor: accent,
                 onTap: onOpenPortal,
               ),
             ),
-            item(2, Icons.forum_rounded, 'Discussion'),
-            item(3, Icons.settings_rounded, 'Settings'),
+            item(2, Icons.forum_rounded, loc.resolve('navDiscussion', l10n?.navDiscussion ?? 'Discussion'), 'discussion'),
+            item(3, Icons.settings_rounded, loc.resolve('navSettings', l10n?.navSettings ?? 'Settings'), 'settings'),
           ],
         ),
       ),
