@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "bundle_version": "3.4.0",
+  "bundle_version": "3.5.0",
   "generated_at": "2026-12-25T22:13:56Z",
   "source_count": 243,
   "summary": {
@@ -10805,7 +10805,7 @@
       "accent_color": "0xFF34D399",
       "engine": "drama_web",
       "browse_url": "https://asianc.id/",
-      "latest_url": null,
+      "latest_url": "https://asianc.id/",
       "search_url_template": "https://asianc.id/?s={q}",
       "mirrors": [
         "https://asianc.id/"
@@ -10843,7 +10843,8 @@
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".list-episode-item li"
     },
     {
       "id": "asianload",
@@ -10858,8 +10859,8 @@
       "accent_color": "0xFF22D3EE",
       "engine": "animestream",
       "browse_url": "https://asianc.id/",
-      "latest_url": null,
-      "search_url_template": "https://asianhdplay.com/search.html?keyword={q}",
+      "latest_url": "https://asianc.id/",
+      "search_url_template": "https://asianc.id/?s={q}",
       "mirrors": [
         "https://asianc.id/",
         "https://asianhdplay.com/?page={p}",
@@ -10912,7 +10913,8 @@
         "download_hosts_detected": []
       },
       "content_rating": "general",
-      "active_url": "https://asianload.org/"
+      "active_url": "https://asianload.org/",
+      "verified_card_selector": ".list-episode-item li"
     },
     {
       "id": "dramacool",
@@ -10926,9 +10928,9 @@
       "is_donghua": false,
       "accent_color": "0xFF06B6D4",
       "engine": "animestream",
-      "browse_url": "https://wxx.dramacool.com.tr/recently-added-drama/",
-      "latest_url": "https://dramacool.com.tr/recently-added-kshow?page={p}",
-      "search_url_template": "https://dramacool.com.tr/search?type=movies&keyword={q}&page={p}",
+      "browse_url": "https://wxx.dramacool.com.tr/",
+      "latest_url": "https://wxx.dramacool.com.tr/recently-added-drama/",
+      "search_url_template": "https://wxx.dramacool.com.tr/?s={q}",
       "mirrors": [
         "https://dramacool.com.tr/recently-added?page={p}",
         "https://dramacool.sh/",
@@ -10981,7 +10983,7 @@
         "download_hosts_detected": []
       },
       "content_rating": "general",
-      "verified_card_selector": "a[href*='/drama/']",
+      "verified_card_selector": ".list-episode-item li",
       "active_url": "https://wxx.dramacool.com.tr/drama-list/"
     },
     {
@@ -11052,7 +11054,7 @@
       "accent_color": "0xFF8B5CF6",
       "engine": "drama_web",
       "browse_url": "https://www.dramadex.com/",
-      "latest_url": null,
+      "latest_url": "https://www.dramadex.com/",
       "search_url_template": "https://www.dramadex.com/?s={q}",
       "mirrors": [
         "https://www.dramadex.com/"
@@ -11090,7 +11092,8 @@
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "article"
     },
     {
       "id": "dramahq",
@@ -11158,8 +11161,8 @@
       "accent_color": "0xFFA855F7",
       "engine": "drama_web",
       "browse_url": "https://dramanice.cyou/",
-      "latest_url": null,
-      "search_url_template": "https://dramanice.cl/search.html?keyword={q}",
+      "latest_url": "https://dramanice.cyou/",
+      "search_url_template": "https://dramanice.cyou/?s={q}",
       "mirrors": [
         "https://dramanice.cl/",
         "https://dramanice.cyou/",
@@ -11185,7 +11188,8 @@
         "video_selectors": {
           "iframe": "iframe[src], video source[src]",
           "direct_regex": "https?://[^\\s\\\"']+\\.(?:m3u8|mp4)(?:\\?[^\\s\\\"']*)?"
-        }
+        },
+        "supports_download_pills": true
       },
       "telemetry": {
         "status": "live",
@@ -11201,7 +11205,7 @@
         "download_hosts_detected": []
       },
       "content_rating": "general",
-      "verified_card_selector": "a[href*='/series/']"
+      "verified_card_selector": ".item"
     },
     {
       "id": "goplay",
@@ -11279,7 +11283,7 @@
       "accent_color": "0xFF38BDF8",
       "engine": "drama_web",
       "browse_url": "https://kissasia.cam/",
-      "latest_url": null,
+      "latest_url": "https://kissasia.cam/",
       "search_url_template": "https://kissasia.cam/?s={q}",
       "mirrors": [
         "https://kissasia.cam/"
@@ -11318,7 +11322,7 @@
         "repair_note": "Primary OK"
       },
       "content_rating": "general",
-      "verified_card_selector": "a[href*='/series/']"
+      "verified_card_selector": "article"
     },
     {
       "id": "kissbae",
@@ -11333,7 +11337,7 @@
       "accent_color": "0xFFFB7185",
       "engine": "drama_web",
       "browse_url": "https://kissbae.com/",
-      "latest_url": null,
+      "latest_url": "https://kissbae.com/",
       "search_url_template": "https://kissbae.com/?s={q}",
       "mirrors": [
         "https://kissbae.com/"
@@ -11371,7 +11375,8 @@
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": ".item"
     },
     {
       "id": "kisskh",
@@ -11475,7 +11480,8 @@
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "a[href*='/show/']"
     },
     {
       "id": "mkvdrama",
@@ -11554,8 +11560,8 @@
       "is_donghua": false,
       "accent_color": "0xFFEC4899",
       "engine": "drama_web",
-      "browse_url": "https://myasiantv.ac/",
-      "latest_url": null,
+      "browse_url": "https://myasiantv.here/",
+      "latest_url": "https://myasiantv.here/",
       "search_url_template": "https://myasiantv.here/?s={q}",
       "mirrors": [
         "https://myasiantv.here/",
@@ -11667,7 +11673,7 @@
       "accent_color": "0xFFF43F5E",
       "engine": "drama_web",
       "browse_url": "https://onlykdrama.love/",
-      "latest_url": null,
+      "latest_url": "https://onlykdrama.love/",
       "search_url_template": "https://onlykdrama.love/?s={q}",
       "mirrors": [
         "https://onlykdrama.love/"
@@ -11692,7 +11698,8 @@
         "video_selectors": {
           "iframe": "iframe[src], video source[src]",
           "direct_regex": "https?://[^\\s\\\"']+\\.(?:m3u8|mp4)(?:\\?[^\\s\\\"']*)?"
-        }
+        },
+        "supports_download_pills": true
       },
       "telemetry": {
         "status": "live",
@@ -11706,7 +11713,7 @@
         "repair_note": "Primary OK"
       },
       "content_rating": "general",
-      "verified_card_selector": "a[href*='/drama/']"
+      "verified_card_selector": "article"
     },
     {
       "id": "allnovel",

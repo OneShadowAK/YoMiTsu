@@ -24,6 +24,7 @@ import '../bookmarks/global_bookmarks_page.dart';
 import '../bookmarks/global_bookmarks_store.dart';
 import '../comic_reader/comic_reader_addons.dart';
 import '../creator_cms/creator_cms_dashboard.dart';
+import '../drama/drama_scraper_plugin.dart';
 import '../downloads/download_queue_service.dart';
 import '../downloads/offline_downloads_page.dart';
 import '../home_hub/check_for_updates_page.dart';
@@ -363,8 +364,20 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
                     child: TextField(
                       controller: _searchCtrl,
                       onChanged: (_) => setState(() {}),
+                      onSubmitted: (val) {
+                        if (widget.world == MediaWorldKind.drama &&
+                            DramaScraperPlugin.isLikelyDramaUrl(val)) {
+                          DramaScraperPlugin.openInspectDialog(
+                            context,
+                            viewModel: widget.viewModel,
+                            initialUrl: val,
+                          );
+                        }
+                      },
                       decoration: InputDecoration(
-                        hintText: 'Search ${w.shortLabel}...',
+                        hintText: widget.world == MediaWorldKind.drama
+                            ? 'Search Drama or paste URL...'
+                            : 'Search ${w.shortLabel}...',
                         isDense: true,
                         prefixIcon: const Icon(Icons.search_rounded, size: 18),
                         contentPadding: EdgeInsets.zero,
@@ -800,6 +813,22 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
 
     return Column(
       children: [
+        if (w == MediaWorldKind.drama)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.tonalIcon(
+                key: const Key('inspect_drama_url_button'),
+                onPressed: () => DramaScraperPlugin.openInspectDialog(
+                  context,
+                  viewModel: widget.viewModel,
+                ),
+                icon: const Icon(Icons.travel_explore_rounded, size: 18),
+                label: const Text('Inspect Drama URL (Metadata, Streams & Downloads)'),
+              ),
+            ),
+          ),
         if (w == MediaWorldKind.comic && !hideAdult)
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
