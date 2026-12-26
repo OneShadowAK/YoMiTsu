@@ -12,6 +12,7 @@ import '../../../core/referer_network_image.dart';
 import '../../../core/verification_webview_dialog.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
+import '../../../core/yomitsu_toast.dart';
 
 /// Kotatsu / QuickNovel-style paginated in-app source catalog browser featuring
 /// Popular / Latest tabs, live server-side search, genre filters, infinite scroll
@@ -172,12 +173,7 @@ class _SourceCatalogPageState extends State<SourceCatalogPage> {
       mediaTypeOverride: widget.source.mediaType,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(err ?? 'Added to Library!'),
-        backgroundColor: err != null ? AppTheme.errorRose : null,
-      ),
-    );
+    YoMiTsuToast.show(context, err ?? 'Added to Library!');
   }
 
   void _openEntryDetail(CatalogEntry entry) {
@@ -710,9 +706,7 @@ class _CatalogSeriesDetailPageState extends State<CatalogSeriesDetailPage> {
                     mediaTypeOverride: widget.entry.mediaType,
                   );
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(err ?? 'Added "$title" to Library!')),
-                  );
+                  YoMiTsuToast.show(context, err ?? 'Added "$title" to Library!');
                 },
           onChapterTap: (chItem) {
             final found = rawChapters.firstWhere(

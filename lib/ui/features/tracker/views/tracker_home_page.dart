@@ -14,6 +14,7 @@ import 'releases_tab.dart';
 import 'settings_tab.dart';
 import 'sources_tab.dart';
 import 'whats_new_dialog.dart';
+import '../../../core/yomitsu_toast.dart';
 
 class TrackerHomePage extends StatefulWidget {
   const TrackerHomePage({super.key, required this.viewModel});
@@ -248,9 +249,7 @@ class _TrackerHomePageState extends State<TrackerHomePage>
                     final res = await widget.viewModel.installDownloadedUpdate();
                     if (!context.mounted) return;
                     if (!res.ok) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(res.error ?? 'Upgrade failed.')),
-                      );
+                      YoMiTsuToast.show(context, res.error ?? 'Upgrade failed.');
                     }
                   },
                   icon: const Icon(Icons.restart_alt),
@@ -285,60 +284,120 @@ class _TrackerHomePageState extends State<TrackerHomePage>
         ? '${cleanSummary.substring(0, 87)}…'
         : cleanSummary;
 
-    return MaterialBanner(
-      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-      leading: const Icon(Icons.system_update_alt),
-      content: Column(
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF161923),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF2D3348)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.4),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            isReady
-                ? 'Update ${info.tagName} ready (100% • ${dl.sizeLabel})'
-                : isDownloading
-                    ? 'Downloading update... ${dl.percentLabel} (${dl.sizeLabel})'
-                    : 'Update ${info.tagName} available (installed: v${info.currentVersion}).',
-            style: const TextStyle(fontWeight: FontWeight.w700),
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFF00E5FF).withValues(alpha: 0.16),
+                  border: Border.all(
+                    color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
+                  ),
+                ),
+                child: const Icon(
+                  Icons.system_update_alt,
+                  color: Color(0xFF00E5FF),
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      isReady
+                          ? 'Update ${info.tagName} ready (100% • ${dl.sizeLabel})'
+                          : isDownloading
+                              ? 'Downloading update... ${dl.percentLabel} (${dl.sizeLabel})'
+                              : 'Update ${info.tagName} available (v${info.currentVersion})',
+                      style: const TextStyle(
+                        color: Color(0xFFF8FAFC),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                    if (!isDownloading && !isReady && shortSummary.isNotEmpty)
+                      Text(
+                        shortSummary,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF94A3B8),
+                          fontSize: 11.5,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          if (!isDownloading && !isReady && shortSummary.isNotEmpty)
-            Text(
-              shortSummary,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
           if (isDownloading) ...[
-            const SizedBox(height: 6),
-            LinearProgressIndicator(value: dl.totalBytes > 0 ? dl.fraction : null),
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: dl.totalBytes > 0 ? dl.fraction : null,
+                backgroundColor: Colors.white12,
+                color: const Color(0xFF00E5FF),
+              ),
+            ),
           ],
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (isDownloading)
+                TextButton(
+                  onPressed: vm.cancelUpdateDownload,
+                  child: const Text('Cancel'),
+                )
+              else
+                TextButton(
+                  onPressed: () => vm.dismissAvailableUpdate(),
+                  child: const Text('Dismiss'),
+                ),
+              TextButton(
+                onPressed: () => _showUpdateDialog(info),
+                child: const Text('Details'),
+              ),
+              const SizedBox(width: 4),
+              if (isReady)
+                FilledButton(
+                  onPressed: () => vm.installDownloadedUpdate(),
+                  child: const Text('Install & Restart Now'),
+                )
+              else
+                FilledButton(
+                  onPressed: isDownloading ? null : () => vm.startUpdateDownload(),
+                  child: Text(isDownloading ? dl.percentLabel : 'Update Now'),
+                ),
+            ],
+          ),
         ],
       ),
-      actions: [
-        if (isDownloading)
-          TextButton(
-            onPressed: vm.cancelUpdateDownload,
-            child: const Text('Cancel'),
-          )
-        else
-          TextButton(
-            onPressed: () => vm.dismissAvailableUpdate(),
-            child: const Text('Dismiss'),
-          ),
-        TextButton(
-          onPressed: () => _showUpdateDialog(info),
-          child: const Text('Details'),
-        ),
-        if (isReady)
-          FilledButton(
-            onPressed: () => vm.installDownloadedUpdate(),
-            child: const Text('Install & Restart Now'),
-          )
-        else
-          FilledButton(
-            onPressed: isDownloading ? null : () => vm.startUpdateDownload(),
-            child: Text(isDownloading ? dl.percentLabel : 'Update Now'),
-          ),
-      ],
     );
   }
 
@@ -526,14 +585,8 @@ class _TrackerHomePageState extends State<TrackerHomePage>
                           : () async {
                               final summary = await vm.checkAllActiveNovels();
                               if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Checked ${summary.checkedCount} series: '
-                                    '${summary.newReleaseCount} updated, ${summary.errorCount} error(s).',
-                                  ),
-                                ),
-                              );
+                              YoMiTsuToast.show(context, 'Checked ${summary.checkedCount} series: '
+                                    '${summary.newReleaseCount} updated, ${summary.errorCount} error(s).');
                             },
                       icon: vm.isCheckingAll
                           ? const SizedBox(

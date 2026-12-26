@@ -15,6 +15,7 @@ import '../../stats/statistics_wrapped_page.dart';
 import '../view_models/tracker_view_model.dart';
 import 'onboarding_dialog.dart';
 import 'whats_new_dialog.dart';
+import '../../../core/yomitsu_toast.dart';
 
 /// Kotatsu-style grouped & uncluttered **Settings** screen matching Screenshots #3 & #4.
 /// Features a live search icon, clean section headers (`Reading`, `Finding series`,
@@ -716,9 +717,7 @@ class _DownloadsStoragePage extends StatelessWidget {
                     onTap: () async {
                       await viewModel.clearLocalCache();
                       if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Image & reader cache cleared.')),
-                      );
+                      YoMiTsuToast.show(context, 'Image & reader cache cleared.');
                     },
                   ),
                   ListTile(
@@ -727,9 +726,7 @@ class _DownloadsStoragePage extends StatelessWidget {
                     onTap: () async {
                       await viewModel.clearHistory();
                       if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('History cleared.')),
-                      );
+                      YoMiTsuToast.show(context, 'History cleared.');
                     },
                   ),
                 ],
@@ -766,9 +763,7 @@ class _BackupRestorePage extends StatelessWidget {
                     final res = await viewModel.exportBackupToFile();
                     await Clipboard.setData(ClipboardData(text: res.json));
                     if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Exported to ${res.filePath}')),
-                    );
+                    YoMiTsuToast.show(context, 'Exported to ${res.filePath}');
                   },
                 ),
                 ListTile(
@@ -805,13 +800,7 @@ class _BackupRestorePage extends StatelessWidget {
                     if (ok == true && raw.isNotEmpty) {
                       final sum = await viewModel.importBackupFromJson(raw);
                       if (!context.mounted) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Imported ${sum.importedCount}, skipped ${sum.skippedCount}.',
-                          ),
-                        ),
-                      );
+                      YoMiTsuToast.show(context, 'Imported ${sum.importedCount}, skipped ${sum.skippedCount}.');
                     }
                   },
                 ),
@@ -857,9 +846,7 @@ class _NotificationsPage extends StatelessWidget {
                       onTap: () async {
                         await viewModel.sendTestNotification();
                         if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Test notification sent!')),
-                        );
+                        YoMiTsuToast.show(context, 'Test notification sent!');
                       },
                     ),
                   ],
@@ -937,9 +924,7 @@ class _AboutPage extends StatelessWidget {
                           (res.info?.updateAvailable == true
                               ? 'Update ${res.info!.tagName} available!'
                               : 'You are on the latest version.');
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(msg)),
-                      );
+                      YoMiTsuToast.show(context, msg);
                     },
                   ),
                   ListTile(

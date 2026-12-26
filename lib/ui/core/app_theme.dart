@@ -92,6 +92,15 @@ abstract final class AppTheme {
         backgroundColor: bg,
         surfaceTintColor: Colors.transparent,
       ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: const Color(0xFF161923),
+        contentTextStyle: const TextStyle(color: Color(0xFFF8FAFC), fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: Color(0xFF2D3348)),
+        ),
+      ),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: navBg,
         indicatorColor: seedColor.withValues(alpha: 0.24),

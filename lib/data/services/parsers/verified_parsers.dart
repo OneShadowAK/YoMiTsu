@@ -232,11 +232,15 @@ List<DecodedMirrorServer> decodeAnimeStreamMirrors(
 
   // 3c. MyDonghua / WordPress escaped `const defaultEmbed = "<iframe ... src=\"https:\/\/...\""`.
   final escapedIframeRe = RegExp(
-    r'(?:defaultEmbed|embedHtml|videoEmbed)\s*=\s*["\x27][^;]{0,600}?src=\\?["\x27](https?:[^"\\\s<>]+)',
+    r'(?:defaultEmbed|embedHtml|videoEmbed)\s*=\s*["\x27][^;]{0,600}?src=\\?["\x27](https?:[^"\x27\s<>]+)',
     caseSensitive: false,
   );
   for (final m in escapedIframeRe.allMatches(htmlBody)) {
-    final raw = m.group(1)?.replaceAll(r'\/', '/').replaceAll(r'\"', '');
+    final raw = m
+        .group(1)
+        ?.replaceAll(r'\/', '/')
+        .replaceAll(r'\"', '')
+        .replaceAll(r'\', '');
     if (raw != null && raw.startsWith('http')) {
       add('Primary Player', raw, false);
     }

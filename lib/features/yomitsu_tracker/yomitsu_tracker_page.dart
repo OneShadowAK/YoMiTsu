@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/security/security_gatekeeper.dart';
+import '../../ui/core/yomitsu_toast.dart';
 import '../portal/animated_portal_carousel.dart';
 import 'tracker_import_export.dart';
 import 'tracker_series_inspector.dart';
@@ -39,6 +40,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
   int _navTab = 0; // 0=Home, 1=Updates, 2=Sources, 3=Settings
   String _activeSourceCode = 'CK'; // AL, MAL, KT, SH, CK, MB, HC
   String _sourceCategoryFilter = 'All';
+  final _scaffoldKey = GlobalKey<ScaffoldState>();
   final _searchCtrl = TextEditingController();
   final _externalSearchCtrl = TextEditingController();
   YoMiTsuTrackerStatus? _statusFilter; // null = All
@@ -90,7 +92,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
             ? Uri.parse('https://api.comick.dev/top?type=trending&comic_types=manga&comic_types=manhwa&comic_types=manhua')
             : Uri.parse('https://api.comick.dev/v1.0/search?q=${Uri.encodeQueryComponent(q)}&limit=24');
         final resp = await http
-            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.3.0', 'Accept': 'application/json'})
+            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.4.0', 'Accept': 'application/json'})
             .timeout(const Duration(seconds: 20));
         if (resp.statusCode != 200) throw Exception('ComicK HTTP ${resp.statusCode}');
         final raw = jsonDecode(utf8.decode(resp.bodyBytes));
@@ -138,7 +140,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
                   headers: const {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
-                    'User-Agent': 'YoMiTsu/3.3.0',
+                    'User-Agent': 'YoMiTsu/3.4.0',
                   },
                   body: jsonEncode({'query': gql, if (q.isNotEmpty) 'variables': {'search': q}}),
                 )
@@ -187,7 +189,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
             : Uri.parse('https://kitsu.io/api/edge/anime?filter[text]=${Uri.encodeQueryComponent(q)}&page[limit]=20');
         final resp = await http
             .get(uri, headers: const {
-              'User-Agent': 'YoMiTsu/3.3.0',
+              'User-Agent': 'YoMiTsu/3.4.0',
               'Accept': 'application/vnd.api+json',
             })
             .timeout(const Duration(seconds: 20));
@@ -217,7 +219,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
             ? Uri.parse('https://shikimori.io/api/animes?limit=20&order=popularity')
             : Uri.parse('https://shikimori.io/api/animes?search=${Uri.encodeQueryComponent(q)}&limit=20');
         final resp = await http
-            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.3.0'})
+            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.4.0'})
             .timeout(const Duration(seconds: 20));
         if (resp.statusCode != 200) throw Exception('Shikimori HTTP ${resp.statusCode}');
         final list = jsonDecode(utf8.decode(resp.bodyBytes)) as List<dynamic>;
@@ -243,7 +245,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
               ? Uri.parse('https://api.jikan.moe/v4/top/anime?limit=20')
               : Uri.parse('https://api.jikan.moe/v4/anime?q=${Uri.encodeQueryComponent(q)}&limit=20');
           final resp = await http
-              .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.3.0'})
+              .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.4.0'})
               .timeout(const Duration(seconds: 16));
           if (resp.statusCode != 200) throw Exception('Jikan HTTP ${resp.statusCode}');
           final data = jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
@@ -269,7 +271,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
               ? Uri.parse('https://shikimori.io/api/animes?limit=20&order=ranked')
               : Uri.parse('https://shikimori.io/api/animes?search=${Uri.encodeQueryComponent(q)}&limit=20');
           final resp = await http
-              .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.3.0'})
+              .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.4.0'})
               .timeout(const Duration(seconds: 18));
           if (resp.statusCode == 200) {
             final list = jsonDecode(utf8.decode(resp.bodyBytes)) as List<dynamic>;
@@ -299,7 +301,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
             ? Uri.parse('https://openlibrary.org/search.json?q=${Uri.encodeQueryComponent(q.isEmpty ? "fantasy novel" : q)}&limit=18')
             : Uri.parse('https://api.comick.dev/v1.0/search?q=${Uri.encodeQueryComponent(q.isEmpty ? "action" : q)}&limit=18');
         final resp = await http
-            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.3.0'})
+            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.4.0'})
             .timeout(const Duration(seconds: 18));
         if (resp.statusCode == 200) {
           if (code == 'HC') {
@@ -482,8 +484,11 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
       ),
     );
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Added "${c.title}" to YoMiTsu Tracker!')),
+      YoMiTsuToast.show(
+        context,
+        'Added "${c.title}" to YoMiTsu Tracker',
+        subtitle: 'Release alerts enabled',
+        kind: YoMiTsuToastKind.tracker,
       );
     }
   }
@@ -575,9 +580,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
                       final data = TrackerImportExport.exportMalXml(store.entries);
                       Clipboard.setData(ClipboardData(text: data));
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Copied MAL XML export')),
-                      );
+                      YoMiTsuToast.show(context, 'Copied MAL XML export', kind: YoMiTsuToastKind.success);
                     },
                     child: const Text('Export MAL XML'),
                   ),
@@ -586,9 +589,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
                       final data = TrackerImportExport.exportAniListJson(store.entries);
                       Clipboard.setData(ClipboardData(text: data));
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Copied AniList JSON export')),
-                      );
+                      YoMiTsuToast.show(context, 'Copied AniList JSON export', kind: YoMiTsuToastKind.success);
                     },
                     child: const Text('Export AniList JSON'),
                   ),
@@ -597,9 +598,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
                       final data = TrackerImportExport.exportCsv(store.entries);
                       Clipboard.setData(ClipboardData(text: data));
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Copied CSV export')),
-                      );
+                      YoMiTsuToast.show(context, 'Copied CSV export', kind: YoMiTsuToastKind.success);
                     },
                     child: const Text('Export CSV'),
                   ),
@@ -608,9 +607,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
                       final data = TrackerImportExport.exportYoMiTsuJson(store.entries);
                       Clipboard.setData(ClipboardData(text: data));
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Copied YoMiTsu Backup JSON')),
-                      );
+                      YoMiTsuToast.show(context, 'Copied YoMiTsu Backup JSON', kind: YoMiTsuToastKind.success);
                     },
                     child: const Text('Export Backup JSON'),
                   ),
@@ -636,14 +633,19 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
                       final n = await store.replaceOrMergeEntries(imported);
                       if (ctx.mounted) Navigator.pop(ctx);
                       if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Imported/merged $n tracker entry(s)')),
+                        YoMiTsuToast.show(
+                          context,
+                          'Imported $n tracker entry(s)',
+                          kind: YoMiTsuToastKind.success,
                         );
                       }
                     } catch (e) {
                       if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Import failed: $e')),
+                        YoMiTsuToast.show(
+                          context,
+                          'Import failed',
+                          subtitle: '$e',
+                          kind: YoMiTsuToastKind.error,
                         );
                       }
                     }
@@ -670,45 +672,53 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
         final items = _filtered(store.entries);
 
         return Scaffold(
+          key: _scaffoldKey,
           backgroundColor: const Color(0xFF070B14),
+          endDrawer: _buildTrackerHamburgerDrawer(store),
           body: SafeArea(
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 960;
-                return Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildTopBar(store, wide),
-                      const SizedBox(height: 10),
-                      if (_navTab == 0) ...[
-                        _buildKpiRow(store, wide),
-                        const SizedBox(height: 10),
-                        _buildFilters(wide),
-                        const SizedBox(height: 10),
-                        Expanded(
-                          child: wide || widget.showSidebarAlways
-                              ? Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(flex: 3, child: _buildSeriesArea(items, wide)),
-                                    const SizedBox(width: 12),
-                                    SizedBox(width: 270, child: _buildSidebar(store)),
-                                  ],
-                                )
-                              : _buildSeriesArea(items, false),
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildTopBar(store, wide),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_navTab == 0) ...[
+                              _buildKpiRow(store, wide),
+                              const SizedBox(height: 10),
+                              _buildQuickFilterStrip(wide),
+                              const SizedBox(height: 10),
+                              Expanded(
+                                child: wide || widget.showSidebarAlways
+                                    ? Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(flex: 3, child: _buildSeriesArea(items, wide)),
+                                          const SizedBox(width: 12),
+                                          SizedBox(width: 270, child: _buildSidebar(store)),
+                                        ],
+                                      )
+                                    : _buildSeriesArea(items, false),
+                              ),
+                            ] else if (_navTab == 1)
+                              Expanded(child: _buildTrackerUpdatesView(store))
+                            else if (_navTab == 2) ...[
+                              _buildTrackerSourcesBar(),
+                              const SizedBox(height: 8),
+                              Expanded(child: _buildExternalPlatformView(wide)),
+                            ] else
+                              Expanded(child: _buildTrackerSettingsView(store)),
+                          ],
                         ),
-                      ] else if (_navTab == 1)
-                        Expanded(child: _buildTrackerUpdatesView(store))
-                      else if (_navTab == 2) ...[
-                        _buildTrackerSourcesBar(),
-                        const SizedBox(height: 8),
-                        Expanded(child: _buildExternalPlatformView(wide)),
-                      ] else
-                        Expanded(child: _buildTrackerSettingsView(store)),
-                    ],
-                  ),
+                      ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -1093,176 +1103,93 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
     );
   }
 
+  /// Exact YoMiTsu Main Portal Top Bar: Fox Mascot + YoMiTsu + Global search pill + Hamburger menu.
   Widget _buildTopBar(YoMiTsuTrackerStore store, bool wide) {
+    final activeCtrl = _navTab == 2 ? _externalSearchCtrl : _searchCtrl;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        color: const Color(0xFF0E1424),
-        border: Border.all(color: _gold.withValues(alpha: 0.45)),
+      height: 58,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration: const BoxDecoration(
+        color: Color(0xFF0B0E17),
+        border: Border(bottom: BorderSide(color: Colors.white10)),
       ),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        alignment: WrapAlignment.spaceBetween,
+      child: Row(
         children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.onOpenPortal != null)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: OutlinedButton.icon(
-                    onPressed: widget.onOpenPortal,
-                    icon: const Icon(Icons.arrow_back_rounded, size: 16),
-                    label: const Text('Portal'),
-                  ),
-                ),
-              const Icon(Icons.track_changes_rounded, color: _emerald, size: 22),
-              const SizedBox(width: 6),
-              const Text(
-                'YOMITSU TRACKER',
-                style: TextStyle(
-                  color: _goldBright,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 1.1,
-                ),
-              ),
-            ],
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Container(
+              width: 34,
+              height: 34,
+              color: const Color(0xFF141829),
+              child: Image.asset('assets/yomitsu_mascot.png', fit: BoxFit.cover),
+            ),
           ),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: YoMiTsuTrackerPlatform.values.map((p) {
-              final connected = store.connectedPlatforms.contains(p.id);
-              return InkWell(
-                onTap: () => store.togglePlatformConnection(p.id),
+          const SizedBox(width: 8),
+          const Text(
+            'YoMiTsu',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 0.2,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Container(
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF141826),
                 borderRadius: BorderRadius.circular(999),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(999),
-                    color: connected
-                        ? Color(p.argb).withValues(alpha: 0.16)
-                        : Colors.white.withValues(alpha: 0.05),
-                    border: Border.all(
-                      color: connected
-                          ? Color(p.argb).withValues(alpha: 0.65)
-                          : Colors.white12,
+                border: Border.all(color: Colors.white12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.search_rounded, size: 18, color: Colors.white54),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextField(
+                      controller: activeCtrl,
+                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (val) {
+                        if (_navTab == 2) {
+                          _loadSourceByCode(_activeSourceCode, query: val, force: true);
+                        }
+                      },
+                      style: const TextStyle(color: Colors.white, fontSize: 13.5),
+                      decoration: const InputDecoration(
+                        isDense: true,
+                        hintText: 'Global search...',
+                        hintStyle: TextStyle(color: Colors.white54, fontSize: 13.5),
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        fillColor: Colors.transparent,
+                        contentPadding: EdgeInsets.zero,
+                      ),
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.circle,
-                        size: 7,
-                        color: connected ? const Color(0xFF4ADE80) : Colors.white24,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        wide ? p.name : p.shortCode,
-                        style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }).toList(),
+                ],
+              ),
+            ),
           ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                tooltip: 'Import / Export Lists',
-                icon: const Icon(Icons.import_export_rounded, color: _cyan),
-                onPressed: _openImportExportSheet,
-              ),
-              FilledButton.icon(
-                key: const Key('yomitsu_sync_all_button'),
-                onPressed: () async {
-                  final n = await store.syncAll();
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Synced $n connected platform(s)')),
-                    );
-                  }
-                },
-                icon: const Icon(Icons.sync_rounded, size: 16),
-                label: const Text('Sync All'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: _gold,
-                  foregroundColor: const Color(0xFF1A1205),
-                  textStyle: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-            ],
+          const SizedBox(width: 4),
+          IconButton(
+            key: const Key('tracker_hamburger_menu'),
+            tooltip: 'Tracker Controls & Sync',
+            icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 26),
+            onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildKpiRow(YoMiTsuTrackerStore store, bool wide) {
-    Widget card(String value, String label, IconData icon, Color color) => Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              gradient: LinearGradient(
-                colors: [color.withValues(alpha: 0.16), const Color(0xFF0E1424)],
-              ),
-              border: Border.all(color: _gold.withValues(alpha: 0.42)),
-            ),
-            child: Row(
-              children: [
-                Icon(icon, color: color, size: wide ? 26 : 20),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: wide ? 20 : 15,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white70, fontSize: 10),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-
-    return Row(
-      children: [
-        card('${store.activeCount}', 'Active', Icons.menu_book_rounded, _cyan),
-        const SizedBox(width: 8),
-        card('${store.completedCount}', 'Completed', Icons.verified_rounded, _emerald),
-        const SizedBox(width: 8),
-        card('${store.totalUnitsLogged}', 'Ch/Ep', Icons.layers_rounded, _gold),
-        const SizedBox(width: 8),
-        card(store.meanScore.toStringAsFixed(1), 'Mean Score', Icons.star_rounded, const Color(0xFFFBBF24)),
-      ],
-    );
-  }
-
-  Widget _buildFilters(bool wide) {
-    final worlds = const [
+  /// Right-hand slide-over hamburger drawer holding Portal shortcut, Sync All,
+  /// 7-platform Tracker Source Switcher, and all Filters/Sort/View Mode controls.
+  Widget _buildTrackerHamburgerDrawer(YoMiTsuTrackerStore store) {
+    const worlds = [
       ('all', 'All Worlds'),
       ('yomitsu_one_novel', 'One Novel'),
       ('novel', 'Novel'),
@@ -1271,87 +1198,316 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
       ('donghua', 'Donghua'),
       ('drama', 'Drama'),
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          height: 34,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
+    return Drawer(
+      width: 320,
+      backgroundColor: const Color(0xFF0C111E),
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.track_changes_rounded, color: _emerald, size: 22),
+                const SizedBox(width: 8),
+                const Expanded(
+                  child: Text(
+                    'YOMITSU TRACKER',
+                    style: TextStyle(
+                      color: _goldBright,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.9,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (widget.onOpenPortal != null)
               Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ChoiceChip(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.onOpenPortal!();
+                  },
+                  icon: const Icon(Icons.arrow_back_rounded, size: 16),
+                  label: const Text('← Back to Portal'),
+                ),
+              ),
+            FilledButton.icon(
+              key: const Key('yomitsu_sync_all_button'),
+              onPressed: () async {
+                Navigator.pop(context);
+                final n = await store.syncAll();
+                if (mounted) {
+                  YoMiTsuToast.show(
+                    context,
+                    'Synced $n connected platform(s)',
+                    subtitle: 'All progress up to date',
+                    kind: YoMiTsuToastKind.tracker,
+                  );
+                }
+              },
+              icon: const Icon(Icons.sync_rounded, size: 18),
+              label: const Text('Sync All Platforms'),
+              style: FilledButton.styleFrom(
+                backgroundColor: _gold,
+                foregroundColor: const Color(0xFF1A1205),
+                textStyle: const TextStyle(fontWeight: FontWeight.w900),
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.tonalIcon(
+              onPressed: () {
+                Navigator.pop(context);
+                _openImportExportSheet();
+              },
+              icon: const Icon(Icons.import_export_rounded, size: 18),
+              label: const Text('Import / Export Lists'),
+            ),
+            const Divider(height: 24, color: Colors.white12),
+            const Text(
+              'TRACKER SOURCES (7)',
+              style: TextStyle(color: _gold, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.9),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: YoMiTsuTrackerPlatform.values.map((p) {
+                final connected = store.connectedPlatforms.contains(p.id);
+                return InkWell(
+                  onTap: () => store.togglePlatformConnection(p.id),
+                  onLongPress: () {
+                    Navigator.pop(context);
+                    setState(() => _navTab = 2);
+                    _loadSourceByCode(p.shortCode);
+                  },
+                  borderRadius: BorderRadius.circular(999),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(999),
+                      color: connected
+                          ? Color(p.argb).withValues(alpha: 0.16)
+                          : Colors.white.withValues(alpha: 0.05),
+                      border: Border.all(
+                        color: connected
+                            ? Color(p.argb).withValues(alpha: 0.65)
+                            : Colors.white12,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.circle,
+                          size: 7,
+                          color: connected ? const Color(0xFF4ADE80) : Colors.white24,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          '${p.shortCode} • ${p.name}',
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            const Divider(height: 24, color: Colors.white12),
+            const Text(
+              'STATUS FILTER',
+              style: TextStyle(color: _gold, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.9),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                ChoiceChip(
                   label: const Text('All', style: TextStyle(fontSize: 11)),
                   selected: _statusFilter == null,
                   onSelected: (_) => setState(() => _statusFilter = null),
                 ),
-              ),
-              ...YoMiTsuTrackerStatus.values.map(
-                (s) => Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
+                ...YoMiTsuTrackerStatus.values.map(
+                  (s) => ChoiceChip(
                     label: Text(s.label, style: const TextStyle(fontSize: 11)),
                     selected: _statusFilter == s,
                     onSelected: (_) => setState(() => _statusFilter = s),
                   ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            ...worlds.map(
-              (w) => FilterChip(
-                label: Text(w.$2, style: const TextStyle(fontSize: 10.5)),
-                selected: _worldFilter == w.$1,
-                onSelected: (_) => setState(() => _worldFilter = w.$1),
-                visualDensity: VisualDensity.compact,
-              ),
+              ],
             ),
-            SizedBox(
-              width: wide ? 200 : 150,
-              height: 34,
-              child: TextField(
-                controller: _searchCtrl,
-                onChanged: (_) => setState(() {}),
-                style: const TextStyle(fontSize: 12),
-                decoration: InputDecoration(
-                  hintText: 'Search tracking...',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 16),
-                  isDense: true,
-                  contentPadding: EdgeInsets.zero,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                ),
-              ),
+            const Divider(height: 24, color: Colors.white12),
+            const Text(
+              'WORLD FILTER',
+              style: TextStyle(color: _gold, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.9),
             ),
-            DropdownButton<_YoMiTsuSort>(
-              value: _sort,
-              isDense: true,
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: worlds
+                  .map(
+                    (w) => FilterChip(
+                      label: Text(w.$2, style: const TextStyle(fontSize: 11)),
+                      selected: _worldFilter == w.$1,
+                      onSelected: (_) => setState(() => _worldFilter = w.$1),
+                    ),
+                  )
+                  .toList(),
+            ),
+            const Divider(height: 24, color: Colors.white12),
+            const Text(
+              'SORT & VIEW MODE',
+              style: TextStyle(color: _gold, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.9),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<_YoMiTsuSort>(
+              initialValue: _sort,
+              dropdownColor: const Color(0xFF151C2E),
+              decoration: const InputDecoration(isDense: true, labelText: 'Sort By'),
               items: const [
-                DropdownMenuItem(value: _YoMiTsuSort.lastUpdated, child: Text('Last Updated', style: TextStyle(fontSize: 11))),
-                DropdownMenuItem(value: _YoMiTsuSort.score, child: Text('Score', style: TextStyle(fontSize: 11))),
-                DropdownMenuItem(value: _YoMiTsuSort.progressPct, child: Text('Progress %', style: TextStyle(fontSize: 11))),
-                DropdownMenuItem(value: _YoMiTsuSort.titleAz, child: Text('Title A–Z', style: TextStyle(fontSize: 11))),
-                DropdownMenuItem(value: _YoMiTsuSort.nextRelease, child: Text('Next Airing', style: TextStyle(fontSize: 11))),
+                DropdownMenuItem(value: _YoMiTsuSort.lastUpdated, child: Text('Last Updated')),
+                DropdownMenuItem(value: _YoMiTsuSort.score, child: Text('Score')),
+                DropdownMenuItem(value: _YoMiTsuSort.progressPct, child: Text('Progress %')),
+                DropdownMenuItem(value: _YoMiTsuSort.titleAz, child: Text('Title A–Z')),
+                DropdownMenuItem(value: _YoMiTsuSort.nextRelease, child: Text('Next Airing')),
               ],
               onChanged: (v) => setState(() => _sort = v ?? _sort),
             ),
+            const SizedBox(height: 12),
             SegmentedButton<_YoMiTsuViewMode>(
               showSelectedIcon: false,
               segments: const [
-                ButtonSegment(value: _YoMiTsuViewMode.cards, icon: Icon(Icons.view_agenda_outlined, size: 15)),
-                ButtonSegment(value: _YoMiTsuViewMode.grid, icon: Icon(Icons.grid_view_rounded, size: 15)),
-                ButtonSegment(value: _YoMiTsuViewMode.table, icon: Icon(Icons.table_rows_rounded, size: 15)),
+                ButtonSegment(value: _YoMiTsuViewMode.cards, icon: Icon(Icons.view_agenda_outlined, size: 16), label: Text('Cards')),
+                ButtonSegment(value: _YoMiTsuViewMode.grid, icon: Icon(Icons.grid_view_rounded, size: 16), label: Text('Grid')),
+                ButtonSegment(value: _YoMiTsuViewMode.table, icon: Icon(Icons.table_rows_rounded, size: 16), label: Text('List')),
               ],
               selected: {_viewMode},
               onSelectionChanged: (s) => setState(() => _viewMode = s.first),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Compact 1-row quick status strip replacing the tall multi-row filter wall.
+  Widget _buildQuickFilterStrip(bool wide) {
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ChoiceChip(
+              label: const Text('All', style: TextStyle(fontSize: 11.5)),
+              selected: _statusFilter == null,
+              onSelected: (_) => setState(() => _statusFilter = null),
+            ),
+          ),
+          ...YoMiTsuTrackerStatus.values.map(
+            (s) => Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ChoiceChip(
+                label: Text(s.label, style: const TextStyle(fontSize: 11.5)),
+                selected: _statusFilter == s,
+                onSelected: (_) => setState(() => _statusFilter = s),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          ActionChip(
+            avatar: const Icon(Icons.tune_rounded, size: 15, color: _gold),
+            label: const Text('Filters & Sync', style: TextStyle(fontSize: 11.5)),
+            onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildKpiRow(YoMiTsuTrackerStore store, bool wide) {
+    Widget card(String value, String label, IconData icon, Color color) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: LinearGradient(
+              colors: [color.withValues(alpha: 0.16), const Color(0xFF0E1424)],
+            ),
+            border: Border.all(color: _gold.withValues(alpha: 0.42)),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, color: color, size: wide ? 24 : 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      value,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: wide ? 19 : 16,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+
+    if (wide) {
+      return Row(
+        children: [
+          Expanded(child: card('${store.activeCount}', 'Active', Icons.menu_book_rounded, _cyan)),
+          const SizedBox(width: 8),
+          Expanded(child: card('${store.completedCount}', 'Completed', Icons.verified_rounded, _emerald)),
+          const SizedBox(width: 8),
+          Expanded(child: card('${store.totalUnitsLogged}', 'Ch/Ep Logged', Icons.layers_rounded, _gold)),
+          const SizedBox(width: 8),
+          Expanded(child: card(store.meanScore.toStringAsFixed(1), 'Mean Score', Icons.star_rounded, const Color(0xFFFBBF24))),
+        ],
+      );
+    }
+
+    // 2x2 grid on mobile prevents label truncation (`Com...`, `Mea...`, `33...`).
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: card('${store.activeCount}', 'Active', Icons.menu_book_rounded, _cyan)),
+            const SizedBox(width: 8),
+            Expanded(child: card('${store.completedCount}', 'Completed', Icons.verified_rounded, _emerald)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(child: card('${store.totalUnitsLogged}', 'Ch/Ep Logged', Icons.layers_rounded, _gold)),
+            const SizedBox(width: 8),
+            Expanded(child: card(store.meanScore.toStringAsFixed(1), 'Mean Score', Icons.star_rounded, const Color(0xFFFBBF24))),
           ],
         ),
       ],

@@ -12,6 +12,7 @@ import 'app_theme.dart';
 import 'chapter_episode_list_view.dart';
 import 'chapter_number_parser.dart';
 import 'referer_network_image.dart';
+import 'yomitsu_toast.dart';
 
 /// Shared Kotatsu-style detail page layout used across Comic, Novel, Donghua,
 /// Anime, and Drama detail views (`SeriesDetailPage` and `CatalogSeriesDetailPage`).
@@ -143,15 +144,9 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
     if (!mounted) return;
     setState(() => _isFavorited = added);
     widget.onTrackToggle?.call();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          added
+    YoMiTsuToast.show(context, added
               ? 'Saved "${widget.title}" to Favourites & Bookmarks!'
-              : 'Removed "${widget.title}" from Favourites.',
-        ),
-      ),
-    );
+              : 'Removed "${widget.title}" from Favourites.');
   }
 
   Future<void> _toggleYoMiTsuTrack() async {
@@ -163,9 +158,7 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
       await store.deleteEntry(existing.id);
       if (!mounted) return;
       setState(() => _isInYoMiTsuTracker = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Removed "${widget.title}" from YoMiTsu Tracker.')),
-      );
+      YoMiTsuToast.show(context, 'Removed "${widget.title}" from YoMiTsu Tracker.');
     } else {
       final isVideo = widget.mediaType == MediaType.anime ||
           widget.mediaType == MediaType.donghua ||
@@ -186,11 +179,7 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
       );
       if (!mounted) return;
       setState(() => _isInYoMiTsuTracker = true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Added "${widget.title}" to YoMiTsu Tracker with release alerts!'),
-        ),
-      );
+      YoMiTsuToast.show(context, 'Added "${widget.title}" to YoMiTsu Tracker with release alerts!');
     }
   }
 

@@ -15,6 +15,7 @@ import '../../../../features/telemetry/live_telemetry_service.dart';
 import '../../../core/chapter_stream_controller.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
+import '../../../core/yomitsu_toast.dart';
 
 /// 5 circular `Aa` theme swatches matching Screenshot #3.
 enum NovelThemeSwatch {
@@ -969,7 +970,6 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                       IconButton(
                         tooltip: 'Bookmark chapter',
                         onPressed: () async {
-                          final messenger = ScaffoldMessenger.of(context);
                           final added = await GlobalBookmarksStore.instance.toggleBookmark(
                             BookmarkItem(
                               id: 'bm_${_currentUrl.hashCode}',
@@ -985,13 +985,10 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                               savedAtIso: DateTime.now().toUtc().toIso8601String(),
                             ),
                           );
-                          if (mounted) {
-                            messenger.showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  added ? 'Saved to Global Bookmarks.' : 'Bookmark removed.',
-                                ),
-                              ),
+                          if (context.mounted) {
+                            YoMiTsuToast.show(
+                              context,
+                              added ? 'Saved to Global Bookmarks.' : 'Bookmark removed.',
                             );
                           }
                         },
@@ -1011,9 +1008,7 @@ class _NovelReaderPageState extends State<NovelReaderPage> {
                                   paragraphs: _content!.paragraphs,
                                   coverUrl: widget.coverUrl,
                                 ));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Saved chapter to Offline Downloads (.epub)!')),
-                                );
+                                YoMiTsuToast.show(context, 'Saved chapter to Offline Downloads (.epub)!');
                               },
                         icon: const Icon(Icons.download_for_offline_outlined, color: Colors.white),
                       ),

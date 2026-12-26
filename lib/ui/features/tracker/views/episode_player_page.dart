@@ -20,6 +20,7 @@ import '../../../../features/telemetry/live_telemetry_service.dart';
 import '../../../../features/yomitsu_tracker/yomitsu_tracker_models.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
+import '../../../core/yomitsu_toast.dart';
 
 /// Multi-server episode player for Donghua, Anime, Drama, and Video/Audiobook streams.
 ///
@@ -231,9 +232,7 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
                           url: d.url,
                           coverUrl: widget.coverUrl,
                         ));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Queued offline MP4 download!')),
-                        );
+                        YoMiTsuToast.show(context, 'Queued offline MP4 download!');
                       } else {
                         final uri = Uri.tryParse(d.url);
                         if (uri != null) {
@@ -729,9 +728,7 @@ iframe{border:0;width:100%;height:100%}</style></head>
                 onPressed: () async {
                   await Clipboard.setData(ClipboardData(text: target));
                   if (!mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Server URL copied.')),
-                  );
+                  YoMiTsuToast.show(context, 'Server URL copied.');
                 },
                 icon: const Icon(Icons.copy, size: 16),
                 label: const Text('Copy URL'),

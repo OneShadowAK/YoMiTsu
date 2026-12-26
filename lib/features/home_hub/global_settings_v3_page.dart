@@ -15,6 +15,7 @@ import '../trackers/trackers_sync_page.dart';
 import '../video_player/shields_panel.dart';
 import 'check_for_updates_page.dart';
 import 'ota_sources_service.dart';
+import '../../ui/core/yomitsu_toast.dart';
 
 /// RPG / Glassmorphic Tactical HUD Settings screen with categorized icon cards
 /// opening clean, focused sub-pages (eliminating ungrouped chip dumps).
@@ -559,7 +560,7 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
               icon: Icons.system_update_rounded,
               accent: const Color(0xFF10B981),
               title: 'Check for Updates',
-              subtitle: 'YoMiTsu v3.3.0 • GitHub Releases & changelog',
+              subtitle: 'YoMiTsu v3.4.0 • GitHub Releases & changelog',
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(
@@ -574,7 +575,7 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
               tileKey: const Key('settings_about_version_tile'),
               icon: Icons.info_rounded,
               accent: const Color(0xFFFFB300),
-              title: 'YoMiTsu (ヨミツ) v3.3.0',
+              title: 'YoMiTsu (ヨミツ) v3.4.0',
               subtitle: 'OTA v${ota.bundleVersion} • ${ota.sourceCount} sources (${ota.liveCount} live)',
               trailing: IconButton(
                 icon: const Icon(Icons.sync_rounded),
@@ -582,15 +583,9 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
                 onPressed: () async {
                   final ok = await OtaSourcesService.instance.refreshFromOta();
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          ok
+                    YoMiTsuToast.show(context, ok
                               ? 'OTA sources_bundle updated!'
-                              : 'Using bundled sources_bundle.json.',
-                        ),
-                      ),
-                    );
+                              : 'Using bundled sources_bundle.json.');
                   }
                 },
               ),
@@ -612,11 +607,7 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
                     const ClipboardData(text: GitHubConfig.contactEmail),
                   );
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Copied ${GitHubConfig.contactEmail}'),
-                      ),
-                    );
+                    YoMiTsuToast.show(context, 'Copied ${GitHubConfig.contactEmail}');
                   }
                 },
               ),

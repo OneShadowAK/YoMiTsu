@@ -13,6 +13,7 @@ import '../../../domain/models/reading_stats.dart';
 import '../../../features/telemetry/live_telemetry_service.dart';
 import '../../core/referer_network_image.dart';
 import '../tracker/view_models/tracker_view_model.dart';
+import '../../core/yomitsu_toast.dart';
 
 /// Kotatsu / Material-You-inspired game-like **Reading Statistics** screen
 /// with vibrant bento KPI tiles, 7-day bar chart, RPG rank card backed by
@@ -985,14 +986,10 @@ class _ReadingWrapStoryPageState extends State<ReadingWrapStoryPage> {
       );
       await f.writeAsBytes(data.buffer.asUint8List(), flush: true);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Saved Wrapped card to:\n${f.path}')),
-      );
+      YoMiTsuToast.show(context, 'Saved Wrapped card to:\n${f.path}');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not export card: $e')),
-      );
+      YoMiTsuToast.show(context, 'Could not export card: $e');
     }
   }
 
@@ -1140,9 +1137,7 @@ class _ReadingWrapStoryPageState extends State<ReadingWrapStoryPage> {
                               ),
                             );
                             if (!context.mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('Wrapped summary copied!')),
-                            );
+                            YoMiTsuToast.show(context, 'Wrapped summary copied!');
                           },
                           icon: const Icon(Icons.share, color: Colors.white),
                         ),

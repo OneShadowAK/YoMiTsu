@@ -35,6 +35,7 @@ import '../portal/rpg_command_drawer.dart';
 import '../trackers/trackers_sync_page.dart';
 import '../video_player/shields_panel.dart';
 import 'world_home_feed_service.dart';
+import '../../ui/core/yomitsu_toast.dart';
 
 enum WorldHomeLayout { card, compactGrid, list }
 
@@ -189,9 +190,7 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
         mediaTypeOverride: mediaType,
       );
       if (err != null && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(err)),
-        );
+        YoMiTsuToast.show(context, err);
       }
       await widget.viewModel.reloadData();
       for (final n in widget.viewModel.novels) {
@@ -1658,7 +1657,7 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
           icon: Icons.system_update_rounded,
           accent: const Color(0xFF10B981),
           title: 'Check for Updates',
-          subtitle: 'YoMiTsu v3.3.0 • GitHub Releases & changelog',
+          subtitle: 'YoMiTsu v3.4.0 • GitHub Releases & changelog',
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute<void>(builder: (_) => const CheckForUpdatesPage()),

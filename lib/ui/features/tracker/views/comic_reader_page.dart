@@ -21,6 +21,7 @@ import '../../../core/chapter_stream_controller.dart';
 import '../../../core/referer_network_image.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
+import '../../../core/yomitsu_toast.dart';
 
 /// 4-segment Kotatsu-style comic read mode matching Screenshot #2.
 enum ComicReadMode {
@@ -331,14 +332,10 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
       );
       await File(outPath).writeAsBytes(resp.bodyBytes, flush: true);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Saved page to $outPath')),
-      );
+      YoMiTsuToast.show(context, 'Saved page to $outPath');
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save page: $e')),
-      );
+      YoMiTsuToast.show(context, 'Could not save page: $e');
     }
   }
 
@@ -360,9 +357,7 @@ class _ComicReaderPageState extends State<ComicReaderPage> {
     );
     if (!mounted) return;
     setState(() => _bookmarked = added);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(added ? 'Saved to Global Bookmarks.' : 'Bookmark removed.')),
-    );
+    YoMiTsuToast.show(context, added ? 'Saved to Global Bookmarks.' : 'Bookmark removed.');
   }
 
   /// Strict Kotatsu-Redo `PageLoader` priority preload queue:

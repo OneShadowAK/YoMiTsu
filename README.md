@@ -1,9 +1,9 @@
 <div align="center">
-  <img src="assets/images/yomitsu_v3_banner.png" width="100%" alt="YoMiTsu v3.3.0 — The Ultimate Unified Media Adventure" />
+  <img src="assets/images/yomitsu_v3_banner.png" width="100%" alt="YoMiTsu v3.4.0 — The Ultimate Unified Media Adventure" />
   <br />
   <br />
   <img src="assets/images/yomitsu_logo.png" width="112" height="112" alt="YoMiTsu (ヨミツ) Mascot" />
-  <h1>YoMiTsu (ヨミツ) v3.3.0</h1>
+  <h1>YoMiTsu (ヨミツ) v3.4.0</h1>
   <h3><em>READ • WATCH • TRANSLATE • TRACK • CREATE</em></h3>
   <p>
     <strong>A hybrid Flutter + Rust cross-platform universe for Novels, Comics, Anime, Donghua, and Asian Live-Action Drama — featuring 7 Portal Worlds (including <em>YoMiTsu Tracker</em>), 25 Themes, 18 Ambient Background Animations, Brave <code>adblock-rust</code> Shields, 100+ language live translation, Wiki &amp; Guild chat, and a hidden 7-tap Creator CMS.</strong>
@@ -92,7 +92,7 @@ Reach any world anytime via the **Animated Circular Portal** at the center of th
 
 ---
 
-## 📦 Download `v3.3.0` & Installation
+## 📦 Download `v3.4.0` & Installation
 
 | Platform | Artifact | Install Notes |
 | :--- | :--- | :--- |

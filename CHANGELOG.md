@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.4.0] - 2026-12-26
+
+### Added & Changed
+- **Kotatsu-Redo Reference Comic Reader (#9):** Rebuilt `ComicReaderPage` following upstream `Kotatsu-Redo` (`PageLoader.kt`, `WebtoonHolder.kt`, `ChaptersLoader.kt`, `ReaderViewModel.kt`) with an ordered priority preload queue across all loaded segments, dark `#07090F` aspect-preserving placeholders (no white flash gaps), `ScrollCacheExtent.pixels(2600)`, sleek inline non-exiting chapter transition pills, and live two-way slider/title/HistoryRepository sync.
+- **All 14/14 Donghua Sources Verified Live (#10):** Upgraded `DonghuaWorld` to its live public JSON API (`/api/series/latest-updates`, `/api/search`, `/api/series/{slug}/episodes`, `/api/series/{slug}/episode/{ep_slug}` with playable `servers`), added `DonghuaNation` `.anime-card` / `.sidebar-ep-grid` / inline Dailymotion JSON extraction, `MyDonghua` & `WowTopix` `.episode-list .ep-block` + `data-embed`/`data-server` + `defaultEmbed` + parent `All Episodes` hop, fixed `Anime4i` `?page=p` typo, `DonghuaStream` 404 search URL, `LMAnime` nav filtering, and silent CF bypass for `ChikiAnimation`.
+- **Authentic Discord Mobile Discussion UI & Social OAuth (#11):** Complete redesign with far-left vertical server/group rail, collapsible channel drawer (`YoMiTsu APP`, `INFORMATION`, `SERIES CHANNELS`) + sticky bottom profile bar, flat cardless Discord message stream, and `+` expandable tool tray (`Photos`, `Poll`, `Thread`, `@Series`, `Files`). Added real platform-aware **Google**, **Discord OAuth2** (loopback callback), and **Telegram** (`getMe` token check / `@username`) authentication persisted across Discussion, Comments, Wiki, and Reply Alerts.
+- **YoMiTsu Tracker Portal Header & Hamburger Drawer (#12):** Replaced the oversized sticky top panel with the exact main `YoMiTsu` portal top bar (fox mascot + `Global search...` + `☰`), moved `← Back to Portal`, `Sync All`, all 7 tracker source toggles, filters, and sort/view controls into the right-hand slide-over hamburger drawer, and fixed KPI label truncation with a clean 2x2 mobile layout.
+- **Unified Dark Toast Cards App-Wide (#12):** Replaced every `ScaffoldMessenger.showSnackBar` and `MaterialBanner` across the entire app (18+ files) with floating dark `#161923` rounded `YoMiTsuToast` cards with tinted status badges and dark `snackBarTheme` defense-in-depth.
+
 ## [3.3.0] - 2026-12-26
 ### 🔧 Donghua & Drama Sources + Silent Cloudflare Bypass (Fixes #1, Fixes #2)
 - **Strict Tiered Episode Extraction:** Stopped merging `.eplister` with global `a[href*="episode"]` selectors and added series-slug filtering + `isSocialOrNonEpisodeLink` so **ChikiAnimation**, **Donghua4K**, **LmAnime**, **WowTopix**, **MyDonghua**, **DonghuaNation**, **AnimeKhor**, and **OnlyKDrama** never pull cross-series episodes, social share buttons (`Facebook`, `Twitter`, `WhatsApp`, `Telegram`), or standalone `Download` links.

@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../ui/core/yomitsu_toast.dart';
+import '../auth/social_auth_service.dart';
 
 class SeriesComment {
   const SeriesComment({
@@ -220,11 +222,13 @@ class _SeriesCommentsSheetState extends State<SeriesCommentsSheet> {
   Future<void> _submit() async {
     final body = _ctrl.text.trim();
     if (body.isEmpty) return;
+    await SocialAuthService.instance.ensureLoaded();
+    final social = SocialAuthService.instance.profile;
     final prefs = await SharedPreferences.getInstance();
-    final nick = prefs.getString('v3_discussion_nickname') ?? 'Shadow';
+    final nick = social?.displayName ?? prefs.getString('v3_discussion_nickname') ?? 'Shadow';
     final fresh = SeriesComment(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
-      author: '$nick#yomi',
+      author: social != null ? '$nick [${social.provider.label}]' : '$nick#yomi',
       body: body,
       createdAtLabel: 'Just now',
       isSpoiler: _isSpoilerDraft || body.contains('||'),
@@ -250,11 +254,7 @@ class _SeriesCommentsSheetState extends State<SeriesCommentsSheet> {
     });
     await _persist();
     if (wasReply && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Reply posted! In-app reply notification queued.'),
-        ),
-      );
+      YoMiTsuToast.show(context, 'Reply posted! In-app reply notification queued.');
     }
   }
 
