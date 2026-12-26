@@ -16,6 +16,7 @@ import '../../../core/app_theme.dart';
 import '../../../core/chapter_episode_list_view.dart';
 import '../../../core/kotatsu_chapter_drawer.dart';
 import '../../../../features/downloads/download_queue_service.dart';
+import '../../../../features/drama/drama_scraper_plugin.dart';
 import '../../../../features/telemetry/live_telemetry_service.dart';
 import '../../../../features/yomitsu_tracker/yomitsu_tracker_models.dart';
 import '../view_models/tracker_view_model.dart';
@@ -216,31 +217,44 @@ class _EpisodePlayerPageState extends State<EpisodePlayerPage> {
                 const Text('No direct download mirrors exposed for this episode.')
               else
                 ..._downloadLinks.map(
-                  (d) => ListTile(
-                    leading: const Icon(Icons.download_for_offline_rounded),
-                    title: Text(d.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    subtitle: Text(d.url, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    onTap: () {
-                      Navigator.pop(ctx);
-                      if (d.isDirectStream && d.url.toLowerCase().contains('.mp4')) {
-                        unawaited(DownloadQueueService.instance.enqueueDirectFile(
-                          worldId: widget.mediaType.name,
-                          mediaType: widget.mediaType,
-                          seriesKey: widget.seriesKey,
-                          seriesTitle: widget.seriesTitle,
-                          itemTitle: _currentTitle,
-                          url: d.url,
-                          coverUrl: widget.coverUrl,
-                        ));
-                        YoMiTsuToast.show(context, 'Queued offline MP4 download!');
-                      } else {
-                        final uri = Uri.tryParse(d.url);
-                        if (uri != null) {
-                          launchUrl(uri, mode: LaunchMode.externalApplication);
+                  (d) {
+                    final parsed = DramaScraperPlugin.classifyDownload(d.label, d.url);
+                    return ListTile(
+                      leading: const Icon(Icons.download_for_offline_rounded, color: Color(0xFF34D399)),
+                      title: Text(d.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(d.url, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          if (parsed != null) ...[
+                            const SizedBox(height: 4),
+                            DramaDownloadPill(link: parsed),
+                          ],
+                        ],
+                      ),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        if (d.isDirectStream && d.url.toLowerCase().contains('.mp4')) {
+                          unawaited(DownloadQueueService.instance.enqueueDirectFile(
+                            worldId: widget.mediaType.name,
+                            mediaType: widget.mediaType,
+                            seriesKey: widget.seriesKey,
+                            seriesTitle: widget.seriesTitle,
+                            itemTitle: _currentTitle,
+                            url: d.url,
+                            coverUrl: widget.coverUrl,
+                          ));
+                          YoMiTsuToast.show(context, 'Queued offline MP4 download!');
+                        } else {
+                          final uri = Uri.tryParse(d.url);
+                          if (uri != null) {
+                            launchUrl(uri, mode: LaunchMode.externalApplication);
+                          }
                         }
-                      }
-                    },
-                  ),
+                      },
+                    );
+                  },
                 ),
             ],
           ),
@@ -564,6 +578,30 @@ iframe{border:0;width:100%;height:100%}</style></head>
                     onDownload: _downloadLinks.isNotEmpty
                         ? (_) => _openDownloadLinksSheet()
                         : null,
+                  ),
+                ],
+                if (_downloadLinks.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: _downloadLinks.take(6).map((d) {
+                        final parsed = DramaScraperPlugin.classifyDownload(d.label, d.url) ??
+                            DramaDownloadLink(
+                              label: d.label,
+                              url: d.url,
+                              hostLabel: d.label,
+                              isDirectFile: d.isDirectStream,
+                            );
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: DramaDownloadPill(
+                            link: parsed,
+                            onTap: _openDownloadLinksSheet,
+                          ),
+                        );
+                      }).toList(),
+                    ),
                   ),
                 ],
                 if (epItems.isNotEmpty) ...[
