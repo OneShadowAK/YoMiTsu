@@ -97,7 +97,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
             ? Uri.parse('https://api.comick.dev/top?type=trending&comic_types=manga&comic_types=manhwa&comic_types=manhua')
             : Uri.parse('https://api.comick.dev/v1.0/search?q=${Uri.encodeQueryComponent(q)}&limit=24');
         final resp = await http
-            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.5.1', 'Accept': 'application/json'})
+            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.5.2', 'Accept': 'application/json'})
             .timeout(const Duration(seconds: 20));
         if (resp.statusCode != 200) throw Exception('ComicK HTTP ${resp.statusCode}');
         final raw = jsonDecode(utf8.decode(resp.bodyBytes));
@@ -145,7 +145,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
                   headers: const {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json',
-                    'User-Agent': 'YoMiTsu/3.5.1',
+                    'User-Agent': 'YoMiTsu/3.5.2',
                   },
                   body: jsonEncode({'query': gql, if (q.isNotEmpty) 'variables': {'search': q}}),
                 )
@@ -194,7 +194,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
             : Uri.parse('https://kitsu.io/api/edge/anime?filter[text]=${Uri.encodeQueryComponent(q)}&page[limit]=20');
         final resp = await http
             .get(uri, headers: const {
-              'User-Agent': 'YoMiTsu/3.5.1',
+              'User-Agent': 'YoMiTsu/3.5.2',
               'Accept': 'application/vnd.api+json',
             })
             .timeout(const Duration(seconds: 20));
@@ -224,7 +224,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
             ? Uri.parse('https://shikimori.io/api/animes?limit=20&order=popularity')
             : Uri.parse('https://shikimori.io/api/animes?search=${Uri.encodeQueryComponent(q)}&limit=20');
         final resp = await http
-            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.5.1'})
+            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.5.2'})
             .timeout(const Duration(seconds: 20));
         if (resp.statusCode != 200) throw Exception('Shikimori HTTP ${resp.statusCode}');
         final list = jsonDecode(utf8.decode(resp.bodyBytes)) as List<dynamic>;
@@ -250,7 +250,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
               ? Uri.parse('https://api.jikan.moe/v4/top/anime?limit=20')
               : Uri.parse('https://api.jikan.moe/v4/anime?q=${Uri.encodeQueryComponent(q)}&limit=20');
           final resp = await http
-              .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.5.1'})
+              .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.5.2'})
               .timeout(const Duration(seconds: 16));
           if (resp.statusCode != 200) throw Exception('Jikan HTTP ${resp.statusCode}');
           final data = jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
@@ -276,7 +276,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
               ? Uri.parse('https://shikimori.io/api/animes?limit=20&order=ranked')
               : Uri.parse('https://shikimori.io/api/animes?search=${Uri.encodeQueryComponent(q)}&limit=20');
           final resp = await http
-              .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.5.1'})
+              .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.5.2'})
               .timeout(const Duration(seconds: 18));
           if (resp.statusCode == 200) {
             final list = jsonDecode(utf8.decode(resp.bodyBytes)) as List<dynamic>;
@@ -306,7 +306,7 @@ class _YoMiTsuTrackerPageState extends State<YoMiTsuTrackerPage> {
             ? Uri.parse('https://openlibrary.org/search.json?q=${Uri.encodeQueryComponent(q.isEmpty ? "fantasy novel" : q)}&limit=18')
             : Uri.parse('https://api.comick.dev/v1.0/search?q=${Uri.encodeQueryComponent(q.isEmpty ? "action" : q)}&limit=18');
         final resp = await http
-            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.5.1'})
+            .get(uri, headers: const {'User-Agent': 'YoMiTsu/3.5.2'})
             .timeout(const Duration(seconds: 18));
         if (resp.statusCode == 200) {
           if (code == 'HC') {

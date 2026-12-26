@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/bridge/yomitsu_bridge.dart';
+import '../../core/config/github_config.dart';
 import '../../core/storage/secure_vault.dart';
 import '../../features/auth/social_auth_service.dart';
 import '../portal/panel_status_notice_card.dart';
@@ -1366,7 +1368,44 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
                 buildCategory('app', 'YoMiTsu (ヨミツ) APP', _appChannels),
                 buildCategory('info', '📜 INFORMATION', _infoChannels),
                 buildCategory('series', '📚 SERIES CHANNELS', _seriesChannels),
-                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 12),
+                  child: InkWell(
+                    key: const Key('discussion_telegram_community_link'),
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => launchUrl(
+                      Uri.parse(GitHubConfig.telegramCommunityUrl),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsetsDirectional.symmetric(horizontal: 10, vertical: 9),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2AABEE).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFF2AABEE).withValues(alpha: 0.45)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.telegram_rounded, color: Color(0xFF2AABEE), size: 18),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'YoMiTsu Community',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Color(0xFFE2E8F0),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          Icon(Icons.open_in_new_rounded, color: Color(0xFF2AABEE), size: 14),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
               ],
             ),
           ),

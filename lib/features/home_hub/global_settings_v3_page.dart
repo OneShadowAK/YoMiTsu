@@ -6,11 +6,14 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/animations/ambient_background_overlay.dart';
 import '../../core/bridge/yomitsu_bridge.dart';
 import '../../core/config/github_config.dart';
+import '../../core/l10n/locale_controller.dart';
 import '../../core/security/security_gatekeeper.dart';
 import '../../core/theme/yomitsu_themes.dart';
+import '../../l10n/app_localizations.dart';
 import '../creator_cms/creator_cms_dashboard.dart';
 import '../downloads/download_queue_service.dart';
 import '../downloads/offline_downloads_page.dart';
+import '../settings/app_language_sheet.dart';
 import '../trackers/trackers_sync_page.dart';
 import '../video_player/shields_panel.dart';
 import '../feedback/github_feedback_reporter_page.dart';
@@ -415,12 +418,15 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
         SecurityGatekeeper.instance,
         AmbientAnimationController.instance,
         DownloadQueueService.instance,
+        LocaleController.instance,
       ]),
       builder: (context, _) {
         final gate = SecurityGatekeeper.instance;
         final anim = AmbientAnimationController.instance;
         final ota = OtaSourcesService.instance;
         final dl = DownloadQueueService.instance;
+        final localeCtrl = LocaleController.instance;
+        final l10n = AppLocalizations.of(context);
 
         final cards = <({String search, Widget widget})>[
           (
@@ -476,10 +482,21 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
             widget: _hudCard(
               icon: Icons.palette_rounded,
               accent: widget.activePalette.primary,
-              title: 'Appearance & ${YoMiTsuPalette.values.length} Themes',
+              title: localeCtrl.resolve('settingsAppearance', l10n?.settingsAppearance ?? 'Appearance & Themes'),
               subtitle:
-                  '${widget.activePalette.label}${widget.amoledEnabled ? ' • AMOLED' : ''}',
+                  '${YoMiTsuPalette.values.length} palettes • ${widget.activePalette.label}${widget.amoledEnabled ? ' • AMOLED' : ''}',
               onTap: _openAppearanceSheet,
+            ),
+          ),
+          (
+            search: 'app language locale translation rtl arabic hindi spanish japanese auto device',
+            widget: _hudCard(
+              tileKey: const Key('settings_app_language_tile'),
+              icon: Icons.language_rounded,
+              accent: const Color(0xFF00E5FF),
+              title: localeCtrl.resolve('settingsAppLanguage', l10n?.settingsAppLanguage ?? 'App Language'),
+              subtitle: '${localeCtrl.currentLabel} • 16 bundled + auto-cache',
+              onTap: () => AppLanguageSheet.show(context),
             ),
           ),
           (
@@ -555,12 +572,26 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
             ),
           ),
           (
+            search: 'community telegram forum chat releases support group invite',
+            widget: _hudCard(
+              tileKey: const Key('settings_telegram_community_tile'),
+              icon: Icons.telegram_rounded,
+              accent: const Color(0xFF2AABEE),
+              title: localeCtrl.resolve('settingsCommunity', l10n?.settingsCommunity ?? 'YoMiTsu Community (Telegram)'),
+              subtitle: 'Releases, Source Health, Support & Discussion',
+              onTap: () => launchUrl(
+                Uri.parse(GitHubConfig.telegramCommunityUrl),
+                mode: LaunchMode.externalApplication,
+              ),
+            ),
+          ),
+          (
             search: 'report bug broken source feature request feedback issue screenshot github',
             widget: _hudCard(
               tileKey: const Key('settings_report_issue_tile'),
               icon: Icons.bug_report_rounded,
               accent: const Color(0xFFF43F5E),
-              title: 'Report Bug / Broken Source / Feature',
+              title: localeCtrl.resolve('settingsReportIssue', l10n?.settingsReportIssue ?? 'Report Bug / Broken Source / Feature'),
               subtitle: 'Attach screenshot & file directly to GitHub Issues',
               onTap: () => Navigator.push(
                 context,
@@ -576,8 +607,8 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
               tileKey: const Key('settings_check_updates_tile'),
               icon: Icons.system_update_rounded,
               accent: const Color(0xFF10B981),
-              title: 'Check for Updates',
-              subtitle: 'YoMiTsu v3.5.1 • In-app OTA updater & changelog',
+              title: localeCtrl.resolve('settingsCheckUpdates', l10n?.settingsCheckUpdates ?? 'Check for Updates'),
+              subtitle: 'YoMiTsu v3.5.2 • In-app OTA updater & changelog',
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(
@@ -592,7 +623,7 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
               tileKey: const Key('settings_about_version_tile'),
               icon: Icons.info_rounded,
               accent: const Color(0xFFFFB300),
-              title: 'YoMiTsu (ヨミツ) v3.5.1',
+              title: 'YoMiTsu (ヨミツ) v3.5.2',
               subtitle: 'OTA v${ota.bundleVersion} • ${ota.sourceCount} sources (${ota.liveCount} live)',
               trailing: IconButton(
                 icon: const Icon(Icons.sync_rounded),

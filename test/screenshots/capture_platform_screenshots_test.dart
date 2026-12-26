@@ -128,7 +128,7 @@ void main() {
 
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({
-      'panel_status_seen_3.5.1_tracker': true,
+      'panel_status_seen_3.5.2_tracker': true,
     });
     await _loadFontsForGoldens();
     YoMiTsuTrackerStore.instance.seedForScreenshots();

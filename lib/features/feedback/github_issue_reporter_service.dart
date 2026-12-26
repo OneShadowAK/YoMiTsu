@@ -85,7 +85,7 @@ class GitHubIssueReporterService {
       final info = await PackageInfo.fromPlatform();
       if (info.version.isNotEmpty) return info.version;
     } catch (_) {}
-    return '3.5.1';
+    return '3.5.2';
   }
 
   static Future<String?> loadConfiguredToken() async {
@@ -150,7 +150,7 @@ class GitHubIssueReporterService {
     }
 
     if (includeDiagnostics) {
-      final ver = appVersion ?? '3.5.1';
+      final ver = appVersion ?? '3.5.2';
       final os = platformName ?? Platform.operatingSystem;
       buf
         ..writeln()
@@ -206,7 +206,7 @@ class GitHubIssueReporterService {
             HttpHeaders.authorizationHeader: 'Bearer $token',
             HttpHeaders.acceptHeader: 'application/vnd.github+json',
             HttpHeaders.contentTypeHeader: 'application/json',
-            HttpHeaders.userAgentHeader: 'YoMiTsu-IssueReporter/3.5.1',
+            HttpHeaders.userAgentHeader: 'YoMiTsu-IssueReporter/3.5.2',
           },
           body: jsonEncode({
             'message': 'chore(issues): attach screenshot $safeName',

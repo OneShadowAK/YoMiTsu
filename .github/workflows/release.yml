@@ -483,3 +483,33 @@ jobs:
         run: |
           python3 scripts/notify_discord.py --mode release --tag "$RELEASE_TAG"
           python3 scripts/notify_discord.py --mode changelog
+
+  notify-telegram:
+    name: Notify Telegram (# Releases & Changelogs)
+    runs-on: ubuntu-latest
+    needs: [publish-release]
+    if: ${{ !inputs.apple_only && needs.publish-release.result == 'success' }}
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Resolve target release tag
+        id: tag
+        run: |
+          if [ -n "${{ inputs.target_tag }}" ]; then
+            TAG="${{ inputs.target_tag }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="$(git describe --tags --abbrev=0)"
+          fi
+          echo "name=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Broadcast release to Telegram forum topic
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          RELEASE_TAG: ${{ steps.tag.outputs.name }}
+        run: python3 scripts/notify_telegram.py --tag "$RELEASE_TAG" --repo "${{ github.repository }}"

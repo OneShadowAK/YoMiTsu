@@ -1,0 +1,35 @@
+{
+  "chat_id": "-1005685072238",
+  "chat_title": "YoMiTsu Community",
+  "bot_username": "YoMiTsuAppBot",
+  "is_forum": true,
+  "general_thread_id": 1,
+  "invite_link": "https://t.me/+ayCxpz7ovjQ0NWRl",
+  "topics": {
+    "releases": {
+      "name": "Releases & Changelogs",
+      "icon_color": 7322096,
+      "message_thread_id": 9
+    },
+    "source_health": {
+      "name": "Source Health & Requests",
+      "icon_color": 9367192,
+      "message_thread_id": 11
+    },
+    "support": {
+      "name": "Support & Bug Reports",
+      "icon_color": 16478047,
+      "message_thread_id": 13
+    },
+    "donghua_novels": {
+      "name": "Donghua & Novels",
+      "icon_color": 16766590,
+      "message_thread_id": 15
+    },
+    "comics_drama": {
+      "name": "Comics & Drama",
+      "icon_color": 13338331,
+      "message_thread_id": 17
+    }
+  }
+}

@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/config/github_config.dart';
+import '../../l10n/app_localizations.dart';
 import '../feedback/github_feedback_reporter_page.dart';
 import '../feedback/github_issue_reporter_service.dart';
 
@@ -228,7 +231,7 @@ class PanelStatusNoticeCard extends StatelessWidget {
   final VoidCallback onDismiss;
   final VoidCallback? onReportIssue;
 
-  static const String _fallbackVersion = '3.5.1';
+  static const String _fallbackVersion = '3.5.2';
 
   static String prefsKey(String appVersion, YoMiTsuPanelId panel) =>
       'panel_status_seen_${appVersion}_${panel.id}';
@@ -493,25 +496,33 @@ class PanelStatusNoticeCard extends StatelessWidget {
                     if (onReportIssue != null)
                       TextButton.icon(
                         onPressed: onReportIssue,
-                        icon: const Icon(Icons.bug_report_outlined, size: 17, color: Color(0xFFF87171)),
-                        label: const Text(
-                          'Report Issue',
-                          style: TextStyle(color: Color(0xFFFCA5A5), fontWeight: FontWeight.w700),
+                        icon: const Icon(Icons.bug_report_outlined, size: 16, color: Color(0xFFF87171)),
+                        label: Text(
+                          AppLocalizations.of(context)?.actionReportIssue ?? 'Report Issue',
+                          style: const TextStyle(color: Color(0xFFFCA5A5), fontWeight: FontWeight.w700, fontSize: 12),
                         ),
                       ),
+                    IconButton(
+                      tooltip: 'YoMiTsu Community (Telegram)',
+                      icon: const Icon(Icons.telegram_rounded, size: 20, color: Color(0xFF2AABEE)),
+                      onPressed: () => launchUrl(
+                        Uri.parse(GitHubConfig.telegramCommunityUrl),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    ),
                     const Spacer(),
                     FilledButton.icon(
                       key: Key('panel_status_got_it_${panel.id}'),
                       style: FilledButton.styleFrom(
                         backgroundColor: panel.accent,
                         foregroundColor: const Color(0xFF0A0D14),
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                        padding: const EdgeInsetsDirectional.symmetric(horizontal: 18, vertical: 10),
                       ),
                       onPressed: onDismiss,
                       icon: const Icon(Icons.done_rounded, size: 18),
-                      label: const Text(
-                        'Got It',
-                        style: TextStyle(fontWeight: FontWeight.w900),
+                      label: Text(
+                        AppLocalizations.of(context)?.actionGotIt ?? 'Got It',
+                        style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
                     ),
                   ],

@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.5.2] - 2026-12-26
+
+### Added & Improved
+- **Telegram Community Forum Topics & Automated Release Broadcaster:** Added `scripts/setup_telegram_community.py` (created & pinned 5 forum topics in **YoMiTsu Community** `-1005685072238`: *Releases & Changelogs*, *Source Health & Requests*, *Support & Bug Reports*, *Donghua & Novels*, *Comics & Drama* plus `# General`), exported permanent invite link `https://t.me/+ayCxpz7ovjQ0NWRl`, saved thread IDs in `config/telegram_topics.json`, wired `scripts/notify_telegram.py` into GitHub Actions `release.yml`, and linked YoMiTsu Community across Settings, Discussion sidebar, `PanelStatusNoticeCard`, and READMEs.
+- **Device-Aware `App Language` Selector (`flutter_localizations` + 16 `.arb` Locales + Auto-Cache):** Configured `l10n.yaml` + `generate: true` with 16 localized `.arb` files (`en`, `hi`, `id`, `es`, `pt`, `ru`, `ar`, `zh`, `ja`, `ko`, `fr`, `de`, `tr`, `vi`, `th`, `bn`), RTL layout support (`EdgeInsetsDirectional`), reactive `LocaleController` (`Follow Device Language (Auto)` + instant zero-restart switching), `DynamicUiLocaleCache` for unbundled device locales, and the **Settings → App Language** bottom sheet.
+- **Version Polish:** Bumped app metadata, `altstore-source.json`, and repository badges to **`v3.5.2`** (`3.5.2+17`).
+
 ## [3.5.1] - 2026-12-26
 
 ### Added & Improved

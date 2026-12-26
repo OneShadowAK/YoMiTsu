@@ -55,7 +55,7 @@ class OtaSourcesService {
   final Map<String, SourceTelemetrySnapshot> _telemetryById = {};
   List<Map<String, dynamic>> _sources = const [];
   List<Map<String, dynamic>> get sources => _sources;
-  String bundleVersion = '3.5.1';
+  String bundleVersion = '3.5.2';
   String generatedAt = 'bundled';
   int sourceCount = 0;
   int liveCount = 0;

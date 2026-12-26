@@ -47,7 +47,7 @@ class _GitHubFeedbackReporterPageState
   bool _includeDiagnostics = true;
   bool _showTokenField = false;
   bool _submitting = false;
-  String _version = '3.5.1';
+  String _version = '3.5.2';
   XFile? _screenshot;
   List<int>? _screenshotBytes;
   IssueSubmissionResult? _lastResult;
