@@ -397,6 +397,25 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
         novel.mediaType == MediaType.drama ||
         novel.mediaType == MediaType.video;
 
+    final lastHist = widget.viewModel.history
+        .where((h) =>
+            h.seriesKey == novel.bookId ||
+            h.displaySeriesTitle.toLowerCase() == enTitle.toLowerCase())
+        .firstOrNull;
+    final resumeChapter = lastHist != null
+        ? _chapters
+            .where((c) => c.targetUrl == lastHist.itemUrl)
+            .firstOrNull ?? nextUnread
+        : nextUnread;
+    final resumeLabel = (() {
+      final rawTitle = lastHist?.displayItemTitle ?? resumeChapter.chapterTitle;
+      final numM = RegExp(r'(\d+(?:\.\d+)?)').firstMatch(rawTitle);
+      final tag = numM != null
+          ? '${isVideo ? 'Ep.' : 'Ch.'} ${numM.group(1)}'
+          : (rawTitle.length > 10 ? rawTitle.substring(0, 10) : rawTitle);
+      return isVideo ? 'Watch • $tag' : 'Continue • $tag';
+    })();
+
     return KotatsuDetailScaffold(
       title: enTitle,
       subtitle: hasDiffOrig ? origTitle : null,
@@ -491,12 +510,10 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
           await _load();
         }
       },
-      primaryCtaLabel: _chapters.isNotEmpty
-          ? (isVideo ? 'Watch · ${nextUnread.chapterTitle.length > 10 ? "Next" : nextUnread.chapterTitle}' : 'Continue')
-          : 'Check Now',
+      primaryCtaLabel: _chapters.isNotEmpty ? resumeLabel : 'Check Now',
       onPrimaryCta: () {
         if (_chapters.isNotEmpty) {
-          _openRelease(novel, nextUnread, enTitle);
+          _openRelease(novel, resumeChapter, enTitle);
         } else {
           widget.viewModel.checkSingleNovel(novel.id).then((_) => _load());
         }

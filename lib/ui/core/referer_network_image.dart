@@ -190,24 +190,27 @@ class StyledCoverFallback extends StatelessWidget {
         ),
       ),
       alignment: Alignment.center,
-      padding: EdgeInsets.all(compact ? 4 : 10),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white70, size: compact ? 18 : 28),
-          if (!compact) ...[
-            const SizedBox(height: 6),
-            Text(
-              initial,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 28,
-                fontWeight: FontWeight.w900,
+      padding: EdgeInsets.all(compact ? 4 : 8),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: Colors.white70, size: compact ? 18 : 28),
+            if (!compact) ...[
+              const SizedBox(height: 6),
+              Text(
+                initial,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

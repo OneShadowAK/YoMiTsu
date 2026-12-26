@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../domain/models/chapter_release.dart';
 import '../../domain/models/media_type.dart';
 import '../../domain/models/novel.dart';
+import '../../ui/core/chapter_number_parser.dart';
 import '../../ui/core/referer_network_image.dart';
 import '../../ui/core/yomitsu_toast.dart';
 import '../../ui/features/tracker/view_models/tracker_view_model.dart';
-import '../../ui/features/tracker/views/history_tab.dart';
 import '../../ui/features/tracker/views/series_detail_page.dart';
 
 /// Main Panel **Updates** feed aggregating newly published chapters & episodes
@@ -22,10 +24,38 @@ class UpdatesPage extends StatefulWidget {
 }
 
 class _UpdatesPageState extends State<UpdatesPage> {
+  static const String _kSeenUpdatesPref = 'v354_updates_seen_keys';
   final _qidianUrlCtrl = TextEditingController();
   MediaType? _filter;
   bool _refreshing = false;
   bool _addingQidian = false;
+  Set<String> _seenReleaseKeys = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSeenKeys();
+  }
+
+  Future<void> _loadSeenKeys() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList(_kSeenUpdatesPref) ?? const [];
+      if (mounted) setState(() => _seenReleaseKeys = list.toSet());
+    } catch (_) {}
+  }
+
+  Future<void> _markSeriesSeen(String key) async {
+    if (_seenReleaseKeys.contains(key)) return;
+    setState(() => _seenReleaseKeys = {..._seenReleaseKeys, key});
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_kSeenUpdatesPref, _seenReleaseKeys.toList());
+    } catch (_) {}
+  }
+
+  String _releaseSeenKey(ChapterRelease r) =>
+      '${r.novelId}:${(r.chapterId != null && r.chapterId!.isNotEmpty) ? r.chapterId : r.bestChapterTitle}';
 
   static const _filters = <({String label, MediaType? type})>[
     (label: 'All', type: null),
@@ -95,11 +125,29 @@ class _UpdatesPageState extends State<UpdatesPage> {
                 n.bookId == '1040765595')
             .toList();
 
-        final items = widget.viewModel.releases.where((r) {
-          if (_filter == null) return true;
+        // Deduplicate: collapse multiple drops per title into ONE series card
+        // showing only the latest released chapter/episode.
+        final latestByNovel = <int, ({ChapterRelease release, int count})>{};
+        for (final r in widget.viewModel.releases) {
           final n = novelsById[r.novelId];
-          return n?.mediaType == _filter;
-        }).toList();
+          if (_filter != null && n?.mediaType != _filter) continue;
+          final prev = latestByNovel[r.novelId];
+          if (prev == null) {
+            latestByNovel[r.novelId] = (release: r, count: 1);
+          } else {
+            final cmpDt = r.detectedAt.compareTo(prev.release.detectedAt);
+            final newer = cmpDt != 0
+                ? cmpDt > 0
+                : (ChapterNumberParser.parse(r.bestChapterTitle) ?? -1) >
+                    (ChapterNumberParser.parse(prev.release.bestChapterTitle) ?? -1);
+            latestByNovel[r.novelId] = (
+              release: newer ? r : prev.release,
+              count: prev.count + 1,
+            );
+          }
+        }
+        final items = latestByNovel.values.toList()
+          ..sort((a, b) => b.release.detectedAt.compareTo(a.release.detectedAt));
 
         return RefreshIndicator(
           onRefresh: _refreshAll,
@@ -246,21 +294,38 @@ class _UpdatesPageState extends State<UpdatesPage> {
                   ),
                 )
               else
-                ...items.map((r) {
+                ...items.map((entry) {
+                  final r = entry.release;
+                  final dropCount = entry.count;
                   final novel = novelsById[r.novelId];
-                  final isUnread = r.status.name != 'completed';
+                  final seenKey = _releaseSeenKey(r);
+                  final isNew = r.status.name != 'completed' &&
+                      !_seenReleaseKeys.contains(seenKey);
                   return Container(
+                    key: Key('updates_series_card_${r.novelId}'),
                     margin: const EdgeInsetsDirectional.only(bottom: 10),
                     decoration: BoxDecoration(
                       color: const Color(0xFF141824),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: isUnread
-                            ? const Color(0xFF00E5FF).withValues(alpha: 0.35)
+                        color: isNew
+                            ? const Color(0xFF00E5FF).withValues(alpha: 0.55)
                             : Colors.white10,
                       ),
+                      boxShadow: isNew
+                          ? [
+                              BoxShadow(
+                                color: const Color(0xFF00E5FF).withValues(alpha: 0.14),
+                                blurRadius: 12,
+                              ),
+                            ]
+                          : null,
                     ),
-                    child: ListTile(
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(16),
+                      clipBehavior: Clip.antiAlias,
+                      child: ListTile(
                       contentPadding: const EdgeInsetsDirectional.symmetric(
                           horizontal: 12, vertical: 6),
                       leading: ClipRRect(
@@ -271,22 +336,14 @@ class _UpdatesPageState extends State<UpdatesPage> {
                           child: RefererAwareNetworkImage(
                             url: novel?.coverUrl,
                             sourceUrl: novel?.sourceUrl,
+                            width: 44,
+                            height: 60,
                             fit: BoxFit.cover,
                           ),
                         ),
                       ),
                       title: Row(
                         children: [
-                          if (isUnread)
-                            Container(
-                              width: 7,
-                              height: 7,
-                              margin: const EdgeInsetsDirectional.only(end: 6),
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF00E5FF),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
                           Expanded(
                             child: Text(
                               novel?.displayName ?? 'Series',
@@ -298,10 +355,41 @@ class _UpdatesPageState extends State<UpdatesPage> {
                               ),
                             ),
                           ),
+                          if (isNew) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              key: Key('updates_new_badge_${r.novelId}'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF00E5FF), Color(0xFF3B82F6)],
+                                ),
+                                borderRadius: BorderRadius.circular(999),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
+                                    blurRadius: 8,
+                                  ),
+                                ],
+                              ),
+                              child: const Text(
+                                'NEW',
+                                style: TextStyle(
+                                  color: Colors.black,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                       subtitle: Text(
-                        '${r.bestChapterTitle}\n${novel?.platformBadge ?? 'Tracked'} • ${r.detectedAt.split('T').first}',
+                        'Latest: ${r.bestChapterTitle}${dropCount > 1 ? ' (+${dropCount - 1} more)' : ''}\n${novel?.platformBadge ?? 'Tracked'} • ${r.detectedAt.split('T').first}',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 11.5, color: Colors.white70),
@@ -309,20 +397,17 @@ class _UpdatesPageState extends State<UpdatesPage> {
                       isThreeLine: true,
                       onTap: () {
                         if (novel == null) return;
-                        openInBuiltInViewer(
-                          context: context,
-                          viewModel: widget.viewModel,
-                          mediaType: novel.mediaType,
-                          seriesKey: novel.bookId,
-                          sourceId: novel.providerType.name,
-                          seriesTitle: novel.displayName,
-                          coverUrl: novel.coverUrl,
-                          seriesUrl: novel.sourceUrl,
-                          itemTitle: r.bestChapterTitle,
-                          itemUrl: r.targetUrl,
-                          chapterId: r.chapterId,
+                        _markSeriesSeen(seenKey);
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => SeriesDetailPage(
+                              novelId: novel.id,
+                              viewModel: widget.viewModel,
+                            ),
+                          ),
                         );
                       },
+                    ),
                     ),
                   );
                 }),

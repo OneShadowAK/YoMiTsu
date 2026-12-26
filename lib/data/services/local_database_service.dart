@@ -995,7 +995,12 @@ class LocalDatabaseService {
       if (cleanText(data.statusText) != null) {
         novelUpdates['status_text'] = cleanText(data.statusText);
       }
-      if (data.chapterCount != null) novelUpdates['chapter_count'] = data.chapterCount;
+      final resolvedChapterCount = (data.chapterCount != null && data.chapterCount! > 0)
+          ? data.chapterCount
+          : (candidates.isNotEmpty ? candidates.length : null);
+      if (resolvedChapterCount != null) {
+        novelUpdates['chapter_count'] = resolvedChapterCount;
+      }
       if (cleanText(data.sourceUpdatedAt) != null) {
         novelUpdates['source_updated_at'] = cleanText(data.sourceUpdatedAt);
       }

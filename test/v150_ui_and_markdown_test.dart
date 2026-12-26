@@ -214,7 +214,7 @@ void main() {
         expect(find.text('Cards'), findsOneWidget);
         expect(find.text('Grid'), findsOneWidget);
         expect(find.text('Compact'), findsOneWidget);
-        expect(find.text('Read'), findsOneWidget);
+        expect(find.text('Details'), findsOneWidget);
         expect(find.text('64%'), findsOneWidget);
 
         // Switch to Grid mode.

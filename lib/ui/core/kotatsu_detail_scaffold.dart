@@ -84,7 +84,6 @@ class KotatsuDetailScaffold extends StatefulWidget {
 
 class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
   final ScrollController _scrollCtrl = ScrollController();
-  final GlobalKey _chaptersKey = GlobalKey();
   bool _descExpanded = false;
   double? _userRating;
   bool _sheetGridMode = true;
@@ -586,7 +585,7 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                               ? (completedCount > 0
                                   ? '$completedCount of $total'
                                   : '$total available')
-                              : 'Pending check',
+                              : 'No $unitNoun loaded yet',
                         ),
                         const SizedBox(height: 4),
                         Row(
@@ -777,27 +776,14 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                         },
                       ),
                     ),
-                  const SizedBox(height: 22),
-                  // Embedded Chapter/Episode Toolbar + List
-                  Container(
-                    key: _chaptersKey,
-                    child: ChapterEpisodeListView(
-                      items: widget.chapters,
-                      mediaType: widget.mediaType,
-                      fallbackCoverUrl: widget.coverUrl,
-                      sourceUrl: widget.sourceUrl,
-                      onItemTap: widget.onChapterTap,
-                      onToggleComplete: widget.onToggleComplete,
-                      prefKeyPrefix: widget.prefKeyPrefix,
-                    ),
-                  ),
+                  const SizedBox(height: 12),
                 ],
               ),
             ),
           ),
         ],
       ),
-      // Kotatsu-style Docked Bottom Bar (`List | Grid | Bookmark | Continue · <next> ▼`)
+      // Floating bottom-up Chapter/Episode banner & expandable sheet only (no duplicate body grid).
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
@@ -827,6 +813,30 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                 },
                 icon: const Icon(Icons.grid_view_outlined),
               ),
+              if (total > 0)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(999),
+                    onTap: () => _openKotatsuChapterSheet(unitNoun),
+                    child: Container(
+                      key: const Key('floating_chapter_sheet_chip'),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '$total',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white70,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               IconButton(
                 tooltip: 'Comments',
                 onPressed: () => SeriesCommentsSheet.show(
@@ -850,10 +860,11 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
               ),
               const SizedBox(width: 4),
               IconButton.filledTonal(
+                key: const Key('expand_floating_chapters_btn'),
                 visualDensity: VisualDensity.compact,
                 tooltip: 'Expand $unitNoun sheet',
                 onPressed: () => _openKotatsuChapterSheet(unitNoun),
-                icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                icon: const Icon(Icons.keyboard_arrow_up_rounded),
               ),
             ],
           ),

@@ -19,7 +19,7 @@ import '../providers/mangadex_provider.dart';
 import '../qidian_parser.dart';
 import 'source_registry.dart';
 
-enum CatalogSort { popular, latest }
+enum CatalogSort { popular, latest, oldest }
 
 @immutable
 class NovelChapterContent {
@@ -702,14 +702,18 @@ class CatalogService {
           'offset': '$offset',
           'limit': '24',
           if (cleanQ.isNotEmpty) 'search': cleanQ,
-          'order': sort == CatalogSort.latest ? 'update' : 'popular',
+          'order': sort == CatalogSort.popular ? 'popular' : 'update',
+          if (sort == CatalogSort.oldest) 'dir': 'asc',
         };
         final uri = Uri.https('api.asurascans.com', '/api/series', params);
         final resp = await _client
             .get(uri, headers: _headersFor('https://asurascans.com/'))
             .timeout(const Duration(seconds: 15));
         if (resp.statusCode == 200) {
-          final entries = parseAsuraScansApiList(resp.body);
+          var entries = parseAsuraScansApiList(resp.body);
+          if (sort == CatalogSort.oldest && entries.length > 1) {
+            entries = entries.reversed.toList();
+          }
           return CatalogResult(
             entries: entries,
             hasMore: entries.length >= 20,
@@ -732,7 +736,16 @@ class CatalogService {
             .get(uri, headers: _headersFor('https://flamecomics.xyz/'))
             .timeout(const Duration(seconds: 15));
         if (resp.statusCode == 200) {
-          final all = parseFlameComicsApiList(resp.body, query: cleanQ);
+          final all = List<CatalogEntry>.from(
+            parseFlameComicsApiList(resp.body, query: cleanQ),
+          );
+          if (sort == CatalogSort.latest) {
+            all.sort((a, b) => (int.tryParse(b.canonicalId.split(':').last) ?? 0)
+                .compareTo(int.tryParse(a.canonicalId.split(':').last) ?? 0));
+          } else if (sort == CatalogSort.oldest) {
+            all.sort((a, b) => (int.tryParse(a.canonicalId.split(':').last) ?? 0)
+                .compareTo(int.tryParse(b.canonicalId.split(':').last) ?? 0));
+          }
           final start = (page - 1) * 24;
           final paged = start < all.length
               ? all.sublist(start, (start + 24).clamp(0, all.length))
@@ -803,8 +816,17 @@ class CatalogService {
 
       // 4. Dedicated MangaDex / AniList / Dailymotion / YouTube APIs
       if (source.id == 'mangadex') {
-        final entries = await _mangadex.searchCatalog(query: cleanQ);
-        return CatalogResult(entries: entries, page: page, sourceUrl: source.browseUrl);
+        final entries = await _mangadex.searchCatalog(
+          query: cleanQ,
+          orderBy: sort.name,
+          page: page,
+        );
+        return CatalogResult(
+          entries: entries,
+          hasMore: entries.length >= 18,
+          page: page,
+          sourceUrl: source.browseUrl,
+        );
       }
       if (source.id == 'anilist_donghua' || source.id == 'anilist_anime') {
         final paged = await _anilist.searchCatalogPaged(
@@ -939,14 +961,21 @@ class CatalogService {
       // 5. Paginated HTML catalog fetching for QuickNovel / Kotatsu / AnimeStream sites
       var template = (cleanQ.isNotEmpty && source.searchUrlTemplate != null)
           ? source.searchUrlTemplate!
-          : (sort == CatalogSort.latest && source.latestUrl != null
+          : ((sort == CatalogSort.latest || sort == CatalogSort.oldest) &&
+                  source.latestUrl != null
               ? source.latestUrl!
               : source.browseUrl);
-      // Ensure Popular/Latest toggle actually updates AnimeStream query order
+      // Pass real website sort parameters for Popular / Latest / Oldest.
+      if (cleanQ.isEmpty && source.engine == 'weebcentral') {
+        template = template.replaceAll(
+          RegExp(r'order=(Ascending|Descending)'),
+          sort == CatalogSort.oldest ? 'order=Ascending' : 'order=Descending',
+        );
+      }
       if (cleanQ.isEmpty && source.engine == 'animestream' && template.contains('order=')) {
-        template = sort == CatalogSort.latest
-            ? template.replaceAll(RegExp(r'order=\w+'), 'order=update')
-            : template.replaceAll(RegExp(r'order=\w+'), 'order=popular');
+        template = sort == CatalogSort.popular
+            ? template.replaceAll(RegExp(r'order=\w+'), 'order=popular')
+            : template.replaceAll(RegExp(r'order=\w+'), 'order=update');
       }
       final targetUrl = _formatPageUrl(template, page, query: cleanQ);
       final uri = Uri.parse(targetUrl);
@@ -1042,6 +1071,28 @@ class CatalogService {
               : parseGenericHtmlCatalog(htmlBody, targetUrl, source);
       }
       final availableGenres = extractSourceGenresFromHtml(htmlBody);
+      // Deterministic Oldest fallback when source omits native ascending sort params.
+      if (cleanQ.isEmpty &&
+          sort == CatalogSort.oldest &&
+          source.engine != 'weebcentral' &&
+          entries.length > 1) {
+        final hasChNums = entries.any(
+          (e) => RegExp(r'\d+').hasMatch(e.subtitle ?? ''),
+        );
+        if (hasChNums) {
+          entries.sort((a, b) {
+            final na = double.tryParse(
+                    RegExp(r'(\d+(?:\.\d+)?)').firstMatch(a.subtitle ?? '')?.group(1) ?? '') ??
+                double.infinity;
+            final nb = double.tryParse(
+                    RegExp(r'(\d+(?:\.\d+)?)').firstMatch(b.subtitle ?? '')?.group(1) ?? '') ??
+                double.infinity;
+            return na.compareTo(nb);
+          });
+        } else {
+          entries = entries.reversed.toList();
+        }
+      }
 
       if (entries.isEmpty && source.id == 'qidian') {
         final regex = RegExp(r'/book/(\d{6,})');

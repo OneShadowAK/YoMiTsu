@@ -250,6 +250,10 @@ class _SourceCatalogPageState extends State<SourceCatalogPage> {
                               value: CatalogSort.latest,
                               label: Text('Latest'),
                             ),
+                            ButtonSegment(
+                              value: CatalogSort.oldest,
+                              label: Text('Oldest'),
+                            ),
                           ],
                           selected: {_sort},
                           onSelectionChanged: (sel) {
@@ -696,7 +700,28 @@ class _CatalogSeriesDetailPageState extends State<CatalogSeriesDetailPage> {
           );
         }
 
-        final firstToPlay = rawChapters.isNotEmpty ? rawChapters.last : null;
+        final lastHist = widget.viewModel.history
+            .where((h) =>
+                h.seriesKey == widget.entry.canonicalId ||
+                h.displaySeriesTitle.toLowerCase() == title.toLowerCase())
+            .firstOrNull;
+        final matchedHistCh = lastHist != null
+            ? rawChapters.where((c) => c.url == lastHist.itemUrl).firstOrNull
+            : null;
+        final firstToPlay = matchedHistCh ??
+            (rawChapters.isNotEmpty ? rawChapters.last : null);
+        final ctaLabel = (() {
+          if (firstToPlay == null) {
+            return 'No ${_isVideo ? 'episodes' : 'chapters'}';
+          }
+          final rawNum = RegExp(r'(\d+(?:\.\d+)?)')
+              .firstMatch(lastHist?.displayItemTitle ?? firstToPlay.title)
+              ?.group(1);
+          final badge = rawNum != null
+              ? '${_isVideo ? 'Ep.' : 'Ch.'} $rawNum'
+              : items.last.badgeLabel;
+          return _isVideo ? 'Watch • $badge' : 'Continue • $badge';
+        })();
         return KotatsuDetailScaffold(
           title: title,
           sourceLabel: widget.source.name,
@@ -741,9 +766,7 @@ class _CatalogSeriesDetailPageState extends State<CatalogSeriesDetailPage> {
             );
             _openChapter(found, rawChapters);
           },
-          primaryCtaLabel: firstToPlay != null
-              ? (_isVideo ? 'Watch · ${items.last.badgeLabel}' : 'Continue · ${items.last.badgeLabel}')
-              : 'No ${_isVideo ? 'episodes' : 'chapters'}',
+          primaryCtaLabel: ctaLabel,
           onPrimaryCta: () {
             if (firstToPlay != null) _openChapter(firstToPlay, rawChapters);
           },
