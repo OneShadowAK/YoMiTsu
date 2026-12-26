@@ -18,6 +18,13 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "3.5.4",
+          "date": "2026-12-26",
+          "localizedDescription": "YoMiTsu v3.5.4 — Kotatsu-grade Comic Reader (persistent HUD, Loading.../% pills, Network error card, zero-gap stitching, 5-ch lookahead, auto-compressing temp cache, Quality Enhancer), per-panel default History + Detail-first navigation, floating-only chapter sheet, Pending Check fix, Oldest/Latest comic sort, deduplicated Updates feed with NEW badges, Fluxer-powered yomitsu-discussion, and one-tap Google/GitHub Sign-In + Discord-style profile.",
+          "downloadURL": "https://github.com/YoMitsuApp/YoMiTsu/releases/download/v3.5.4/yomitsu-ios-unsigned.ipa",
+          "size": 0
+        },
+        {
           "version": "3.5.3",
           "date": "2026-12-26",
           "localizedDescription": "YoMiTsu v3.5.3 — History deduplication (1 card per series), Kotatsu-Redo native Android per-app languages (28 locales), smooth Comic reader jump/preload fixes, Main Panel Updates feed + Qidian inspector, Fluxer-style standalone YoMiTsu Discussion (yomitsu-discussion), startup Update card + header icon, and 12-hour Telegram Source Health monitor.",

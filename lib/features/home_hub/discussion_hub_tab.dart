@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,7 +7,10 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/bridge/yomitsu_bridge.dart';
 import '../../core/config/github_config.dart';
 import '../../core/storage/secure_vault.dart';
+import '../../features/auth/discord_profile_card_sheet.dart';
 import '../../features/auth/social_auth_service.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'dart:io';
 import '../portal/panel_status_notice_card.dart';
 import '../../ui/core/yomitsu_toast.dart';
 
@@ -223,7 +225,6 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
   String? _customGroupName;
   bool _customGroupPrivate = false;
   int _unreadReplies = 2;
-  String? _identityKey;
 
   List<DiscussionMessage> _messages = const [
     DiscussionMessage(
@@ -382,7 +383,6 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
     if (!mounted) return;
     setState(() {
       if (savedName != null && savedName.isNotEmpty) _nickname = savedName;
-      _identityKey = idKey;
       if (rawMsgs != null) {
         try {
           final parsed = (jsonDecode(rawMsgs) as List<dynamic>)
@@ -505,366 +505,19 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
   }
 
   Future<void> _openSocialAuthSheet() async {
-    final auth = SocialAuthService.instance;
-    await auth.ensureLoaded();
+    await SocialAuthService.instance.ensureLoaded();
     if (!mounted) return;
-    final discordClientCtrl = TextEditingController(text: await auth.getDiscordClientId());
-    final discordUserCtrl = TextEditingController();
-    final googleClientCtrl = TextEditingController(text: await auth.getGoogleClientId());
-    final googleNameCtrl = TextEditingController();
-    final googleEmailCtrl = TextEditingController();
-    final tgUserCtrl = TextEditingController();
-    final tgTokenCtrl = TextEditingController();
-    if (!mounted) return;
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: const Color(0xFF161923),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => ListenableBuilder(
-        listenable: auth,
-        builder: (_, _) => SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              18,
-              0,
-              18,
-              18 + MediaQuery.of(ctx).viewInsets.bottom,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Sign In to YoMiTsu Community',
-                    style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Persists across Discussion, Series Comments, Wiki & Reply Alerts.',
-                    style: TextStyle(color: Colors.white60, fontSize: 12),
-                  ),
-                  if (auth.profile != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1F2433),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: Color(auth.profile!.provider.argb).withValues(alpha: 0.6)),
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: Color(auth.profile!.provider.argb),
-                            child: Text(
-                              auth.profile!.displayName.characters.first.toUpperCase(),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  auth.profile!.displayName,
-                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
-                                ),
-                                Text(
-                                  '${auth.profile!.provider.label}${auth.profile!.handle != null ? ' • ${auth.profile!.handle}' : ''}',
-                                  style: const TextStyle(color: Colors.white60, fontSize: 11.5),
-                                ),
-                              ],
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () async {
-                              await auth.signOut();
-                              if (mounted) {
-                                YoMiTsuToast.show(context, 'Signed out', kind: YoMiTsuToastKind.info);
-                              }
-                            },
-                            child: const Text('Sign out'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  // Discord OAuth2
-                  ExpansionTile(
-                    initiallyExpanded: true,
-                    tilePadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.discord_rounded, color: Color(0xFF5865F2)),
-                    title: const Text('Discord OAuth2', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                    subtitle: const Text('Loopback browser OAuth or instant handle link', style: TextStyle(color: Colors.white54, fontSize: 11)),
-                    children: [
-                      TextField(
-                        controller: discordUserCtrl,
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          labelText: 'Discord Username (instant link)',
-                          hintText: 'e.g. shadowknight',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: discordClientCtrl,
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          labelText: 'Optional Discord OAuth Client ID (real browser login)',
-                          hintText: 'Uses loopback http://127.0.0.1 callback',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF5865F2)),
-                          onPressed: auth.isBusy
-                              ? null
-                              : () async {
-                                  final res = await auth.signInWithDiscord(
-                                    customClientId: discordClientCtrl.text,
-                                    fallbackUsername: discordUserCtrl.text,
-                                  );
-                                  if (!mounted) return;
-                                  if (res.ok) {
-                                    if (ctx.mounted) Navigator.pop(ctx);
-                                    YoMiTsuToast.show(
-                                      context,
-                                      'Signed in via Discord',
-                                      subtitle: 'Welcome back, ${res.profile!.displayName}!',
-                                      kind: YoMiTsuToastKind.success,
-                                    );
-                                    setState(() {});
-                                  } else {
-                                    YoMiTsuToast.show(
-                                      context,
-                                      res.error ?? 'Discord login failed',
-                                      kind: YoMiTsuToastKind.error,
-                                    );
-                                  }
-                                },
-                          icon: auth.isBusy
-                              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : const Icon(Icons.login_rounded, size: 18),
-                          label: const Text('Continue with Discord'),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
-                  // Google OAuth2
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.g_mobiledata_rounded, color: Color(0xFF4285F4), size: 30),
-                    title: const Text('Google Sign-In', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                    subtitle: const Text('OAuth2 Client ID flow or verified profile link', style: TextStyle(color: Colors.white54, fontSize: 11)),
-                    children: [
-                      TextField(
-                        controller: googleNameCtrl,
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          labelText: 'Display Name',
-                          hintText: 'e.g. Amit',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: googleEmailCtrl,
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          labelText: 'Google Email',
-                          hintText: 'name@gmail.com',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: googleClientCtrl,
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          labelText: 'Optional Google OAuth Client ID',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4285F4)),
-                          onPressed: auth.isBusy
-                              ? null
-                              : () async {
-                                  final res = await auth.signInWithGoogle(
-                                    customClientId: googleClientCtrl.text,
-                                    fallbackDisplayName: googleNameCtrl.text,
-                                    fallbackEmail: googleEmailCtrl.text,
-                                  );
-                                  if (!mounted) return;
-                                  if (res.ok) {
-                                    if (ctx.mounted) Navigator.pop(ctx);
-                                    YoMiTsuToast.show(
-                                      context,
-                                      'Signed in via Google',
-                                      subtitle: 'Profile linked as ${res.profile!.displayName}',
-                                      kind: YoMiTsuToastKind.success,
-                                    );
-                                    setState(() {});
-                                  } else {
-                                    YoMiTsuToast.show(
-                                      context,
-                                      res.error ?? 'Google sign-in failed',
-                                      kind: YoMiTsuToastKind.error,
-                                    );
-                                  }
-                                },
-                          icon: const Icon(Icons.login_rounded, size: 18),
-                          label: const Text('Continue with Google'),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
-                  // Telegram Login
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.telegram_rounded, color: Color(0xFF2AABEE)),
-                    title: const Text('Telegram Login', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                    subtitle: const Text('Live bot token check or @username link', style: TextStyle(color: Colors.white54, fontSize: 11)),
-                    children: [
-                      TextField(
-                        controller: tgUserCtrl,
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          labelText: 'Telegram @username',
-                          hintText: '@yomitsu_reader',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: tgTokenCtrl,
-                        obscureText: true,
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          labelText: 'Optional Bot Token (verifies via getMe)',
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF2AABEE)),
-                          onPressed: auth.isBusy
-                              ? null
-                              : () async {
-                                  final res = await auth.signInWithTelegram(
-                                    username: tgUserCtrl.text,
-                                    botToken: tgTokenCtrl.text,
-                                  );
-                                  if (!mounted) return;
-                                  if (res.ok) {
-                                    if (ctx.mounted) Navigator.pop(ctx);
-                                    YoMiTsuToast.show(
-                                      context,
-                                      'Signed in via Telegram',
-                                      subtitle: 'Linked ${res.profile!.handle ?? res.profile!.displayName}',
-                                      kind: YoMiTsuToastKind.success,
-                                    );
-                                    setState(() {});
-                                  } else {
-                                    YoMiTsuToast.show(
-                                      context,
-                                      res.error ?? 'Telegram sign-in failed',
-                                      kind: YoMiTsuToastKind.error,
-                                    );
-                                  }
-                                },
-                          icon: const Icon(Icons.login_rounded, size: 18),
-                          label: const Text('Continue with Telegram'),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    await DiscordProfileCardSheet.show(
+      context,
+      initialDisplayName: _effectiveDisplayName,
+      onSaved: () {
+        if (mounted) setState(() {});
+      },
     );
   }
 
   Future<void> _showProfileAndKeyDialog() async {
-    final ctrl = TextEditingController(text: _effectiveDisplayName);
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF1A1B22),
-        title: const Text('Profile & Identity Key'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            TextField(
-              controller: ctrl,
-              decoration: const InputDecoration(labelText: 'Nickname'),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Cryptographic Identity Key (encrypted in vault):',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 4),
-            SelectableText(
-              _identityKey == null
-                  ? 'Loading...'
-                  : '${_identityKey!.substring(0, 16)}…${_identityKey!.substring(_identityKey!.length - 8)}',
-              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _openSocialAuthSheet();
-            },
-            child: const Text('Google / Discord / TG'),
-          ),
-          TextButton(
-            onPressed: () async {
-              if (_identityKey != null) {
-                await Clipboard.setData(ClipboardData(text: _identityKey!));
-                if (mounted) {
-                  YoMiTsuToast.show(context, 'Identity key copied', kind: YoMiTsuToastKind.success);
-                }
-              }
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Copy Key'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              final next = ctrl.text.trim();
-              if (next.isNotEmpty) {
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setString(_kProfileName, next);
-                if (mounted) setState(() => _nickname = next);
-              }
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
+    await _openSocialAuthSheet();
   }
 
   void _openSeriesTagPicker() {
@@ -1466,15 +1119,10 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
                     borderRadius: BorderRadius.circular(20),
                     child: Stack(
                       children: [
-                        CircleAvatar(
+                        buildProfileAvatar(
+                          profile: auth.profile,
+                          fallbackName: _effectiveDisplayName,
                           radius: 17,
-                          backgroundColor: auth.profile != null
-                              ? Color(auth.profile!.provider.argb)
-                              : const Color(0xFF5865F2),
-                          child: Text(
-                            _effectiveDisplayName.characters.first.toUpperCase(),
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
-                          ),
                         ),
                         Positioned(
                           right: 0,
@@ -1483,7 +1131,9 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
                             width: 11,
                             height: 11,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF22C55E),
+                              color: Color(
+                                (auth.profile?.presence ?? UserPresenceStatus.online).argb,
+                              ),
                               shape: BoxShape.circle,
                               border: Border.all(color: const Color(0xFF14151B), width: 2),
                             ),
@@ -1514,7 +1164,9 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
                             ],
                           ),
                           Text(
-                            auth.profile != null ? 'Online • ${auth.profile!.provider.label}' : 'Online • Tap to Sign In',
+                            auth.profile != null
+                                ? '${auth.profile!.presence.label} • ${auth.profile!.provider.label}'
+                                : 'Online • Tap to Sign In',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
@@ -1639,10 +1291,35 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
                   icon: const Icon(Icons.search_rounded, color: Colors.white70),
                 ),
                 IconButton(
-                  tooltip: 'Sign In (Google / Discord / Telegram)',
+                  tooltip: 'Account & Discord-Style Profile',
                   onPressed: _openSocialAuthSheet,
                   icon: const Icon(Icons.account_circle_outlined, color: Colors.white70),
                 ),
+                if (SocialAuthService.instance.fluxerServerUrl.isNotEmpty)
+                  IconButton(
+                    tooltip: 'Open Live Fluxer Server',
+                    onPressed: () {
+                      final url = SocialAuthService.instance.fluxerServerUrl;
+                      if (!Platform.isLinux && url.startsWith('http')) {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => Scaffold(
+                              appBar: AppBar(title: const Text('YoMiTsu Fluxer Discussion')),
+                              body: InAppWebView(
+                                initialUrlRequest: URLRequest(url: WebUri(url)),
+                              ),
+                            ),
+                          ),
+                        );
+                      } else {
+                        final uri = Uri.tryParse(url);
+                        if (uri != null) {
+                          launchUrl(uri, mode: LaunchMode.externalApplication);
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.public_rounded, color: Color(0xFF00E5FF)),
+                  ),
               ],
             ),
           ),
@@ -1854,14 +1531,21 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CircleAvatar(
-              radius: 19,
-              backgroundColor: nameColor.withValues(alpha: 0.24),
-              child: Text(
-                m.author.isNotEmpty ? m.author.characters.first.toUpperCase() : '?',
-                style: TextStyle(color: nameColor, fontWeight: FontWeight.w900, fontSize: 15),
+            if (isMine)
+              buildProfileAvatar(
+                profile: SocialAuthService.instance.profile,
+                fallbackName: m.author,
+                radius: 19,
+              )
+            else
+              CircleAvatar(
+                radius: 19,
+                backgroundColor: nameColor.withValues(alpha: 0.24),
+                child: Text(
+                  m.author.isNotEmpty ? m.author.characters.first.toUpperCase() : '?',
+                  style: TextStyle(color: nameColor, fontWeight: FontWeight.w900, fontSize: 15),
+                ),
               ),
-            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

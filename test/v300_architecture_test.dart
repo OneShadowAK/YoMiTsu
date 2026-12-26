@@ -251,7 +251,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('WELCOME TO YOMITSU v3.5.3'), findsOneWidget);
+      expect(find.text('WELCOME TO YOMITSU v3.5.4'), findsOneWidget);
       expect(find.text('Enable Brave Shields (Adblock)'), findsOneWidget);
       expect(find.text('Auto-Incognito for 18+'), findsOneWidget);
       expect(find.text('Live Translation Engine'), findsOneWidget);
@@ -273,7 +273,7 @@ void main() {
       expect(chosen, MediaWorldKind.novel);
       final st = await StartupPreferences.load();
       expect(st.isFirstRun, isFalse);
-      expect(st.lastOpenedVersion, '3.5.3');
+      expect(st.lastOpenedVersion, '3.5.4');
       expect(st.nickname, 'Hunter');
     });
 
