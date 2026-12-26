@@ -1,0 +1,6 @@
+package io.github.yomitsuapp.yomitsu.explore.ui
+
+import io.github.yomitsuapp.yomitsu.core.ui.FragmentContainerActivity
+
+/** "Source", as its own screen, for readers whose bottom bar has no room for it as a tab. */
+class SourcesActivity : FragmentContainerActivity(ExploreFragment::class.java)

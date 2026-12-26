@@ -1,0 +1,8 @@
+package io.github.yomitsuapp.yomitsu.browser
+
+interface BrowserCallback : OnHistoryChangedListener {
+
+	fun onLoadingStateChanged(isLoading: Boolean)
+
+	fun onTitleChanged(title: CharSequence, subtitle: CharSequence?)
+}

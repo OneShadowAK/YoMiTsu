@@ -1,515 +1,99 @@
-name: Release Builds
+name: Android APK Build & Release
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
-    inputs:
-      target_tag:
-        description: 'Target release tag (blank = latest tag)'
-        required: false
-        default: ''
-        type: string
-      apple_only:
-        description: 'Build & attach only macOS .dmg and iOS .ipa'
-        required: false
-        default: false
-        type: boolean
-      macos_runner:
-        description: 'macOS runner label (macos-15-intel or macos-15)'
-        required: false
-        default: 'macos-15-intel'
-        type: string
 
 permissions:
   contents: write
 
 jobs:
   build-android:
-    name: Build Android APK
-    if: ${{ !inputs.apple_only }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
+      - name: Checkout YoMiTsu
+        uses: actions/checkout@v4
+        with:
+          path: YoMiTsu
 
-      - name: Set up Java 17
+      - name: Checkout yomitsu-parsers
+        uses: actions/checkout@v4
+        with:
+          repository: YoMitsuApp/yomitsu-parsers
+          path: yomitsu-parsers
+
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      - name: Set up Flutter (stable)
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Ensure Android SDK 37 is installed
+      - name: Install Android SDK API 37 & Build Tools 35
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;35.0.0" || \
+            "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;35.0.0"
 
-      - name: Install dependencies
-        run: flutter pub get
+      - name: Publish yomitsu-parsers to mavenLocal
+        working-directory: yomitsu-parsers
+        run: ./gradlew --no-daemon publishToMavenLocal
 
-      - name: Configure Android release signing
+      - name: Decode Android signing keystore (if configured)
+        working-directory: YoMiTsu
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
-            echo "ERROR: One or more Android signing secrets are missing."
-            exit 1
+          if [ -n "${ANDROID_KEYSTORE_BASE64}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD}" ]; then
+            echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > release.jks
+            {
+              echo "storeFile=${PWD}/release.jks"
+              echo "storePassword=${ANDROID_KEYSTORE_PASSWORD}"
+              echo "keyAlias=${ANDROID_KEY_ALIAS}"
+              echo "keyPassword=${ANDROID_KEY_PASSWORD}"
+            } > key.properties
           fi
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release.jks
-          chmod 600 android/app/release.jks
-          {
-            printf 'storeFile=release.jks\n'
-            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
-            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
-            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
-          } > android/key.properties
-          chmod 600 android/key.properties
 
-      - name: Build Android release APK
-        run: flutter build apk --release
+      - name: Run unit tests & build Debug APK
+        working-directory: YoMiTsu
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
 
-      - name: Clean up temporary signing files
+      - name: Build Release APK on tags
+        if: startsWith(github.ref, 'refs/tags/v')
+        working-directory: YoMiTsu
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Cleanup signing secrets
         if: always()
-        run: rm -f android/app/release.jks android/key.properties
+        working-directory: YoMiTsu
+        run: rm -f release.jks key.properties
 
-      - name: Rename APK artifact
-        run: cp build/app/outputs/flutter-apk/app-release.apk yomitsu-android.apk
-
-      - name: Upload Android APK artifact
-        uses: actions/upload-artifact@v5
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: android-apk
-          path: yomitsu-android.apk
-          if-no-files-found: error
+          name: yomitsu-android-debug
+          path: YoMiTsu/app/build/outputs/apk/debug/*.apk
 
-  build-linux:
-    name: Build Linux Desktop Bundle
-    if: ${{ !inputs.apple_only }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Install Linux desktop build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            clang \
-            cmake \
-            ninja-build \
-            pkg-config \
-            libgtk-3-dev \
-            liblzma-dev \
-            libx11-dev \
-            libxi-dev \
-            libayatana-appindicator3-dev \
-            libnotify-dev \
-            libsqlite3-dev
-
-      - name: Set up Flutter (stable)
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Build Linux release bundle
-        run: flutter build linux --release
-
-      - name: Archive Linux desktop bundle
-        run: tar -czf yomitsu-linux-x64.tar.gz -C build/linux/x64/release bundle
-
-      - name: Upload Linux bundle artifact
-        uses: actions/upload-artifact@v5
-        with:
-          name: linux-x64-bundle
-          path: yomitsu-linux-x64.tar.gz
-          if-no-files-found: error
-
-  build-windows:
-    name: Build Windows Desktop Bundle
-    if: ${{ !inputs.apple_only }}
-    runs-on: windows-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Set up Flutter (stable)
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Build Windows release bundle
-        run: flutter build windows --release
-
-      - name: Archive Windows desktop bundle
-        shell: pwsh
-        run: Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "yomitsu-windows-x64.zip" -Force
-
-      - name: Upload Windows bundle artifact
-        uses: actions/upload-artifact@v5
-        with:
-          name: windows-x64-bundle
-          path: yomitsu-windows-x64.zip
-          if-no-files-found: error
-
-  build-apple:
-    name: Build macOS DMG & iOS IPA
-    runs-on: ${{ inputs.macos_runner || 'macos-15-intel' }}
-    timeout-minutes: 45
-    steps:
-      - name: Checkout repository (with tags)
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.target_tag || github.ref }}
-          fetch-depth: 0
-
-      - name: Set up Flutter (stable)
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Patch flutter_inappwebview_macos SwiftPM minimum to macOS 12.0
-        run: |
-          PKG="$(find "${PUB_CACHE:-$HOME/.pub-cache}" -path '*flutter_inappwebview_macos*/Package.swift' | head -n1)"
-          if [ -n "$PKG" ]; then
-            sed -i '' 's/\.macOS("10\.14")/.macOS("12.0")/g' "$PKG"
-            echo "Patched $PKG"
-          fi
-
-      - name: Patch workmanager_apple for Xcode 16.4 (guard iOS 26 BGContinuedProcessingTask)
-        run: |
-          python3 - <<'PY'
-          import os, pathlib, sys
-
-          cache = pathlib.Path(os.environ.get("PUB_CACHE") or (pathlib.Path.home() / ".pub-cache"))
-          wm_dirs = sorted(cache.glob("hosted/pub.dev/workmanager_apple-*"))
-          if not wm_dirs:
-              sys.exit("ERROR: workmanager_apple not found in PUB_CACHE")
-
-          old_branch = (
-              "            } else if #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask {\n"
-              "                handleBGContinuedProcessingTask(identifier: identifier, task: task)\n"
-          )
-          patched = 0
-          already_patched = 0
-          for wm in wm_dirs:
-              for rel in ("ios", "macos"):
-                  base = wm / rel / "workmanager_apple/Sources/workmanager_apple"
-                  plugin = base / "WorkmanagerPlugin.swift"
-                  sched = base / "BGContinuedProcessingTaskScheduler.swift"
-                  if plugin.exists():
-                      txt = plugin.read_text()
-                      if old_branch in txt:
-                          plugin.write_text(txt.replace(old_branch, "", 1))
-                          print(f"Patched {plugin}")
-                          patched += 1
-                      elif "BGContinuedProcessingTask" not in txt:
-                          already_patched += 1
-                      else:
-                          sys.exit(f"ERROR: Unexpected BGContinuedProcessingTask layout in {plugin}")
-                  if sched.exists():
-                      txt = sched.read_text()
-                      if "BGContinuedProcessingTask" in txt and "compiler(>=6.2)" not in txt:
-                          s1 = "    #if os(iOS)\n    func registerContinuedProcessingTask("
-                          r1 = "    #if os(iOS) && compiler(>=6.2)\n    func registerContinuedProcessingTask("
-                          s2 = "    #elseif os(macOS)\n    func registerContinuedProcessingTask("
-                          r2 = "    #else\n    func registerContinuedProcessingTask("
-                          s3 = "    #if os(iOS)\n    /// Registers a continued processing task with iOS BGTaskScheduler."
-                          r3 = (
-                              "    #if os(iOS) && compiler(>=6.2)\n"
-                              "    /// Registers a continued processing task with iOS BGTaskScheduler."
-                          )
-                          s4 = "        operationQueue.addOperation(operation)\n    }\n    #endif\n}"
-                          r4 = (
-                              "        operationQueue.addOperation(operation)\n"
-                              "    }\n"
-                              "    #elseif os(iOS)\n"
-                              "    @objc\n"
-                              "    public static func registerBGContinuedProcessingTask(withIdentifier identifier: String) {}\n"
-                              "    #endif\n"
-                              "}"
-                          )
-                          for label, old, new in [("s1", s1, r1), ("s2", s2, r2), ("s3", s3, r3), ("s4", s4, r4)]:
-                              if txt.count(old) != 1:
-                                  sys.exit(f"ERROR: Pattern {label} matched {txt.count(old)} times in {sched}")
-                              txt = txt.replace(old, new, 1)
-                          sched.write_text(txt)
-                          print(f"Patched {sched}")
-                          patched += 1
-                      elif "compiler(>=6.2)" in txt:
-                          already_patched += 1
-
-          if patched == 0 and already_patched == 0:
-              sys.exit("ERROR: No workmanager_apple Swift files found/patched")
-          print(f"workmanager_apple ready (patched={patched}, already_patched={already_patched})")
-          PY
-
-      - name: Build macOS release bundle
-        run: flutter build macos --release
-
-      - name: Stage, ad-hoc sign, and package yomitsu-macos.dmg
-        run: |
-          rm -rf dmg_staging yomitsu-macos.dmg
-          mkdir -p dmg_staging
-          APP_PATH="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' | head -n1)"
-          if [ -z "$APP_PATH" ]; then
-            echo "ERROR: No .app bundle found."
-            exit 1
-          fi
-          cp -R "$APP_PATH" dmg_staging/YoMiTsu.app
-          codesign --force --deep --sign - dmg_staging/YoMiTsu.app
-          ln -s /Applications dmg_staging/Applications
-          hdiutil create -volname "YoMiTsu" -srcfolder dmg_staging -ov -format UDZO yomitsu-macos.dmg
-          rm -rf dmg_staging
-
-      - name: Build iOS release (no codesign)
-        run: flutter build ios --release --no-codesign
-
-      - name: Package unsigned IPA
-        run: |
-          rm -rf Payload yomitsu-ios-unsigned.ipa
-          mkdir -p Payload
-          cp -R build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -qry yomitsu-ios-unsigned.ipa Payload
-          rm -rf Payload
-
-      - name: Upload macOS DMG artifact
-        uses: actions/upload-artifact@v5
-        with:
-          name: macos-dmg-bundle
-          path: yomitsu-macos.dmg
-          if-no-files-found: error
-
-      - name: Upload iOS IPA artifact
-        uses: actions/upload-artifact@v5
-        with:
-          name: ios-unsigned-ipa
-          path: yomitsu-ios-unsigned.ipa
-          if-no-files-found: error
-
-  publish-release:
-    name: Publish GitHub Release
-    runs-on: ubuntu-latest
-    needs: [build-android, build-linux, build-windows]
-    if: ${{ !inputs.apple_only && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
-    steps:
-      - name: Checkout repository (full history)
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Resolve target release tag
-        id: tag
-        run: |
-          if [ -n "${{ inputs.target_tag }}" ]; then
-            TAG="${{ inputs.target_tag }}"
-          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            TAG="${GITHUB_REF_NAME}"
-          else
-            TAG="$(git describe --tags --abbrev=0)"
-          fi
-          echo "name=$TAG" >> "$GITHUB_OUTPUT"
-
-      - name: Download Android, Linux & Windows artifacts
-        uses: actions/download-artifact@v5
-        with:
-          path: release-assets
-          merge-multiple: true
-
-      - name: Generate RELEASE_NOTES.md & SHA256SUMS.txt
-        run: |
-          python3 scripts/generate_release_notes.py --version "${{ steps.tag.outputs.name }}" --output RELEASE_NOTES.md
-          (cd release-assets && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: ${{ steps.tag.outputs.name }}
-          body_path: RELEASE_NOTES.md
-          generate_release_notes: true
-          files: |
-            release-assets/yomitsu-android.apk
-            release-assets/yomitsu-linux-x64.tar.gz
-            release-assets/yomitsu-windows-x64.zip
-            release-assets/SHA256SUMS.txt
-
-  attach-apple-release:
-    name: Attach macOS DMG & iOS IPA to Release
-    runs-on: ubuntu-latest
-    needs: [publish-release, build-apple]
-    if: ${{ always() && needs.build-apple.result == 'success' && (inputs.apple_only || needs.publish-release.result == 'success') }}
-    steps:
-      - name: Checkout repository (full history)
-        uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Resolve target release tag
-        id: tag
-        run: |
-          if [ -n "${{ inputs.target_tag }}" ]; then
-            TAG="${{ inputs.target_tag }}"
-          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            TAG="${GITHUB_REF_NAME}"
-          else
-            TAG="$(git describe --tags --abbrev=0)"
-          fi
-          echo "name=$TAG" >> "$GITHUB_OUTPUT"
-
-      - name: Download macOS DMG artifact
-        id: dl_mac
-        continue-on-error: true
-        uses: actions/download-artifact@v5
-        with:
-          name: macos-dmg-bundle
-          path: apple-assets
-
-      - name: Download iOS IPA artifact
-        id: dl_ios
-        continue-on-error: true
-        uses: actions/download-artifact@v5
-        with:
-          name: ios-unsigned-ipa
-          path: apple-assets
-
-      - name: Upload Apple assets to live GitHub Release
+      - name: Publish GitHub Release on tags
+        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ steps.tag.outputs.name }}
+        working-directory: YoMiTsu
         run: |
-          FILES=()
-          [ -f apple-assets/yomitsu-macos.dmg ] && FILES+=("apple-assets/yomitsu-macos.dmg")
-          [ -f apple-assets/yomitsu-ios-unsigned.ipa ] && FILES+=("apple-assets/yomitsu-ios-unsigned.ipa")
-          if [ "${#FILES[@]}" -eq 0 ]; then
-            echo "No Apple artifacts produced in this run; skipping upload."
-            exit 0
-          fi
-          ls -lh "${FILES[@]}"
-          gh release upload "${TAG}" "${FILES[@]}" -R "${REPO}" --clobber
-
-      - name: Refresh SHA256SUMS.txt with all release binaries
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          TAG: ${{ steps.tag.outputs.name }}
-        run: |
-          python3 - <<'PY'
-          import json, os, subprocess, sys
-
-          repo = os.environ["REPO"]
-          tag = os.environ["TAG"]
-          raw = subprocess.check_output(
-              ["gh", "release", "view", tag, "-R", repo, "--json", "assets"],
-              text=True,
-          )
-          assets = json.loads(raw)["assets"]
-          expected = [
-              "yomitsu-android.apk",
-              "yomitsu-linux-x64.tar.gz",
-              "yomitsu-windows-x64.zip",
-              "yomitsu-macos.dmg",
-              "yomitsu-ios-unsigned.ipa",
-          ]
-          by_name = {a["name"]: a for a in assets}
-          lines = []
-          for name in expected + sorted(n for n in by_name if n not in expected and n != "SHA256SUMS.txt"):
-              if name not in by_name:
-                  continue
-              digest = by_name[name].get("digest") or ""
-              if not digest.startswith("sha256:"):
-                  sys.exit(f"ERROR: Missing sha256 digest for release asset {name}: {digest!r}")
-              lines.append(f"{digest.removeprefix('sha256:')}  {name}")
-          if not lines:
-              sys.exit("ERROR: No release binary assets found to hash")
-          content = "\n".join(lines) + "\n"
-          with open("SHA256SUMS.txt", "w", encoding="utf-8") as f:
-              f.write(content)
-          print(content, end="")
-          PY
-          gh release upload "${TAG}" SHA256SUMS.txt -R "${REPO}" --clobber
-
-  notify-discord:
-    name: Notify Discord (#release & #changelog)
-    runs-on: ubuntu-latest
-    needs: [publish-release]
-    if: ${{ !inputs.apple_only && needs.publish-release.result == 'success' }}
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Resolve target release tag
-        id: tag
-        run: |
-          if [ -n "${{ inputs.target_tag }}" ]; then
-            TAG="${{ inputs.target_tag }}"
-          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            TAG="${GITHUB_REF_NAME}"
-          else
-            TAG="$(git describe --tags --abbrev=0)"
-          fi
-          echo "name=$TAG" >> "$GITHUB_OUTPUT"
-
-      - name: Post Release & Changelog embeds to Discord
-        env:
-          DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
-          DISCORD_CHANGELOG_WEBHOOK: ${{ secrets.DISCORD_CHANGELOG_WEBHOOK }}
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.tag.outputs.name }}
-        run: |
-          python3 scripts/notify_discord.py --mode release --tag "$RELEASE_TAG"
-          python3 scripts/notify_discord.py --mode changelog
-
-  notify-telegram:
-    name: Notify Telegram (# Releases & Changelogs)
-    runs-on: ubuntu-latest
-    needs: [publish-release]
-    if: ${{ !inputs.apple_only && needs.publish-release.result == 'success' }}
-    continue-on-error: true
-    permissions:
-      contents: read
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v5
-
-      - name: Resolve target release tag
-        id: tag
-        run: |
-          if [ -n "${{ inputs.target_tag }}" ]; then
-            TAG="${{ inputs.target_tag }}"
-          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            TAG="${GITHUB_REF_NAME}"
-          else
-            TAG="$(git describe --tags --abbrev=0)"
-          fi
-          echo "name=$TAG" >> "$GITHUB_OUTPUT"
-
-      - name: Broadcast release to Telegram forum topic
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          RELEASE_TAG: ${{ steps.tag.outputs.name }}
-        run: python3 scripts/notify_telegram.py --tag "$RELEASE_TAG" --repo "${{ github.repository }}"
+          TAG="${GITHUB_REF_NAME}"
+          APK="$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -n 1 || ls app/build/outputs/apk/debug/*.apk | head -n 1)"
+          cp "${APK}" "yomitsu-android-${TAG}.apk"
+          sha256sum "yomitsu-android-${TAG}.apk" > SHA256SUMS.txt
+          gh release create "${TAG}" "yomitsu-android-${TAG}.apk" SHA256SUMS.txt \
+            --title "YoMiTsu ${TAG}" \
+            --generate-notes || \
+          gh release upload "${TAG}" "yomitsu-android-${TAG}.apk" SHA256SUMS.txt --clobber

@@ -1,5 +1,0 @@
-rust_input: crate::api
-rust_root: rust/
-dart_output: lib/core/bridge/frb_generated
-c_output: ios/Runner/frb_generated.h
-full_dep: true

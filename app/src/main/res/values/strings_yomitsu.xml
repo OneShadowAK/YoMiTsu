@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="studio">Studio</string>
+	<string name="episodes">Episodes</string>
+	<string name="episode_d_of_d">Episode %1$d of %2$d</string>
+	<string name="no_episodes">No episodes</string>
+	<string name="translation_sub">Translation / Sub</string>
+	<string name="watch_now">Watch</string>
+	<string name="select_server">Select server</string>
+	<string name="subtitles">Subtitles</string>
+	<string name="subtitles_off">Off</string>
+	<string name="video_playback_error">Unable to play stream</string>
+	<string name="oauth_sign_in_google">Google</string>
+	<string name="oauth_sign_in_github">GitHub</string>
+	<string name="oauth_signed_in_as">Signed in as %1$s</string>
+	<string name="oauth_sign_out">Sign out</string>
+	<string name="oauth_not_configured">OAuth client ID not configured yet</string>
+	<string name="community_reply_to_pill">Replying to @%1$s</string>
+	<string name="community_view_replies">View %1$d replies</string>
+	<string name="community_hide_replies">Hide replies</string>
+	<string name="open_telegram_community">YoMiTsu Telegram Community</string>
+	<plurals name="episodes_count">
+		<item quantity="one">%1$d episode</item>
+		<item quantity="other">%1$d episodes</item>
+	</plurals>
+</resources>

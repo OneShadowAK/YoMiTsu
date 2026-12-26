@@ -1,0 +1,373 @@
+package io.github.yomitsuapp.yomitsu.download.ui.dialog
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.Menu
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Spinner
+import androidx.appcompat.widget.PopupMenu
+import androidx.core.view.isVisible
+import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.FragmentResultListener
+import androidx.fragment.app.setFragmentResult
+import androidx.fragment.app.viewModels
+import androidx.lifecycle.LifecycleOwner
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
+import dagger.hilt.android.AndroidEntryPoint
+import io.github.yomitsuapp.yomitsu.R
+import io.github.yomitsuapp.yomitsu.core.model.isBookOrNovel
+import io.github.yomitsuapp.yomitsu.core.nav.AppRouter
+import io.github.yomitsuapp.yomitsu.core.nav.router
+import io.github.yomitsuapp.yomitsu.core.prefs.DownloadFormat
+import io.github.yomitsuapp.yomitsu.core.ui.AlertDialogFragment
+import io.github.yomitsuapp.yomitsu.core.ui.widgets.TwoLinesItemView
+import io.github.yomitsuapp.yomitsu.core.util.ext.findActivity
+import io.github.yomitsuapp.yomitsu.core.util.ext.getDisplayMessage
+import io.github.yomitsuapp.yomitsu.core.util.ext.getQuantityStringSafe
+import io.github.yomitsuapp.yomitsu.core.util.ext.joinToStringWithLimit
+import io.github.yomitsuapp.yomitsu.core.util.ext.observe
+import io.github.yomitsuapp.yomitsu.core.util.ext.observeEvent
+import io.github.yomitsuapp.yomitsu.core.util.ext.parentView
+import io.github.yomitsuapp.yomitsu.core.util.ext.showOrHide
+import io.github.yomitsuapp.yomitsu.databinding.DialogDownloadBinding
+import io.github.yomitsuapp.yomitsu.main.ui.owners.BottomNavOwner
+import io.github.yomitsuapp.yomitsu.settings.storage.DirectoryModel
+import java.text.NumberFormat
+
+@AndroidEntryPoint
+class DownloadDialogFragment : AlertDialogFragment<DialogDownloadBinding>(), View.OnClickListener {
+
+	private val viewModel by viewModels<DownloadDialogViewModel>()
+	private var optionViews: Array<out TwoLinesItemView>? = null
+
+	override fun onCreateViewBinding(inflater: LayoutInflater, container: ViewGroup?) =
+		DialogDownloadBinding.inflate(inflater, container, false)
+
+	private val isBookDownload: Boolean
+		get() = viewModel.manga.isNotEmpty() && viewModel.manga.all { it.isBookOrNovel() }
+
+	override fun onBuildDialog(builder: MaterialAlertDialogBuilder): MaterialAlertDialogBuilder {
+		return super.onBuildDialog(builder)
+			.setTitle(if (isBookDownload) R.string.save_book else R.string.save_manga)
+			.setCancelable(true)
+	}
+
+	override fun onViewBindingCreated(binding: DialogDownloadBinding, savedInstanceState: Bundle?) {
+		super.onViewBindingCreated(binding, savedInstanceState)
+		optionViews = arrayOf(
+			binding.optionWholeManga,
+			binding.optionWholeBranch,
+			binding.optionFirstChapters,
+			binding.optionUnreadChapters,
+		).onEach {
+			it.setOnClickListener(this)
+			it.setOnButtonClickListener(this)
+		}
+		binding.buttonCancel.setOnClickListener(this)
+		binding.buttonConfirm.setOnClickListener(this)
+		binding.textViewMore.setOnClickListener(this)
+
+		binding.textViewTip.isVisible = viewModel.manga.size == 1
+		if (isBookDownload) {
+			binding.optionWholeManga.title = getString(R.string.download_option_whole_book)
+			binding.textViewTip.setText(R.string.book_parts_selection_hint)
+		}
+		binding.textViewSummary.text = viewModel.manga.joinToStringWithLimit(binding.root.context, 120) { it.title }
+
+		viewModel.isLoading.observe(viewLifecycleOwner, this::onLoadingStateChanged)
+		viewModel.onScheduled.observeEvent(viewLifecycleOwner, this::onDownloadScheduled)
+		viewModel.onError.observeEvent(viewLifecycleOwner, this::onError)
+		viewModel.defaultFormat.observe(viewLifecycleOwner, this::onDefaultFormatChanged)
+		viewModel.availableDestinations.observe(viewLifecycleOwner, this::onDestinationsChanged)
+		viewModel.chaptersSelectOptions.observe(viewLifecycleOwner, this::onChapterSelectOptionsChanged)
+		viewModel.isOptionsLoading.observe(viewLifecycleOwner, binding.progressBar::showOrHide)
+	}
+
+	override fun onViewStateRestored(savedInstanceState: Bundle?) {
+		super.onViewStateRestored(savedInstanceState)
+		showMoreOptions(requireViewBinding().textViewMore.isChecked)
+		setCheckedOption(
+			savedInstanceState?.getInt(KEY_CHECKED_OPTION, R.id.option_whole_manga) ?: R.id.option_whole_manga,
+		)
+	}
+
+	override fun onSaveInstanceState(outState: Bundle) {
+		super.onSaveInstanceState(outState)
+		optionViews?.find { it.isChecked }?.let {
+			outState.putInt(KEY_CHECKED_OPTION, it.id)
+		}
+	}
+
+	override fun onDestroyView() {
+		super.onDestroyView()
+		optionViews = null
+	}
+
+	override fun onClick(v: View) {
+		when (v.id) {
+			R.id.button_cancel -> dialog?.cancel()
+			R.id.button_confirm -> router.askForDownloadOverMeteredNetwork(::schedule)
+
+			R.id.textView_more -> {
+				val binding = viewBinding ?: return
+				binding.textViewMore.toggle()
+				showMoreOptions(binding.textViewMore.isChecked)
+			}
+
+			R.id.button -> when (v.parentView?.id ?: return) {
+				R.id.option_whole_branch -> showBranchSelection(v)
+				R.id.option_first_chapters -> showFirstChaptersCountSelection(v)
+				R.id.option_unread_chapters -> showUnreadChaptersCountSelection(v)
+			}
+
+			else -> if (v is TwoLinesItemView) {
+				setCheckedOption(v.id)
+			}
+		}
+	}
+
+	private fun schedule(allowMeteredNetwork: Boolean) {
+		viewBinding?.run {
+			val options = viewModel.chaptersSelectOptions.value
+			viewModel.confirm(
+				startNow = switchStart.isChecked,
+				chaptersMacro = when {
+					optionWholeManga.isChecked -> options.wholeManga
+					optionWholeBranch.isChecked -> options.wholeBranch ?: return@run
+					optionFirstChapters.isChecked -> options.firstChapters ?: return@run
+					optionUnreadChapters.isChecked -> options.unreadChapters ?: return@run
+					else -> return@run
+				},
+				format = DownloadFormat.entries.getOrNull(spinnerFormat.selectedItemPosition),
+				destination = viewModel.availableDestinations.value.getOrNull(spinnerDestination.selectedItemPosition),
+				allowMetered = allowMeteredNetwork,
+			)
+		}
+	}
+
+	private fun onError(e: Throwable) {
+		MaterialAlertDialogBuilder(context ?: return)
+			.setNegativeButton(R.string.close, null)
+			.setTitle(R.string.error)
+			.setMessage(e.getDisplayMessage(resources))
+			.show()
+		dismiss()
+	}
+
+	private fun onLoadingStateChanged(value: Boolean) {
+		with(requireViewBinding()) {
+			buttonConfirm.isEnabled = !value
+		}
+	}
+
+	private fun onDefaultFormatChanged(format: DownloadFormat?) {
+		val spinner = viewBinding?.spinnerFormat ?: return
+		spinner.setSelection(format?.ordinal ?: Spinner.INVALID_POSITION)
+	}
+
+	private fun onDestinationsChanged(directories: List<DirectoryModel>) {
+		viewBinding?.spinnerDestination?.run {
+			adapter = DestinationsAdapter(context, directories)
+			setSelection(directories.indexOfFirst { it.isChecked })
+		}
+	}
+
+	private fun onChapterSelectOptionsChanged(options: ChapterSelectOptions) {
+		val isBook = isBookDownload
+		val unitPlurals = if (isBook) R.plurals.book_parts else R.plurals.chapters
+		with(viewBinding ?: return) {
+			// Whole manga / book
+			optionWholeManga.subtitle = when {
+				isBook && options.wholeManga.chaptersCount == 1 -> getString(R.string.single_book_file)
+				options.wholeManga.chaptersCount > 0 -> resources.getQuantityStringSafe(
+					unitPlurals,
+					options.wholeManga.chaptersCount,
+					options.wholeManga.chaptersCount,
+				)
+				else -> null
+			}
+			// All chapters / parts for branch
+			optionWholeBranch.isVisible = options.wholeBranch != null
+			options.wholeBranch?.let {
+				optionWholeBranch.title = resources.getString(
+					if (isBook) R.string.download_option_all_parts else R.string.download_option_all_chapters,
+					it.selectedBranch,
+				)
+				optionWholeBranch.subtitle = if (it.chaptersCount > 0) {
+					resources.getQuantityStringSafe(
+						unitPlurals,
+						it.chaptersCount,
+						it.chaptersCount,
+					)
+				} else {
+					null
+				}
+			}
+			// First N chapters / parts
+			optionFirstChapters.isVisible = options.firstChapters != null && !(isBook && options.wholeManga.chaptersCount <= 1)
+			options.firstChapters?.let {
+				optionFirstChapters.title = resources.getString(
+					R.string.download_option_first_n_chapters,
+					resources.getQuantityStringSafe(
+						unitPlurals,
+						it.chaptersCount,
+						it.chaptersCount,
+					),
+				)
+				optionFirstChapters.subtitle = it.branch
+			}
+			// Next N unread chapters / parts
+			optionUnreadChapters.isVisible = options.unreadChapters != null && !(isBook && options.wholeManga.chaptersCount <= 1)
+			options.unreadChapters?.let {
+				optionUnreadChapters.title = if (it.chaptersCount == Int.MAX_VALUE) {
+					resources.getString(R.string.download_option_all_unread)
+				} else {
+					resources.getString(
+						R.string.download_option_next_unread_n_chapters,
+						resources.getQuantityStringSafe(
+							unitPlurals,
+							it.chaptersCount,
+							it.chaptersCount,
+						),
+					)
+				}
+			}
+		}
+	}
+
+	private fun onDownloadScheduled(isStarted: Boolean) {
+		val bundle = Bundle(1)
+		bundle.putBoolean(ARG_STARTED, isStarted)
+		setFragmentResult(RESULT_KEY, bundle)
+		dismiss()
+	}
+
+	private fun showMoreOptions(isVisible: Boolean) = viewBinding?.apply {
+		cardFormat.isVisible = isVisible
+		textViewFormat.isVisible = isVisible
+		cardDestination.isVisible = isVisible
+		textViewDestination.isVisible = isVisible
+	}
+
+	private fun setCheckedOption(id: Int) {
+		for (optionView in optionViews ?: return) {
+			optionView.isChecked = id == optionView.id
+			optionView.isButtonEnabled = optionView.isChecked
+		}
+	}
+
+	private fun showBranchSelection(v: View) {
+		val option = viewModel.chaptersSelectOptions.value.wholeBranch ?: return
+		val branches = option.branches.keys.toList()
+		if (branches.size <= 1) {
+			return
+		}
+		val menu = PopupMenu(v.context, v)
+		for ((i, branch) in branches.withIndex()) {
+			menu.menu.add(Menu.NONE, Menu.NONE, i, branch ?: getString(R.string.unknown))
+		}
+		menu.setOnMenuItemClickListener {
+			viewModel.setSelectedBranch(branches.getOrNull(it.order))
+			true
+		}
+		menu.show()
+	}
+
+	private fun showFirstChaptersCountSelection(v: View) {
+		val option = viewModel.chaptersSelectOptions.value.firstChapters ?: return
+		val menu = PopupMenu(v.context, v)
+		val formatter = NumberFormat.getIntegerInstance()
+		chaptersCount(option.maxAvailableCount).forEach { i ->
+			menu.menu.add(Menu.NONE, i, Menu.NONE, formatter.format(i))
+		}
+		menu.setOnMenuItemClickListener {
+			if (it.itemId <= 0) return@setOnMenuItemClickListener false
+			viewModel.setFirstChaptersCount(it.itemId)
+			true
+		}
+		menu.show()
+	}
+
+	private fun showUnreadChaptersCountSelection(v: View) {
+		val option = viewModel.chaptersSelectOptions.value.unreadChapters ?: return
+		val menu = PopupMenu(v.context, v)
+		val formatter = NumberFormat.getIntegerInstance()
+		chaptersCount(option.maxAvailableCount).forEach { i ->
+			menu.menu.add(Menu.NONE, i, Menu.NONE, formatter.format(i))
+		}
+		menu.menu.add(
+			Menu.NONE,
+			Int.MAX_VALUE,
+			Menu.NONE,
+			getString(if (isBookDownload) R.string.book_parts_all else R.string.chapters_all),
+		)
+		menu.setOnMenuItemClickListener {
+			if (it.itemId <= 0) return@setOnMenuItemClickListener false
+			viewModel.setUnreadChaptersCount(it.itemId)
+			true
+		}
+		menu.show()
+	}
+
+	private class SnackbarResultListener(
+		private val host: View,
+	) : FragmentResultListener {
+
+		override fun onFragmentResult(requestKey: String, result: Bundle) {
+			val isStarted = result.getBoolean(ARG_STARTED, true)
+			val snackbar = Snackbar.make(
+				host,
+				if (isStarted) R.string.download_started else R.string.download_added,
+				Snackbar.LENGTH_LONG,
+			)
+			(host.context.findActivity() as? BottomNavOwner)?.let {
+				snackbar.anchorView = it.bottomNav
+			}
+			val router = AppRouter.from(host)
+			if (router != null) {
+				snackbar.setAction(R.string.details) { router.openDownloads() }
+			}
+			snackbar.show()
+		}
+	}
+
+	companion object {
+
+		private const val RESULT_KEY = "DOWNLOAD_STARTED"
+		private const val ARG_STARTED = "started"
+		private const val KEY_CHECKED_OPTION = "checked_opt"
+
+		fun registerCallback(
+			fm: FragmentManager,
+			lifecycleOwner: LifecycleOwner,
+			snackbarHost: View
+		) = fm.setFragmentResultListener(RESULT_KEY, lifecycleOwner, SnackbarResultListener(snackbarHost))
+
+		fun unregisterCallback(fm: FragmentManager) = fm.clearFragmentResultListener(RESULT_KEY)
+
+		internal fun chaptersCount(max: Int) = sequence {
+			if (max <= 0) return@sequence
+			yield(1)
+			var seed = 5
+			var step = 5
+			while (seed + step <= max) {
+				yield(seed)
+				step = when {
+					seed < 20 -> 5
+					seed < 60 -> 10
+					seed < 200 -> 20
+					seed < 500 -> 50
+					seed < 2_000 -> 100
+					seed < 10_000 -> 500
+					else -> 1_000
+				}
+				seed += step
+			}
+			if (seed < max) {
+				yield(max)
+			}
+		}
+	}
+}

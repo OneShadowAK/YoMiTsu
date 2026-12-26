@@ -1,0 +1,43 @@
+package io.github.yomitsuapp.yomitsu.scrobbling.comick.data
+
+import kotlinx.coroutines.runBlocking
+import okhttp3.Authenticator
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.Route
+import io.github.yomitsuapp.yomitsu.core.network.CommonHeaders
+import io.github.yomitsuapp.yomitsu.core.util.ext.printStackTraceDebug
+import io.github.yomitsuapp.yomitsu.scrobbling.common.data.ScrobblerStorage
+import io.github.yomitsuapp.yomitsu.scrobbling.common.domain.model.ScrobblerService
+import io.github.yomitsuapp.yomitsu.scrobbling.common.domain.model.ScrobblerType
+import javax.inject.Inject
+import javax.inject.Provider
+
+class ComickAuthenticator @Inject constructor(
+	@ScrobblerType(ScrobblerService.COMICK) private val storage: ScrobblerStorage,
+	private val repositoryProvider: Provider<ComickRepository>,
+) : Authenticator {
+
+	override fun authenticate(route: Route?, response: Response): Request? {
+		val accessToken = storage.accessToken ?: return null
+		val header = response.request.header(CommonHeaders.AUTHORIZATION)
+		if (header?.startsWith("Bearer") != true) return null
+		synchronized(this) {
+			val newAccessToken = storage.accessToken ?: return null
+			if (accessToken != newAccessToken) {
+				return response.request.newBuilder()
+					.header(CommonHeaders.AUTHORIZATION, "Bearer $newAccessToken")
+					.build()
+			}
+			val updated = runCatching {
+				runBlocking { repositoryProvider.get().authorize(null) }
+				storage.accessToken
+			}.onFailure {
+				it.printStackTraceDebug()
+			}.getOrNull() ?: return null
+			return response.request.newBuilder()
+				.header(CommonHeaders.AUTHORIZATION, "Bearer $updated")
+				.build()
+		}
+	}
+}

@@ -1,22 +1,11 @@
-# Contributing to YoMiTsu (ヨミツ)
+## YoMiTsu contribution guidelines
 
-Thank you for helping improve **YoMiTsu** (*Read • Watch • Track*)!
++ If you want to **fix bugs** or **implement new features** that **already have an [issue card](https://github.com/YoMitsuApp/YoMiTsu/issues):** please assign this issue to you and/or comment about it.
++ If you want to **implement a new feature:** open an issue or discussion regarding it to ensure it will be accepted.
++ In case you want to **add a new manga source,** refer to the [parsers repository](https://github.com/YoMitsuApp/yomitsu-parsers).
 
-## Development Setup
-- Flutter stable (`>= 3.32.0`, Dart `>= 3.14.0`)
-- Linux build deps: `clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libayatana-appindicator3-dev libnotify-dev libsqlite3-dev`
-- Run checks before opening a PR:
-  ```bash
-  flutter pub get
-  flutter analyze
-  flutter test -r expanded
-  ```
+**Refactoring** or some **dev-faces improvements** might also be accepted. However, please stick to the following principles:
 
-## Adding or Fixing Sources
-1. Check whether an existing CMS engine (`madara`, `mangastream`, `mangabox`, `mangahub`, `rawkuma`, `baozimanhua`, `nhentai`, `hentaifox`, `ehentai`, `hentaistream`, `kisskh_api`, `qidian_ssr`) already matches the site.
-2. Add or update the entry in `lib/data/services/catalogs/source_registry.dart` or `extra_sources_v2.dart` (include mirror URLs when applicable).
-3. Mark adult/18+ sites with `isAdult: true` so the **Hide Adult (18+) Sources** toggle hides them cleanly.
-4. Never commit keystores (`*.jks`, `*.keystore`), `key.properties`, `.env`, or SQLite DB files.
-
-## Pull Request Conventions
-Use Conventional Commits (`feat:`, `fix:`, `ci:`, `docs:`, `perf:`) so `scripts/generate_release_notes.py` categorizes releases automatically.
++ **Performance matters.** In the case of choosing between source code beauty and performance, performance should be a priority. 
++ Please, **do not modify readme and other information files** (except for typos).
++ **Avoid adding new dependencies** unless required. APK size is important.

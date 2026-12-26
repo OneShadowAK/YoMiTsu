@@ -1,0 +1,137 @@
+package io.github.yomitsuapp.yomitsu.details.data
+
+import io.github.yomitsuapp.yomitsu.core.model.getLocale
+import io.github.yomitsuapp.yomitsu.core.model.isLocal
+import io.github.yomitsuapp.yomitsu.core.model.withOverride
+import io.github.yomitsuapp.yomitsu.core.ui.model.MangaOverride
+import io.github.yomitsuapp.yomitsu.local.domain.model.LocalManga
+import io.github.yomitsuapp.parsers.model.Manga
+import io.github.yomitsuapp.parsers.model.MangaChapter
+import io.github.yomitsuapp.parsers.model.MangaState
+import io.github.yomitsuapp.parsers.util.ifNullOrEmpty
+import io.github.yomitsuapp.parsers.util.nullIfEmpty
+import io.github.yomitsuapp.yomitsu.reader.data.filterChapters
+import java.util.Locale
+
+data class MangaDetails(
+    private val manga: Manga,
+    private val localManga: LocalManga?,
+    private val override: MangaOverride?,
+    val description: CharSequence?,
+    val isLoaded: Boolean,
+) {
+
+    constructor(manga: Manga) : this(
+        manga = manga,
+        localManga = null,
+        override = null,
+        description = null,
+        isLoaded = false,
+    )
+
+    val id: Long
+        get() = manga.id
+
+    val allChapters: List<MangaChapter> by lazy { mergeChapters() }
+
+    /** The chapters of an online title as the site lists them, with the addresses they have there; downloaded copies are not put in their place. */
+    val remoteChapters: List<MangaChapter>?
+        get() = manga.chapters.takeUnless { manga.isLocal }
+
+    val chapters: Map<String?, List<MangaChapter>> by lazy {
+        allChapters.groupBy { it.branch }
+    }
+
+    val isLocal
+        get() = manga.isLocal
+
+    val local: LocalManga?
+        get() = localManga ?: if (manga.isLocal && isLocalFileUrl(manga.url)) {
+            runCatching { LocalManga(manga) }.getOrNull()
+        } else {
+            null
+        }
+
+    val coverUrl: String?
+        get() = override?.coverUrl
+            .ifNullOrEmpty { manga.largeCoverUrl }
+            .ifNullOrEmpty { manga.coverUrl }
+            .ifNullOrEmpty { localManga?.manga?.coverUrl }
+            ?.nullIfEmpty()
+
+    val isRestricted: Boolean
+        get() = manga.state == MangaState.RESTRICTED
+
+    private val mergedManga by lazy {
+        if (localManga == null) {
+            // fast path
+            manga.withOverride(override)
+        } else {
+            manga.copy(
+                title = override?.title.ifNullOrEmpty { manga.title },
+                coverUrl = override?.coverUrl.ifNullOrEmpty { manga.coverUrl },
+                largeCoverUrl = override?.coverUrl.ifNullOrEmpty { manga.largeCoverUrl },
+                contentRating = override?.contentRating ?: manga.contentRating,
+                chapters = allChapters,
+            )
+        }
+    }
+
+    fun toManga() = mergedManga
+
+    fun getLocale(): Locale? {
+        findAppropriateLocale(chapters.keys.singleOrNull())?.let {
+            return it
+        }
+        return manga.source.getLocale()
+    }
+
+    fun filterChapters(branch: String?) = copy(
+        manga = manga.filterChapters(branch),
+        localManga = localManga?.run {
+            copy(manga = manga.filterChapters(branch))
+        },
+    )
+
+    private fun mergeChapters(): List<MangaChapter> {
+        val chapters = manga.chapters
+        val localChapters = local?.manga?.chapters.orEmpty()
+        if (chapters.isNullOrEmpty()) {
+            return localChapters
+        }
+        val localMap = if (localChapters.isNotEmpty()) {
+            localChapters.associateByTo(LinkedHashMap(localChapters.size)) { it.id }
+        } else {
+            null
+        }
+        val result = ArrayList<MangaChapter>(chapters.size)
+        for (chapter in chapters) {
+            val local = localMap?.remove(chapter.id)
+            result += local ?: chapter
+        }
+        if (!localMap.isNullOrEmpty()) {
+            result.addAll(localMap.values)
+        }
+        return result
+    }
+
+    private fun findAppropriateLocale(name: String?): Locale? {
+        if (name.isNullOrEmpty()) {
+            return null
+        }
+        return Locale.getAvailableLocales().find { lc ->
+            name.contains(lc.getDisplayName(lc), ignoreCase = true) ||
+                name.contains(lc.getDisplayName(Locale.ENGLISH), ignoreCase = true) ||
+                name.contains(lc.getDisplayLanguage(lc), ignoreCase = true) ||
+                name.contains(lc.getDisplayLanguage(Locale.ENGLISH), ignoreCase = true)
+        }
+    }
+}
+
+internal fun isLocalFileUrl(url: String): Boolean {
+    if (!url.startsWith("file:", ignoreCase = true)) {
+        return false
+    }
+    val pathPart = url.substring(5)
+    return pathPart.startsWith("/") && pathPart.trimStart('/').isNotEmpty()
+}

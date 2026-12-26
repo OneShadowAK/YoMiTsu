@@ -1,0 +1,17 @@
+package io.github.yomitsuapp.yomitsu.settings.utils
+
+import androidx.annotation.StringRes
+import androidx.preference.EditTextPreference
+import androidx.preference.Preference
+import io.github.yomitsuapp.parsers.util.ifNullOrEmpty
+
+class EditTextFallbackSummaryProvider(
+	@StringRes private val fallbackResId: Int,
+) : Preference.SummaryProvider<EditTextPreference> {
+
+	override fun provideSummary(
+		preference: EditTextPreference,
+	): CharSequence = preference.text.ifNullOrEmpty {
+		preference.context.getString(fallbackResId)
+	}
+}

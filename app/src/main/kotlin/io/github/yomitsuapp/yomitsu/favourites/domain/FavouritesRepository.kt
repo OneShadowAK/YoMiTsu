@@ -1,0 +1,395 @@
+package io.github.yomitsuapp.yomitsu.favourites.domain
+
+import android.content.Context
+import androidx.room.withTransaction
+import dagger.Reusable
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.withContext
+import io.github.yomitsuapp.yomitsu.core.db.MangaDatabase
+import io.github.yomitsuapp.yomitsu.core.db.TABLE_FAVOURITES
+import io.github.yomitsuapp.yomitsu.core.db.TABLE_FAVOURITE_CATEGORIES
+import io.github.yomitsuapp.yomitsu.core.db.entity.MangaState
+import io.github.yomitsuapp.yomitsu.core.db.entity.toEntities
+import io.github.yomitsuapp.yomitsu.core.db.entity.toEntity
+import io.github.yomitsuapp.yomitsu.core.db.entity.toMangaList
+import io.github.yomitsuapp.yomitsu.core.model.BOOK_CONTENT_TYPE
+import io.github.yomitsuapp.yomitsu.core.model.FavouriteCategory
+import io.github.yomitsuapp.yomitsu.core.model.LibraryQueryMatcher
+import io.github.yomitsuapp.yomitsu.core.model.unwrap
+import io.github.yomitsuapp.yomitsu.core.model.toMangaSources
+import io.github.yomitsuapp.yomitsu.core.ui.util.ReversibleHandle
+import io.github.yomitsuapp.yomitsu.core.util.ext.mapItems
+import io.github.yomitsuapp.yomitsu.favourites.data.FavouriteCategoryEntity
+import io.github.yomitsuapp.yomitsu.favourites.data.FavouriteEntity
+import io.github.yomitsuapp.yomitsu.favourites.data.toFavouriteCategory
+import io.github.yomitsuapp.yomitsu.favourites.data.toMangaList
+import io.github.yomitsuapp.yomitsu.favourites.domain.model.Cover
+import io.github.yomitsuapp.yomitsu.list.domain.ListFilterOption
+import io.github.yomitsuapp.yomitsu.list.domain.ListSortOrder
+import io.github.yomitsuapp.parsers.model.ContentType
+import io.github.yomitsuapp.parsers.model.Manga
+import io.github.yomitsuapp.parsers.model.MangaSource
+import io.github.yomitsuapp.parsers.model.MangaState
+import io.github.yomitsuapp.parsers.model.ParserMangaSource
+import io.github.yomitsuapp.parsers.util.levenshteinDistance
+import io.github.yomitsuapp.yomitsu.search.domain.SearchKind
+import io.github.yomitsuapp.yomitsu.sync.domain.SyncController
+import java.util.EnumSet
+import javax.inject.Inject
+
+@Reusable
+class FavouritesRepository @Inject constructor(
+	private val db: MangaDatabase,
+	private val localObserver: LocalFavoritesObserver,
+	private val syncController: SyncController,
+	@ApplicationContext private val context: Context,
+) {
+
+	suspend fun getAllManga(): List<Manga> {
+		val entities = db.getFavouritesDao().findAll()
+		return entities.toMangaList()
+	}
+
+	suspend fun getLastManga(limit: Int): List<Manga> {
+		val entities = db.getFavouritesDao().findLast(limit)
+		return entities.toMangaList()
+	}
+
+	suspend fun search(query: String, kind: SearchKind, limit: Int): List<Manga> {
+		val dao = db.getFavouritesDao()
+		val q = "%$query%"
+		val entities = when (kind) {
+			SearchKind.SIMPLE,
+			SearchKind.TITLE -> dao.searchByTitle(q, limit).sortedBy { it.manga.title.levenshteinDistance(query) }
+
+			SearchKind.AUTHOR -> dao.searchByAuthor(q, limit)
+			SearchKind.TAG -> dao.searchByTag(q, limit)
+		}
+		return entities.toMangaList()
+	}
+
+	fun observeAll(
+		order: ListSortOrder,
+		filterOptions: Set<ListFilterOption>,
+		limit: Int,
+		searchQuery: String = "",
+	): Flow<List<Manga>> {
+		if (ListFilterOption.Downloaded in filterOptions) {
+			return localObserver.observeAll(order, filterOptions, limit).filterByQuery(searchQuery)
+		}
+		return db.getFavouritesDao().observeAll(order, filterOptions, limit, searchQuery, context)
+			.map { it.toMangaList() }
+	}
+
+	/**
+	 * The on-device observer reads the filesystem index rather than the favourites table, so it cannot
+	 * take a SQL predicate; narrow it in memory instead.
+	 */
+	private fun Flow<List<Manga>>.filterByQuery(query: String): Flow<List<Manga>> = if (query.isEmpty()) {
+		this
+	} else {
+		map { list -> list.filter { LibraryQueryMatcher.matchesManga(it, query, context) } }
+	}
+
+	suspend fun getManga(categoryId: Long): List<Manga> {
+		val entities = db.getFavouritesDao().findAll(categoryId)
+		return entities.toMangaList()
+	}
+
+	fun observeAll(
+		categoryId: Long,
+		order: ListSortOrder,
+		filterOptions: Set<ListFilterOption>,
+		limit: Int,
+		searchQuery: String = "",
+	): Flow<List<Manga>> {
+		if (ListFilterOption.Downloaded in filterOptions) {
+			return localObserver.observeAll(categoryId, order, filterOptions, limit).filterByQuery(searchQuery)
+		}
+		return db.getFavouritesDao().observeAll(categoryId, order, filterOptions, limit, searchQuery, context)
+			.map { it.toMangaList() }
+	}
+
+	fun observeAll(
+		categoryId: Long,
+		filterOptions: Set<ListFilterOption>,
+		limit: Int,
+		searchQuery: String = "",
+	): Flow<List<Manga>> {
+		return observeOrder(categoryId)
+			.flatMapLatest { order -> observeAll(categoryId, order, filterOptions, limit, searchQuery) }
+	}
+
+	fun observeMangaCount(): Flow<Int> {
+		return db.getFavouritesDao().observeMangaCount()
+			.distinctUntilChanged()
+	}
+
+	suspend fun findPopularTagTitles(categoryId: Long, limit: Int): List<String> {
+		return db.getFavouritesDao().run {
+			if (categoryId == 0L) {
+				findPopularTagTitles(limit)
+			} else {
+				findPopularTagTitles(categoryId, limit)
+			}
+		}
+	}
+
+	fun observeCategories(): Flow<List<FavouriteCategory>> {
+		return db.getFavouriteCategoriesDao().observeAll().mapItems {
+			it.toFavouriteCategory()
+		}.distinctUntilChanged()
+	}
+
+	fun observeCategoriesForLibrary(): Flow<List<FavouriteCategory>> {
+		return db.getFavouriteCategoriesDao().observeAllVisible().mapItems {
+			it.toFavouriteCategory()
+		}.distinctUntilChanged()
+	}
+
+	fun observeCategoriesWithCovers(): Flow<Map<FavouriteCategory, List<Cover>>> {
+		return db.invalidationTracker.createFlow(
+			TABLE_FAVOURITES,
+			TABLE_FAVOURITE_CATEGORIES,
+			emitInitialState = true,
+		).mapLatest {
+			db.withTransaction {
+				val categories = db.getFavouriteCategoriesDao().findAll()
+				val res = LinkedHashMap<FavouriteCategory, List<Cover>>(categories.size)
+				for (entity in categories) {
+					val cat = entity.toFavouriteCategory()
+					res[cat] = db.getFavouritesDao().findCovers(
+						categoryId = cat.id,
+						order = cat.order,
+					)
+				}
+				res
+			}
+		}.distinctUntilChanged()
+	}
+
+	suspend fun getAllFavoritesCovers(order: ListSortOrder, limit: Int): List<Cover> {
+		return db.getFavouritesDao().findCovers(order, limit)
+	}
+
+	fun observeCategory(id: Long): Flow<FavouriteCategory?> {
+		return db.getFavouriteCategoriesDao().observe(id)
+			.map { it?.toFavouriteCategory() }
+	}
+
+	fun observeCategoriesIds(mangaId: Long): Flow<Set<Long>> {
+		return db.getFavouritesDao().observeIds(mangaId).map { it.toSet() }
+	}
+
+	fun observeCategories(mangaId: Long): Flow<Set<FavouriteCategory>> {
+		return db.getFavouritesDao().observeCategories(mangaId).map {
+			it.mapTo(LinkedHashSet(it.size)) { x -> x.toFavouriteCategory() }
+		}
+	}
+
+	suspend fun getCategory(id: Long): FavouriteCategory {
+		return db.getFavouriteCategoriesDao().find(id.toInt()).toFavouriteCategory()
+	}
+
+	suspend fun isFavorite(mangaId: Long): Boolean {
+		return db.getFavouritesDao().findCategoriesCount(mangaId) != 0
+	}
+
+	suspend fun getCategoriesIds(mangaId: Long): Set<Long> {
+		return db.getFavouritesDao().findCategoriesIds(mangaId).toSet()
+	}
+
+	suspend fun findPopularSources(categoryId: Long, limit: Int): List<MangaSource> {
+		return db.getFavouritesDao().run {
+			if (categoryId == 0L) {
+				findPopularSources(limit)
+			} else {
+				findPopularSources(categoryId, limit)
+			}
+		}.toMangaSources()
+	}
+
+	/** The content types the favourites of a category (0 is all of them) hold; local EPUBs count as books. */
+	suspend fun findContentTypes(categoryId: Long): Set<ContentType> {
+		val dao = db.getFavouritesDao()
+		val sources = if (categoryId == 0L) dao.findAllSources() else dao.findAllSources(categoryId)
+		val result = HashSet<ContentType>()
+		sources.toMangaSources().mapNotNullTo(result) { (it.unwrap() as? ParserMangaSource)?.contentType }
+		if (if (categoryId == 0L) dao.hasLocalBooks() else dao.hasLocalBooks(categoryId)) {
+			BOOK_CONTENT_TYPE?.let { result += it }
+		}
+		return result
+	}
+
+	suspend fun findStates(categoryId: Long): Set<MangaState> {
+		val dao = db.getFavouritesDao()
+		val raw = if (categoryId == 0L) dao.findAllStates() else dao.findAllStates(categoryId)
+		return raw.mapNotNullTo(EnumSet.noneOf(MangaState::class.java)) { MangaState(it) }
+	}
+
+	suspend fun createCategory(
+		title: String,
+		sortOrder: ListSortOrder,
+		isTrackerEnabled: Boolean,
+		isVisibleOnShelf: Boolean,
+	): FavouriteCategory {
+		val entity = FavouriteCategoryEntity(
+			title = title,
+			createdAt = System.currentTimeMillis(),
+			sortKey = db.getFavouriteCategoriesDao().getNextSortKey(),
+			categoryId = 0,
+			order = sortOrder.name,
+			track = isTrackerEnabled,
+			deletedAt = 0L,
+			isVisibleInLibrary = isVisibleOnShelf,
+		)
+		val id = db.getFavouriteCategoriesDao().insert(entity)
+		val category = entity.toFavouriteCategory(id)
+		return category
+	}
+
+	suspend fun updateCategory(
+		id: Long,
+		title: String,
+		sortOrder: ListSortOrder,
+		isTrackerEnabled: Boolean,
+		isVisibleOnShelf: Boolean,
+	) {
+		db.getFavouriteCategoriesDao().update(id, title, sortOrder.name, isTrackerEnabled, isVisibleOnShelf)
+	}
+
+	suspend fun updateCategory(id: Long, isVisibleInLibrary: Boolean) {
+		db.getFavouriteCategoriesDao().updateVisibility(id, isVisibleInLibrary)
+	}
+
+	suspend fun updateCategoryTracking(id: Long, isTrackingEnabled: Boolean) {
+		db.getFavouriteCategoriesDao().updateTracking(id, isTrackingEnabled)
+	}
+
+	suspend fun removeCategories(ids: Collection<Long>) {
+		db.withTransaction {
+			for (id in ids) {
+				db.getFavouritesDao().deleteAll(id)
+				db.getFavouriteCategoriesDao().delete(id)
+			}
+			db.getChaptersDao().gc()
+		}
+	}
+
+	suspend fun setCategoryOrder(id: Long, order: ListSortOrder) {
+		db.getFavouriteCategoriesDao().updateOrder(id, order.name)
+	}
+
+	suspend fun reorderCategories(orderedIds: List<Long>) {
+		val dao = db.getFavouriteCategoriesDao()
+		db.withTransaction {
+			for ((i, id) in orderedIds.withIndex()) {
+				dao.updateSortKey(id, i)
+			}
+		}
+	}
+
+	suspend fun addToCategory(categoryId: Long, mangas: Collection<Manga>) {
+		db.withTransaction {
+			for (manga in mangas) {
+				val tags = manga.tags.toEntities()
+				db.getTagsDao().upsert(tags)
+				db.getMangaDao().upsert(manga.toEntity(), tags)
+				val entity = FavouriteEntity(
+					mangaId = manga.id,
+					categoryId = categoryId,
+					createdAt = System.currentTimeMillis(),
+					sortKey = 0,
+					deletedAt = 0L,
+					isPinned = false,
+				)
+				db.getFavouritesDao().insert(entity)
+			}
+		}
+	}
+
+	suspend fun removeFromFavourites(ids: Collection<Long>): ReversibleHandle {
+		db.withTransaction {
+			for (id in ids) {
+				db.getFavouritesDao().delete(mangaId = id)
+			}
+			db.getChaptersDao().gc()
+		}
+		return ReversibleHandle { recoverToFavourites(ids) }
+	}
+
+	suspend fun removeFromCategory(categoryId: Long, ids: Collection<Long>): ReversibleHandle {
+		db.withTransaction {
+			for (id in ids) {
+				db.getFavouritesDao().delete(categoryId = categoryId, mangaId = id)
+			}
+			db.getChaptersDao().gc()
+		}
+		return ReversibleHandle { recoverToCategory(categoryId, ids) }
+	}
+
+	suspend fun setPinned(mangaIds: Collection<Long>, categoryId: Long, isPinned: Boolean) {
+		db.withTransaction {
+			val dao = db.getFavouritesDao()
+			for (id in mangaIds) {
+				if (categoryId == 0L) {
+					dao.setPinned(id, isPinned)
+				} else {
+					dao.setPinned(id, categoryId, isPinned)
+				}
+			}
+		}
+	}
+
+	suspend fun getPinnedIds(categoryId: Long): Set<Long> {
+		val dao = db.getFavouritesDao()
+		return if (categoryId == 0L) {
+			dao.findAllPinnedIds().toSet()
+		} else {
+			dao.findPinnedIds(categoryId).toSet()
+		}
+	}
+
+	private fun observeOrder(categoryId: Long): Flow<ListSortOrder> {
+		return db.getFavouriteCategoriesDao().observe(categoryId)
+			.filterNotNull()
+			.map { x -> ListSortOrder(x.order, ListSortOrder.NEWEST) }
+			.distinctUntilChanged()
+	}
+
+	suspend fun getMostUpdatedCategories(limit: Int): List<FavouriteCategory> {
+		return db.getFavouriteCategoriesDao().getMostUpdatedCategories(limit).map {
+			it.toFavouriteCategory()
+		}
+	}
+
+	private suspend fun recoverToFavourites(ids: Collection<Long>) {
+		val syncedUntil = getSyncedUntil()
+		db.withTransaction {
+			for (id in ids) {
+				db.getFavouritesDao().recover(mangaId = id, syncedUntil = syncedUntil)
+			}
+		}
+	}
+
+	private suspend fun recoverToCategory(categoryId: Long, ids: Collection<Long>) {
+		val syncedUntil = getSyncedUntil()
+		db.withTransaction {
+			for (id in ids) {
+				db.getFavouritesDao().recover(mangaId = id, categoryId = categoryId, syncedUntil = syncedUntil)
+			}
+		}
+	}
+
+	/** Asks the system, so not on the main thread. */
+	private suspend fun getSyncedUntil(): Long = withContext(Dispatchers.Default) {
+		syncController.getFavouritesSyncedUntil()
+	}
+}
