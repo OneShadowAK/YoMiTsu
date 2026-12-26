@@ -195,7 +195,7 @@ List<DecodedMirrorServer> decodeAnimeStreamMirrors(
 
   // 3. `.server-item`, `data-video`, `data-embed`, `data-url` server selectors.
   for (final node in doc.querySelectorAll(
-    '.server-item, [data-video], [data-embed], .video-server a, .episode-servers button',
+    '.server-item, [data-video], [data-embed], .video-server a, .episode-servers button, a[data-server]',
   )) {
     final rawAttr = node.attributes['data-video'] ??
         node.attributes['data-embed'] ??
@@ -206,14 +206,46 @@ List<DecodedMirrorServer> decodeAnimeStreamMirrors(
     final url = _tryDecodeBase64IframeUrl(rawAttr, pageUrl);
     if (url != null) {
       final isDirect = RegExp(r'\.(m3u8|mp4)(\?|$)', caseSensitive: false).hasMatch(url);
-      add(node.text.trim(), url, isDirect);
+      final serverLabel = node.attributes['data-server']?.trim() ??
+          node.attributes['data-name']?.trim() ??
+          node.text.trim();
+      add(serverLabel, url, isDirect);
     }
   }
 
-  // 4. Standard `<iframe>` embeds on page.
+  // 3b. DonghuaNation inline Dailymotion web-sdk JSON config (`video_id` + `player_id`).
+  final dmJsonRe = RegExp(
+    r'"provider"\s*:\s*"dailymotion"[^}]{0,400}?"video_id"\s*:\s*"([A-Za-z0-9]+)"(?:[^}]{0,240}?"player_id"\s*:\s*"([A-Za-z0-9]+)")?',
+    caseSensitive: false,
+  );
+  for (final m in dmJsonRe.allMatches(htmlBody)) {
+    final videoId = m.group(1);
+    final playerId = m.group(2) ?? 'x1j18a';
+    if (videoId != null && videoId.isNotEmpty) {
+      add(
+        'Dailymotion HD',
+        'https://geo.dailymotion.com/player/$playerId.html?video=$videoId',
+        false,
+      );
+    }
+  }
+
+  // 3c. MyDonghua / WordPress escaped `const defaultEmbed = "<iframe ... src=\"https:\/\/...\""`.
+  final escapedIframeRe = RegExp(
+    r'(?:defaultEmbed|embedHtml|videoEmbed)\s*=\s*["\x27][^;]{0,600}?src=\\?["\x27](https?:[^"\\\s<>]+)',
+    caseSensitive: false,
+  );
+  for (final m in escapedIframeRe.allMatches(htmlBody)) {
+    final raw = m.group(1)?.replaceAll(r'\/', '/').replaceAll(r'\"', '');
+    if (raw != null && raw.startsWith('http')) {
+      add('Primary Player', raw, false);
+    }
+  }
+
+  // 4. Standard `<iframe>` embeds on page (skip about:blank placeholders).
   for (final iframe in doc.querySelectorAll('iframe[src], iframe[data-src]')) {
-    final src = iframe.attributes['src'] ?? iframe.attributes['data-src'] ?? '';
-    if (src.trim().isNotEmpty) {
+    final src = (iframe.attributes['src'] ?? iframe.attributes['data-src'] ?? '').trim();
+    if (src.isNotEmpty && !src.startsWith('about:') && !src.startsWith('javascript:')) {
       add('Server ${servers.length + 1}', src, false);
     }
   }
@@ -353,6 +385,12 @@ List<CatalogEntry> parseWeebCentralCatalogHtml(String htmlBody, String baseUrl) 
     if (link == null) continue;
     final href = _resolveUrl(baseUrl, link.attributes['href']);
     if (!href.startsWith('http') || !seen.add(href)) continue;
+    final lowerHref = href.toLowerCase();
+    if (lowerHref.contains('/list-mode') ||
+        lowerHref.contains('/bookmark') ||
+        lowerHref.contains('/schedule')) {
+      continue;
+    }
     final titleEl = article.querySelector('a[href*="/series/"] .truncate, .text-ellipsis, img');
     final title = (titleEl?.localName == 'img'
             ? titleEl?.attributes['alt']
@@ -557,6 +595,12 @@ List<CatalogEntry> parseAnimeStreamCatalogHtml(
     if (link == null) continue;
     final href = _resolveUrl(baseUrl, link.attributes['href']);
     if (!href.startsWith('http') || !seen.add(href)) continue;
+    final lowerHref = href.toLowerCase();
+    if (lowerHref.contains('/list-mode') ||
+        lowerHref.contains('/bookmark') ||
+        lowerHref.contains('/schedule')) {
+      continue;
+    }
     final title = (card.querySelector('.tt')?.text ??
             link.attributes['title'] ??
             card.querySelector('img')?.attributes['alt'] ??
