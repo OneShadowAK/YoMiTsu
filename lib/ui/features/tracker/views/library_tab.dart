@@ -6,6 +6,7 @@ import '../../../core/app_theme.dart';
 import '../../../core/cover_image.dart';
 import '../view_models/tracker_view_model.dart';
 import 'series_detail_page.dart';
+import '../../../core/yomitsu_toast.dart';
 
 /// Kotatsu-inspired Library tab featuring a responsive 2:3 poster cover grid,
 /// List/Grid toggle, search, category chips, sort dropdown, and Add Series sheet.
@@ -226,14 +227,7 @@ class _LibraryTabState extends State<LibraryTab> {
       customSelector: selector,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          err ?? 'Added to Library — fetching metadata & chapters…',
-        ),
-        backgroundColor: err != null ? AppTheme.errorRose : null,
-      ),
-    );
+    YoMiTsuToast.show(context, err ?? 'Added to Library — fetching metadata & chapters…');
   }
 
   @override

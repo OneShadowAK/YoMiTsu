@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/bridge/yomitsu_bridge.dart';
 import '../../data/services/ad_block_service.dart';
+import '../../ui/core/yomitsu_toast.dart';
 
 /// Brave / Floorp-grade Shields Quick-Panel & Filter Lists Manager.
 class ShieldsSettingsPage extends StatefulWidget {
@@ -106,11 +107,7 @@ class _ShieldsSettingsPageState extends State<ShieldsSettingsPage> {
               ),
               FilledButton.tonalIcon(
                 onPressed: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Filter lists are up to date (bundled snapshot ready).'),
-                    ),
-                  );
+                  YoMiTsuToast.show(context, 'Filter lists are up to date (bundled snapshot ready).');
                 },
                 icon: const Icon(Icons.sync_rounded, size: 16),
                 label: const Text('OTA Update'),

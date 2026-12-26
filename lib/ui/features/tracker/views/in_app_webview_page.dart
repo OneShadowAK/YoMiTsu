@@ -7,6 +7,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../core/app_theme.dart';
 import '../view_models/tracker_view_model.dart';
+import '../../../core/yomitsu_toast.dart';
 
 /// Interactive WebView fallback allowing users to browse or manually pass a
 /// verification page directly in the UI, then tap `+ Track Current Page`.
@@ -62,12 +63,7 @@ class _InAppWebViewPageState extends State<InAppWebViewPage> {
       mediaTypeOverride: widget.mediaType,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(err ?? 'Added "$_currentUrl" to Library!'),
-        backgroundColor: err != null ? AppTheme.errorRose : null,
-      ),
-    );
+    YoMiTsuToast.show(context, err ?? 'Added "$_currentUrl" to Library!');
   }
 
   @override

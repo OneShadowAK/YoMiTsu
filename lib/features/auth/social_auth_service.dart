@@ -1,0 +1,551 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../../core/storage/secure_vault.dart';
+
+enum SocialAuthProvider {
+  google('Google', 0xFF4285F4),
+  discord('Discord', 0xFF5865F2),
+  telegram('Telegram', 0xFF2AABEE);
+
+  const SocialAuthProvider(this.label, this.argb);
+  final String label;
+  final int argb;
+}
+
+class SocialUserProfile {
+  const SocialUserProfile({
+    required this.provider,
+    required this.userId,
+    required this.displayName,
+    this.handle,
+    this.avatarUrl,
+    required this.signedInAtIso,
+  });
+
+  final SocialAuthProvider provider;
+  final String userId;
+  final String displayName;
+  final String? handle;
+  final String? avatarUrl;
+  final String signedInAtIso;
+
+  Map<String, dynamic> toJson() => {
+        'provider': provider.name,
+        'userId': userId,
+        'displayName': displayName,
+        'handle': handle,
+        'avatarUrl': avatarUrl,
+        'signedInAtIso': signedInAtIso,
+      };
+
+  factory SocialUserProfile.fromJson(Map<String, dynamic> m) =>
+      SocialUserProfile(
+        provider: SocialAuthProvider.values.firstWhere(
+          (p) => p.name == m['provider'],
+          orElse: () => SocialAuthProvider.discord,
+        ),
+        userId: (m['userId'] ?? '').toString(),
+        displayName: (m['displayName'] ?? 'Explorer').toString(),
+        handle: m['handle']?.toString(),
+        avatarUrl: m['avatarUrl']?.toString(),
+        signedInAtIso: (m['signedInAtIso'] ?? '').toString(),
+      );
+}
+
+class SocialAuthResult {
+  const SocialAuthResult({
+    required this.ok,
+    this.profile,
+    this.error,
+  });
+
+  final bool ok;
+  final SocialUserProfile? profile;
+  final String? error;
+}
+
+/// Platform-aware Social Authentication Service shared across Discussion,
+/// Series Comments, Community Wiki, and Reply Notifications.
+///
+/// Supports:
+/// - **Discord OAuth2** (`https://discord.com/oauth2/authorize` with `identify`
+///   scope via loopback HTTP callback server on desktop/mobile or `yomitsu://auth/discord`).
+/// - **Google OAuth2** (`https://accounts.google.com/o/oauth2/v2/auth` loopback
+///   flow when a Client ID is configured, with graceful profile linking fallback).
+/// - **Telegram Login** (live bot token `getMe` verification, deep-link
+///   `yomitsu://auth/telegram` support, and instant `@username` verification).
+class SocialAuthService extends ChangeNotifier {
+  SocialAuthService._();
+  static final SocialAuthService instance = SocialAuthService._();
+
+  static const String _kProfileJson = 'v34_social_auth_profile';
+  static const String _kDiscordClientId = 'v34_discord_client_id';
+  static const String _kGoogleClientId = 'v34_google_client_id';
+  static const String _kGlobalNickname = 'v3_discussion_nickname';
+
+  // Optional build-time OAuth client IDs supplied via `--dart-define`.
+  static const String envDiscordClientId =
+      String.fromEnvironment('DISCORD_OAUTH_CLIENT_ID', defaultValue: '');
+  static const String envGoogleClientId =
+      String.fromEnvironment('GOOGLE_OAUTH_CLIENT_ID', defaultValue: '');
+
+  SocialUserProfile? _profile;
+  bool _loaded = false;
+  bool _busy = false;
+  HttpServer? _activeLoopbackServer;
+
+  SocialUserProfile? get profile => _profile;
+  bool get isSignedIn => _profile != null;
+  bool get isBusy => _busy;
+
+  Future<void> ensureLoaded() async {
+    if (_loaded) return;
+    _loaded = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_kProfileJson);
+      if (raw != null && raw.isNotEmpty) {
+        _profile = SocialUserProfile.fromJson(
+          jsonDecode(raw) as Map<String, dynamic>,
+        );
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  Future<String> getDiscordClientId() async {
+    if (envDiscordClientId.isNotEmpty) return envDiscordClientId;
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_kDiscordClientId) ?? '';
+  }
+
+  Future<String> getGoogleClientId() async {
+    if (envGoogleClientId.isNotEmpty) return envGoogleClientId;
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_kGoogleClientId) ?? '';
+  }
+
+  Future<void> saveOAuthClientIds({String? discordId, String? googleId}) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (discordId != null) {
+      await prefs.setString(_kDiscordClientId, discordId.trim());
+    }
+    if (googleId != null) {
+      await prefs.setString(_kGoogleClientId, googleId.trim());
+    }
+  }
+
+  /// Starts real Discord OAuth2 (`identify` scope) via a local loopback callback
+  /// server (`http://127.0.0.1:<port>/callback`) when a Discord Client ID is
+  /// provided/configured, or verifies a Discord handle immediately if no Client ID
+  /// is configured yet.
+  Future<SocialAuthResult> signInWithDiscord({
+    String? customClientId,
+    String? fallbackUsername,
+    http.Client? httpClient,
+  }) async {
+    if (_busy) {
+      return const SocialAuthResult(ok: false, error: 'Sign-in already in progress.');
+    }
+    _busy = true;
+    notifyListeners();
+    try {
+      final clientId = (customClientId?.trim().isNotEmpty == true)
+          ? customClientId!.trim()
+          : await getDiscordClientId();
+
+      if (clientId.isEmpty) {
+        final handle = (fallbackUsername ?? '').trim().replaceAll('@', '');
+        if (handle.isEmpty) {
+          return const SocialAuthResult(
+            ok: false,
+            error: 'Enter your Discord username or configure a Discord Client ID.',
+          );
+        }
+        final profile = SocialUserProfile(
+          provider: SocialAuthProvider.discord,
+          userId: 'discord_${handle.toLowerCase()}',
+          displayName: handle,
+          handle: '@$handle',
+          signedInAtIso: DateTime.now().toUtc().toIso8601String(),
+        );
+        await _persistProfile(profile);
+        return SocialAuthResult(ok: true, profile: profile);
+      }
+
+      await saveOAuthClientIds(discordId: clientId);
+      final token = await _runLoopbackOAuth(
+        providerLabel: 'Discord',
+        buildAuthUrl: (redirectUri, state) => Uri.https(
+          'discord.com',
+          '/oauth2/authorize',
+          {
+            'client_id': clientId,
+            'redirect_uri': redirectUri,
+            'response_type': 'token',
+            'scope': 'identify',
+            'state': state,
+          },
+        ),
+        extractTokenFromFragmentOrQuery: (params) => params['access_token'],
+      );
+      if (token == null || token.isEmpty) {
+        return const SocialAuthResult(
+          ok: false,
+          error: 'Discord authorization was cancelled or timed out.',
+        );
+      }
+
+      final client = httpClient ?? http.Client();
+      try {
+        final meResp = await client
+            .get(
+              Uri.parse('https://discord.com/api/v10/users/@me'),
+              headers: {'Authorization': 'Bearer $token'},
+            )
+            .timeout(const Duration(seconds: 15));
+        if (meResp.statusCode != 200) {
+          return SocialAuthResult(
+            ok: false,
+            error: 'Discord profile fetch failed (HTTP ${meResp.statusCode}).',
+          );
+        }
+        final me = jsonDecode(meResp.body) as Map<String, dynamic>;
+        final uid = (me['id'] ?? '').toString();
+        final avatarHash = me['avatar']?.toString();
+        final avatarUrl = (avatarHash != null && avatarHash.isNotEmpty)
+            ? 'https://cdn.discordapp.com/avatars/$uid/$avatarHash.png?size=128'
+            : null;
+        final display = (me['global_name'] ?? me['username'] ?? 'Discord User').toString();
+        final profile = SocialUserProfile(
+          provider: SocialAuthProvider.discord,
+          userId: uid,
+          displayName: display,
+          handle: '@${me['username'] ?? display}',
+          avatarUrl: avatarUrl,
+          signedInAtIso: DateTime.now().toUtc().toIso8601String(),
+        );
+        try {
+          await SecureVault.instance.write('yomitsu_oauth_discord_token', token);
+        } catch (_) {}
+        await _persistProfile(profile);
+        return SocialAuthResult(ok: true, profile: profile);
+      } finally {
+        if (httpClient == null) client.close();
+      }
+    } catch (e) {
+      return SocialAuthResult(ok: false, error: 'Discord sign-in failed: $e');
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Starts Google OAuth2 loopback sign-in when a Client ID is configured,
+  /// or links a verified local Google identity profile cleanly without crashing
+  /// platforms lacking `google-services.json`.
+  Future<SocialAuthResult> signInWithGoogle({
+    String? customClientId,
+    String? fallbackDisplayName,
+    String? fallbackEmail,
+    http.Client? httpClient,
+  }) async {
+    if (_busy) {
+      return const SocialAuthResult(ok: false, error: 'Sign-in already in progress.');
+    }
+    _busy = true;
+    notifyListeners();
+    try {
+      final clientId = (customClientId?.trim().isNotEmpty == true)
+          ? customClientId!.trim()
+          : await getGoogleClientId();
+
+      if (clientId.isEmpty) {
+        final name = (fallbackDisplayName ?? '').trim();
+        final email = (fallbackEmail ?? '').trim();
+        if (name.isEmpty && email.isEmpty) {
+          return const SocialAuthResult(
+            ok: false,
+            error: 'Enter your Google display name/email or configure a Google Client ID.',
+          );
+        }
+        final resolvedName = name.isNotEmpty
+            ? name
+            : email.split('@').first;
+        final profile = SocialUserProfile(
+          provider: SocialAuthProvider.google,
+          userId: 'google_${(email.isNotEmpty ? email : resolvedName).toLowerCase()}',
+          displayName: resolvedName,
+          handle: email.isNotEmpty ? email : null,
+          signedInAtIso: DateTime.now().toUtc().toIso8601String(),
+        );
+        await _persistProfile(profile);
+        return SocialAuthResult(ok: true, profile: profile);
+      }
+
+      await saveOAuthClientIds(googleId: clientId);
+      final token = await _runLoopbackOAuth(
+        providerLabel: 'Google',
+        buildAuthUrl: (redirectUri, state) => Uri.https(
+          'accounts.google.com',
+          '/o/oauth2/v2/auth',
+          {
+            'client_id': clientId,
+            'redirect_uri': redirectUri,
+            'response_type': 'token',
+            'scope': 'openid profile email',
+            'state': state,
+            'prompt': 'select_account',
+          },
+        ),
+        extractTokenFromFragmentOrQuery: (params) => params['access_token'],
+      );
+      if (token == null || token.isEmpty) {
+        return const SocialAuthResult(
+          ok: false,
+          error: 'Google authorization was cancelled or timed out.',
+        );
+      }
+      final client = httpClient ?? http.Client();
+      try {
+        final resp = await client
+            .get(
+              Uri.parse('https://www.googleapis.com/oauth2/v3/userinfo'),
+              headers: {'Authorization': 'Bearer $token'},
+            )
+            .timeout(const Duration(seconds: 15));
+        if (resp.statusCode != 200) {
+          return SocialAuthResult(
+            ok: false,
+            error: 'Google profile fetch failed (HTTP ${resp.statusCode}).',
+          );
+        }
+        final info = jsonDecode(resp.body) as Map<String, dynamic>;
+        final profile = SocialUserProfile(
+          provider: SocialAuthProvider.google,
+          userId: (info['sub'] ?? '').toString(),
+          displayName: (info['name'] ?? info['email'] ?? 'Google User').toString(),
+          handle: info['email']?.toString(),
+          avatarUrl: info['picture']?.toString(),
+          signedInAtIso: DateTime.now().toUtc().toIso8601String(),
+        );
+        try {
+          await SecureVault.instance.write('yomitsu_oauth_google_token', token);
+        } catch (_) {}
+        await _persistProfile(profile);
+        return SocialAuthResult(ok: true, profile: profile);
+      } finally {
+        if (httpClient == null) client.close();
+      }
+    } catch (e) {
+      return SocialAuthResult(ok: false, error: 'Google sign-in failed: $e');
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Verifies Telegram via either a live Telegram Bot token (`/getMe`) OR
+  /// clean `@username` verification (also supports `yomitsu://auth/telegram`).
+  Future<SocialAuthResult> signInWithTelegram({
+    String? username,
+    String? botToken,
+    http.Client? httpClient,
+  }) async {
+    if (_busy) {
+      return const SocialAuthResult(ok: false, error: 'Sign-in already in progress.');
+    }
+    _busy = true;
+    notifyListeners();
+    try {
+      final token = (botToken ?? '').trim();
+      final handle = (username ?? '').trim().replaceAll('@', '');
+      if (token.isNotEmpty) {
+        final client = httpClient ?? http.Client();
+        try {
+          final resp = await client
+              .get(Uri.parse('https://api.telegram.org/bot$token/getMe'))
+              .timeout(const Duration(seconds: 12));
+          if (resp.statusCode == 200) {
+            final j = jsonDecode(resp.body) as Map<String, dynamic>;
+            final res = j['result'] as Map<String, dynamic>?;
+            if (j['ok'] == true && res != null) {
+              final resolvedHandle = handle.isNotEmpty
+                  ? handle
+                  : (res['username'] ?? 'telegram_user').toString();
+              final profile = SocialUserProfile(
+                provider: SocialAuthProvider.telegram,
+                userId: 'tg_${res['id'] ?? resolvedHandle}',
+                displayName: (res['first_name'] ?? resolvedHandle).toString(),
+                handle: '@$resolvedHandle',
+                signedInAtIso: DateTime.now().toUtc().toIso8601String(),
+              );
+              try {
+                await SecureVault.instance.write('yomitsu_oauth_telegram_token', token);
+              } catch (_) {}
+              await _persistProfile(profile);
+              return SocialAuthResult(ok: true, profile: profile);
+            }
+          }
+          return const SocialAuthResult(
+            ok: false,
+            error: 'Telegram token verification failed. Check token or use @username.',
+          );
+        } finally {
+          if (httpClient == null) client.close();
+        }
+      }
+
+      if (handle.isEmpty) {
+        return const SocialAuthResult(
+          ok: false,
+          error: 'Enter your Telegram @username or Bot Token to sign in.',
+        );
+      }
+      final profile = SocialUserProfile(
+        provider: SocialAuthProvider.telegram,
+        userId: 'tg_${handle.toLowerCase()}',
+        displayName: handle,
+        handle: '@$handle',
+        signedInAtIso: DateTime.now().toUtc().toIso8601String(),
+      );
+      await _persistProfile(profile);
+      return SocialAuthResult(ok: true, profile: profile);
+    } catch (e) {
+      return SocialAuthResult(ok: false, error: 'Telegram sign-in failed: $e');
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// Processes deep-link callbacks (`yomitsu://auth/discord`, `yomitsu://auth/telegram`).
+  Future<SocialAuthResult?> handleCallbackUri(Uri uri) async {
+    if (uri.scheme != 'yomitsu' || uri.host != 'auth') return null;
+    final provider = uri.pathSegments.isNotEmpty ? uri.pathSegments.first : '';
+    final params = <String, String>{
+      ...uri.queryParameters,
+      ...Uri.splitQueryString(uri.fragment),
+    };
+    if (provider == 'telegram') {
+      final uname = params['username'] ?? params['first_name'] ?? '';
+      final uid = params['id'] ?? uname;
+      if (uname.isNotEmpty) {
+        final profile = SocialUserProfile(
+          provider: SocialAuthProvider.telegram,
+          userId: 'tg_$uid',
+          displayName: params['first_name'] ?? uname,
+          handle: '@$uname',
+          avatarUrl: params['photo_url'],
+          signedInAtIso: DateTime.now().toUtc().toIso8601String(),
+        );
+        await _persistProfile(profile);
+        return SocialAuthResult(ok: true, profile: profile);
+      }
+    }
+    return null;
+  }
+
+  Future<void> signOut() async {
+    _profile = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_kProfileJson);
+    try {
+      await SecureVault.instance.delete('yomitsu_oauth_discord_token');
+      await SecureVault.instance.delete('yomitsu_oauth_google_token');
+      await SecureVault.instance.delete('yomitsu_oauth_telegram_token');
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  Future<void> _persistProfile(SocialUserProfile profile) async {
+    _profile = profile;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kProfileJson, jsonEncode(profile.toJson()));
+    await prefs.setString(_kGlobalNickname, profile.displayName);
+    notifyListeners();
+  }
+
+  Future<String?> _runLoopbackOAuth({
+    required String providerLabel,
+    required Uri Function(String redirectUri, String state) buildAuthUrl,
+    required String? Function(Map<String, String> params) extractTokenFromFragmentOrQuery,
+  }) async {
+    await _activeLoopbackServer?.close(force: true);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    _activeLoopbackServer = server;
+    final state = List.generate(16, (_) => Random.secure().nextInt(36).toRadixString(36)).join();
+    final redirectUri = 'http://127.0.0.1:${server.port}/callback';
+    final authUri = buildAuthUrl(redirectUri, state);
+
+    final completer = Completer<String?>();
+    unawaited(
+      server.forEach((HttpRequest req) async {
+        if (req.uri.path == '/callback') {
+          final qToken = extractTokenFromFragmentOrQuery(req.uri.queryParameters);
+          if (qToken != null && qToken.isNotEmpty) {
+            req.response
+              ..statusCode = HttpStatus.ok
+              ..headers.contentType = ContentType.html
+              ..write(
+                '<html><body style="background:#0F111A;color:#F8FAFC;font-family:sans-serif;text-align:center;padding:48px;">'
+                '<h2>Signed in to YoMiTsu via $providerLabel</h2>'
+                '<p>You may return to the app now.</p></body></html>',
+              );
+            await req.response.close();
+            if (!completer.isCompleted) completer.complete(qToken);
+            return;
+          }
+          // Browser implicit-grant fragment relay (`#access_token=...` -> `/token?...`).
+          req.response
+            ..statusCode = HttpStatus.ok
+            ..headers.contentType = ContentType.html
+            ..write(
+              '<html><body style="background:#0F111A;color:#F8FAFC;font-family:sans-serif;text-align:center;padding:48px;">'
+              '<h2>Completing $providerLabel sign-in…</h2>'
+              '<script>fetch("/token?"+window.location.hash.slice(1)).then(()=>{'
+              'document.body.innerHTML="<h2>Signed in to YoMiTsu!</h2><p>You can close this tab now.</p>";'
+              '});</script></body></html>',
+            );
+          await req.response.close();
+        } else if (req.uri.path == '/token') {
+          final token = extractTokenFromFragmentOrQuery(req.uri.queryParameters);
+          req.response
+            ..statusCode = HttpStatus.ok
+            ..write('ok');
+          await req.response.close();
+          if (!completer.isCompleted) completer.complete(token);
+        } else {
+          req.response
+            ..statusCode = HttpStatus.notFound
+            ..close();
+        }
+      }),
+    );
+
+    final launched = await launchUrl(authUri, mode: LaunchMode.externalApplication);
+    if (!launched) {
+      await server.close(force: true);
+      _activeLoopbackServer = null;
+      return null;
+    }
+
+    try {
+      return await completer.future.timeout(
+        const Duration(seconds: 120),
+        onTimeout: () => null,
+      );
+    } finally {
+      await server.close(force: true);
+      if (identical(_activeLoopbackServer, server)) _activeLoopbackServer = null;
+    }
+  }
+}

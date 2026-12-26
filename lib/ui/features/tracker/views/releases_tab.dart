@@ -11,6 +11,7 @@ import '../../../core/app_theme.dart';
 import '../../../core/referer_network_image.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
+import '../../../core/yomitsu_toast.dart';
 
 enum UpdatesViewMode {
   cards('Cards', Icons.view_agenda_outlined),
@@ -101,9 +102,7 @@ class _ReleasesTabState extends State<ReleasesTab> {
       title: '${release.novelDisplayName} — ${release.chapterTitle}',
     );
     if (!mounted || shared) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Release link copied to clipboard.')),
-    );
+    YoMiTsuToast.show(context, 'Release link copied to clipboard.');
   }
 
   String _formatDate(String iso) {

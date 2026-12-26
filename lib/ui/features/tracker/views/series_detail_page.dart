@@ -13,6 +13,7 @@ import '../../../core/chapter_episode_list_view.dart';
 import '../../../core/kotatsu_detail_scaffold.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
+import '../../../core/yomitsu_toast.dart';
 
 enum _LangView { english, bilingual, original }
 
@@ -77,9 +78,7 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
 
   Future<void> _showDownloadSheet(Novel novel, String title) async {
     if (_chapters.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No chapters available yet to download.')),
-      );
+      YoMiTsuToast.show(context, 'No chapters available yet to download.');
       return;
     }
     final isComic = novel.mediaType == MediaType.comic ||
@@ -123,19 +122,11 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
       OfflineDownloadScope.all => ordered,
     };
     if (targets.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No matching chapters for selected scope.')),
-      );
+      YoMiTsuToast.show(context, 'No matching chapters for selected scope.');
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Downloading ${targets.length} chapter(s) as ${isComic ? '.cbz' : '.epub'}…',
-        ),
-      ),
-    );
+    YoMiTsuToast.show(context, 'Downloading ${targets.length} chapter(s) as ${isComic ? '.cbz' : '.epub'}…');
 
     try {
       if (isComic) {
@@ -155,9 +146,7 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
           lastPath = res.cbzFile?.path ?? res.cacheDir.path;
         }
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Offline comic saved: ${lastPath ?? "cache"}')),
-        );
+        YoMiTsuToast.show(context, 'Offline comic saved: ${lastPath ?? "cache"}');
       } else {
         final epubChaps = <EpubChapterPayload>[];
         for (final ch in targets) {
@@ -179,18 +168,11 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
           chapters: epubChaps,
         );
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Saved EPUB (${epubChaps.length} ch):\n${file.path}'),
-            duration: const Duration(seconds: 5),
-          ),
-        );
+        YoMiTsuToast.show(context, 'Saved EPUB (${epubChaps.length} ch):\n${file.path}', duration: const Duration(seconds: 5));
       }
     } catch (exc) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Download failed: $exc')),
-      );
+      YoMiTsuToast.show(context, 'Download failed: $exc');
     }
   }
 
@@ -208,15 +190,9 @@ class _SeriesDetailPageState extends State<SeriesDetailPage> {
     await _load();
     if (!mounted) return;
     setState(() => _translating = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          count > 0
+    YoMiTsuToast.show(context, count > 0
               ? 'Translated and cached $count field(s) to English.'
-              : 'No untranslated CJK text found (or offline).',
-        ),
-      ),
-    );
+              : 'No untranslated CJK text found (or offline).');
   }
 
   Future<void> _showEditDialog(Novel novel) async {

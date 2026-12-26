@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'community_wiki_creator.dart';
+import '../../ui/core/yomitsu_toast.dart';
 
 class SavedWikiSite {
   const SavedWikiSite({required this.name, required this.baseUrl});
@@ -538,9 +539,7 @@ class _WikiBrowserTabState extends State<WikiBrowserTab> {
             });
             await _persistBookmarks();
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Updated offline wiki bookmark.')),
-              );
+              YoMiTsuToast.show(context, 'Updated offline wiki bookmark.');
             }
           },
         ),

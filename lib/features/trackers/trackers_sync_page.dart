@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/bridge/yomitsu_bridge.dart';
 import '../../core/storage/secure_vault.dart';
+import '../../ui/core/yomitsu_toast.dart';
 
 /// Anonymous Device Key Sync, Discord Rich Presence, and 7 External Trackers
 /// with real OAuth/Token storage inside `SecureVault`, live status badges, and
@@ -210,9 +211,7 @@ class _TrackersSyncPageState extends State<TrackersSyncPage> {
                             ? null
                             : () {
                                 Clipboard.setData(ClipboardData(text: _deviceKey!));
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Device Key copied')),
-                                );
+                                YoMiTsuToast.show(context, 'Device Key copied');
                               },
                         icon: const Icon(Icons.copy_rounded, size: 16),
                         label: const Text('Copy Key'),
