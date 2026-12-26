@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "bundle_version": "3.3.0",
+  "bundle_version": "3.4.0",
   "generated_at": "2026-12-25T22:13:56Z",
   "source_count": 243,
   "summary": {
@@ -374,7 +374,7 @@
       "id": "hanimetv",
       "name": "Hanime.tv",
       "banner_title": "HANIME.TV",
-      "subtitle": "18+ anime hub \u2022 FreeAnimeHentai",
+      "subtitle": "18+ anime hub • FreeAnimeHentai",
       "world": "anime_18plus",
       "category": "hentaiStreaming",
       "media_type": "hentaiStreaming",
@@ -1023,7 +1023,7 @@
       "id": "hentaihaven",
       "name": "HentaiHaven",
       "banner_title": "HENTAIHAVEN",
-      "subtitle": "18+ classic streaming \u2022 mirrors",
+      "subtitle": "18+ classic streaming • mirrors",
       "world": "anime_18plus",
       "category": "hentaiStreaming",
       "media_type": "hentaiStreaming",
@@ -1303,7 +1303,7 @@
       "id": "hentaiocean",
       "name": "HentaiOcean",
       "banner_title": "HENTAIOCEAN",
-      "subtitle": "18+ subbed streams \u2022 mirrors",
+      "subtitle": "18+ subbed streams • mirrors",
       "world": "anime_18plus",
       "category": "hentaiStreaming",
       "media_type": "hentaiStreaming",
@@ -1584,7 +1584,7 @@
       "id": "hentaitv",
       "name": "Hentai.tv (11 Mirrors)",
       "banner_title": "HENTAI.TV",
-      "subtitle": "18+ HD streaming \u2022 11-mirror failover",
+      "subtitle": "18+ HD streaming • 11-mirror failover",
       "world": "anime_18plus",
       "category": "hentaiStreaming",
       "media_type": "hentaiStreaming",
@@ -2419,7 +2419,7 @@
       "id": "watchhentai",
       "name": "WatchHentai / FKHentai",
       "banner_title": "WATCHHENTAI",
-      "subtitle": "18+ streaming \u2022 FKHentai mirror",
+      "subtitle": "18+ streaming • FKHentai mirror",
       "world": "anime_18plus",
       "category": "hentaiStreaming",
       "media_type": "hentaiStreaming",
@@ -3840,7 +3840,7 @@
       "id": "hentairead",
       "name": "HentaiRead",
       "banner_title": "HENTAIREAD",
-      "subtitle": "18+ Madara reader \u2022 .io / .org mirrors",
+      "subtitle": "18+ Madara reader • .io / .org mirrors",
       "world": "comic_18plus",
       "category": "hentaiReading",
       "media_type": "hentaiReading",
@@ -4734,7 +4734,7 @@
       "id": "arenascan",
       "name": "ArenaScan",
       "banner_title": "ARENASCAN",
-      "subtitle": "MangaStream theme \u2022 Manhwa & Manga",
+      "subtitle": "MangaStream theme • Manhwa & Manga",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -4793,7 +4793,7 @@
       "id": "asurascans",
       "name": "AsuraScans",
       "banner_title": "ASURASCANS",
-      "subtitle": "Kotatsu JSON API \u2022 Action manhwa",
+      "subtitle": "Kotatsu JSON API • Action manhwa",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -4910,7 +4910,7 @@
       "id": "baozimanhua",
       "name": "Baozi Manhua (3 Mirrors)",
       "banner_title": "BAOZI",
-      "subtitle": "Chinese manhua raw \u2022 3-mirror failover",
+      "subtitle": "Chinese manhua raw • 3-mirror failover",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -5323,7 +5323,7 @@
     },
     {
       "id": "danke",
-      "name": "Danke f\u00fcrs Lesen",
+      "name": "Danke fürs Lesen",
       "banner_title": "DANKE LESEN",
       "subtitle": "Guy.moe scanlation group",
       "world": "comic_general",
@@ -5441,7 +5441,7 @@
       "id": "fanfox",
       "name": "MangaFox / FanFox",
       "banner_title": "FANFOX",
-      "subtitle": "Classic manga archive \u2022 MangaHere",
+      "subtitle": "Classic manga archive • MangaHere",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -5911,7 +5911,7 @@
       "id": "kiryuu",
       "name": "Kiryuu",
       "banner_title": "KIRYUU",
-      "subtitle": "Kotatsu Natsu parser \u2022 v8 mirror",
+      "subtitle": "Kotatsu Natsu parser • v8 mirror",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -5970,7 +5970,7 @@
       "id": "klz9",
       "name": "KLZ9 / KT9 / Jestful",
       "banner_title": "KLZ9",
-      "subtitle": "Raw manga \u2022 KT9, Jestful, MN4U mirrors",
+      "subtitle": "Raw manga • KT9, Jestful, MN4U mirrors",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -6800,7 +6800,7 @@
       "id": "mangago",
       "name": "Mangago",
       "banner_title": "MANGAGO",
-      "subtitle": "Manga archive \u2022 mirror failover",
+      "subtitle": "Manga archive • mirror failover",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -7467,7 +7467,7 @@
       "id": "mangaplus",
       "name": "MANGA Plus",
       "banner_title": "MANGA PLUS",
-      "subtitle": "Official Shueisha simulpub \u2022 MangaMillion",
+      "subtitle": "Official Shueisha simulpub • MangaMillion",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -7583,9 +7583,9 @@
     },
     {
       "id": "mangaraw_jp",
-      "name": "\u6f2b\u753b Raw / Weloma",
+      "name": "漫画 Raw / Weloma",
       "banner_title": "WELOMA",
-      "subtitle": "JP raw manga \u2022 WeLoMa & RawLazy",
+      "subtitle": "JP raw manga • WeLoMa & RawLazy",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -7645,7 +7645,7 @@
       "id": "mangaread",
       "name": "MangaRead",
       "banner_title": "MANGAREAD",
-      "subtitle": "Madara comic engine \u2022 AJAX chapters",
+      "subtitle": "Madara comic engine • AJAX chapters",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -7944,7 +7944,7 @@
       "id": "mangatown",
       "name": "MangaTown",
       "banner_title": "MANGATOWN",
-      "subtitle": "Manga directory \u2022 MangaHome mirror",
+      "subtitle": "Manga directory • MangaHome mirror",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -8129,7 +8129,7 @@
       "id": "manhwatop",
       "name": "Manhwatop",
       "banner_title": "MANHWATOP",
-      "subtitle": "Madara manhwa \u2022 3,800+ ch archive",
+      "subtitle": "Madara manhwa • 3,800+ ch archive",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -8836,7 +8836,7 @@
       "id": "rawotaku",
       "name": "RawOtaku / JManga",
       "banner_title": "RAWOTAKU",
-      "subtitle": "Raw Japanese manga \u2022 JManga mirror",
+      "subtitle": "Raw Japanese manga • JManga mirror",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -9256,7 +9256,7 @@
       "id": "thunderscans",
       "name": "ThunderScans",
       "banner_title": "THUNDERSCANS",
-      "subtitle": "MangaStream theme \u2022 Fast updates",
+      "subtitle": "MangaStream theme • Fast updates",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -9315,7 +9315,7 @@
       "id": "toonily",
       "name": "Toonily",
       "banner_title": "TOONILY",
-      "subtitle": "Korean webtoons \u2022 Madara AJAX reader",
+      "subtitle": "Korean webtoons • Madara AJAX reader",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -9610,7 +9610,7 @@
       "id": "xcomic",
       "name": "XComic / Comik.to",
       "banner_title": "XCOMIC",
-      "subtitle": "Comics & webtoons \u2022 failover",
+      "subtitle": "Comics & webtoons • failover",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -9794,7 +9794,7 @@
       "id": "zinmanga",
       "name": "Zinmanga (9 Mirrors)",
       "banner_title": "ZINMANGA",
-      "subtitle": "Manhwa & manga \u2022 Madara failover",
+      "subtitle": "Manhwa & manga • Madara failover",
       "world": "comic_general",
       "category": "comics",
       "media_type": "comic",
@@ -9905,7 +9905,7 @@
       "id": "anime4i",
       "name": "Anime4i",
       "banner_title": "ANIME4I",
-      "subtitle": "AnimeStream \u2022 Subbed Donghua & Anime",
+      "subtitle": "AnimeStream • Subbed Donghua & Anime",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -9913,9 +9913,9 @@
       "is_donghua": true,
       "accent_color": "0xFFA855F7",
       "engine": "animestream",
-      "browse_url": "https://anime4i.com/anime?page=p&order=popular",
+      "browse_url": "https://anime4i.com/anime/?page={p}&order=popular",
       "latest_url": "https://anime4i.com/anime/?page={p}&order=update",
-      "search_url_template": "https://anime4i.com/page/{p}/?s={q}",
+      "search_url_template": "https://anime4i.com/?s={q}",
       "mirrors": [
         "https://anime4i.com/anime/?page={p}&order=popular"
       ],
@@ -9969,7 +9969,7 @@
       "id": "animekhor",
       "name": "AnimeKhor",
       "banner_title": "ANIMEKHOR",
-      "subtitle": "Subbed donghua \u2022 WebView verify",
+      "subtitle": "Subbed donghua • WebView verify",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -9978,7 +9978,7 @@
       "accent_color": "0xFFFB923C",
       "engine": "animestream",
       "browse_url": "https://animekhor.org/anime/?order=update",
-      "latest_url": null,
+      "latest_url": "https://animekhor.org/anime/?page={p}&order=update",
       "search_url_template": "https://animekhor.org/?s={q}",
       "mirrors": [
         "https://animekhor.org/anime/",
@@ -9989,7 +9989,7 @@
         "Origin": "https://animekhor.org",
         "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8"
       },
-      "requires_user_verification": true,
+      "requires_user_verification": false,
       "schema": {
         "api_type": "themesia_animestream",
         "toc_strategy": "accordion_eplister",
@@ -10036,7 +10036,7 @@
       "id": "animexin",
       "name": "AnimeXin",
       "banner_title": "ANIMEXIN",
-      "subtitle": "Full Donghua catalog \u2022 Base64 mirrors",
+      "subtitle": "Full Donghua catalog • Base64 mirrors",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -10107,7 +10107,7 @@
       "id": "chikianimation",
       "name": "ChikiAnimation",
       "banner_title": "CHIKIANIMATION",
-      "subtitle": "AnimeStream \u2022 Multi-server Donghua",
+      "subtitle": "AnimeStream • Multi-server Donghua",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -10117,7 +10117,7 @@
       "engine": "animestream",
       "browse_url": "https://chikianimation.online/",
       "latest_url": "https://chikianimation.online/anime/?page={p}&order=update",
-      "search_url_template": "https://chikianimation.online/page/{p}/?s={q}",
+      "search_url_template": "https://chikianimation.online/?s={q}",
       "mirrors": [
         "https://chikianimation.online/anime/?page={p}&order=popular"
       ],
@@ -10248,7 +10248,7 @@
       "accent_color": "0xFF34D399",
       "engine": "animestream",
       "browse_url": "https://donghuanation.com/",
-      "latest_url": null,
+      "latest_url": "https://donghuanation.com/",
       "search_url_template": "https://donghuanation.com/?s={q}",
       "mirrors": [
         "https://donghuanation.com/"
@@ -10263,9 +10263,9 @@
         "api_type": "themesia_animestream",
         "toc_strategy": "accordion_eplister",
         "catalog_selectors": {
-          "card": "article.bs, .bsx, .listupd article",
-          "link": ".bsx a, a[href]",
-          "cover": "img[data-src], img[data-lazy-src], img[src]"
+          "card": ".anime-card",
+          "link": "a.card-link, a[href]",
+          "cover": "img.dn-img, img[src]"
         },
         "detail_selectors": {
           "container": ".infox, .bigcontent, .entry-content",
@@ -10277,12 +10277,11 @@
           "status": ".spe span"
         },
         "toc_selectors": {
-          "item": ".eplister ul li a, .episodelist li a, details li a"
+          "item": ".sidebar-ep-grid a[href*='/watch/']"
         },
         "video_selectors": {
-          "mirror_select": "select.mirror option[value]",
-          "iframe": ".player-embed iframe, #embed_holder iframe, iframe[src]",
-          "direct_regex": "https?://[^\\s\\\"']+\\.(?:m3u8|mp4)(?:\\?[^\\s\\\"']*)?"
+          "dailymotion_json": true,
+          "iframe": "iframe[src]"
         }
       },
       "telemetry": {
@@ -10297,13 +10296,13 @@
         "repair_note": "Unreachable (URLError: <urlopen error timed out>); mirror failover configured"
       },
       "content_rating": "general",
-      "verified_card_selector": "a[href*='/watch/']"
+      "verified_card_selector": ".anime-card"
     },
     {
       "id": "donghuastream",
       "name": "DonghuaStream",
       "banner_title": "DONGHUASTREAM",
-      "subtitle": "Full HD donghua \u2022 Multi-server dropdown",
+      "subtitle": "Full HD donghua • Multi-server dropdown",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -10313,7 +10312,7 @@
       "engine": "animestream",
       "browse_url": "https://donghuastream.org/anime/?order=update",
       "latest_url": "https://donghuastream.org/anime/?page={p}&order=update",
-      "search_url_template": "https://donghuastream.org/page/{p}/?s={q}",
+      "search_url_template": "https://donghuastream.org/?s={q}",
       "mirrors": [
         "https://donghuastream.org/anime/?page={p}&order=popular",
         "https://donghuastream.org/"
@@ -10372,17 +10371,17 @@
       "id": "donghuaworld",
       "name": "DonghuaWorld",
       "banner_title": "DONGHUAWORLD",
-      "subtitle": "Cultivation donghua \u2022 WebView verify",
+      "subtitle": "Cultivation donghua • WebView verify",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
       "is_adult": false,
       "is_donghua": true,
       "accent_color": "0xFF14B8A6",
-      "engine": "animestream",
-      "browse_url": "https://donghuaworld.com/",
-      "latest_url": null,
-      "search_url_template": "https://donghuaworld.com/?s={q}",
+      "engine": "donghuaworld_api",
+      "browse_url": "https://donghuaworld.com/api/series/popular?tab=weekly&limit=20",
+      "latest_url": "https://donghuaworld.com/api/series/latest-updates?page={p}&limit=30",
+      "search_url_template": "https://donghuaworld.com/api/search?q={q}",
       "mirrors": [
         "https://donghuaworld.com/"
       ],
@@ -10391,32 +10390,12 @@
         "Origin": "https://donghuaworld.com",
         "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8"
       },
-      "requires_user_verification": true,
+      "requires_user_verification": false,
       "schema": {
-        "api_type": "themesia_animestream",
-        "toc_strategy": "accordion_eplister",
-        "catalog_selectors": {
-          "card": "article.bs, .bsx, .listupd article",
-          "link": ".bsx a, a[href]",
-          "cover": "img[data-src], img[data-lazy-src], img[src]"
-        },
-        "detail_selectors": {
-          "container": ".infox, .bigcontent, .entry-content",
-          "exclude": "nav, header, footer, aside, .sidebar, #sidebar",
-          "title": "h1.entry-title, h1",
-          "cover": ".thumb img, meta[property='og:image']",
-          "description": ".entry-content p, .synp .entry-content",
-          "genres": ".genxed a",
-          "status": ".spe span"
-        },
-        "toc_selectors": {
-          "item": ".eplister ul li a, .episodelist li a, details li a"
-        },
-        "video_selectors": {
-          "mirror_select": "select.mirror option[value]",
-          "iframe": ".player-embed iframe, #embed_holder iframe, iframe[src]",
-          "direct_regex": "https?://[^\\s\\\"']+\\.(?:m3u8|mp4)(?:\\?[^\\s\\\"']*)?"
-        }
+        "api_type": "rest_json",
+        "endpoint": "https://donghuaworld.com/api/series/latest-updates",
+        "search_endpoint": "https://donghuaworld.com/api/search",
+        "toc_strategy": "api_series_episodes"
       },
       "telemetry": {
         "status": "challenge",
@@ -10431,7 +10410,8 @@
         "stream_hosts_detected": [],
         "download_hosts_detected": []
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "json_api"
     },
     {
       "id": "lmanime",
@@ -10500,7 +10480,7 @@
       "id": "luciferdonghua",
       "name": "LuciferDonghua",
       "banner_title": "LUCIFERDONGHUA",
-      "subtitle": "AnimeStream \u2022 Fast Donghua releases",
+      "subtitle": "AnimeStream • Fast Donghua releases",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -10604,12 +10584,12 @@
           "status": ".spe span"
         },
         "toc_selectors": {
-          "item": ".eplister ul li a, .episodelist li a, details li a"
+          "item": ".episode-list .ep-block a[href], .episode-list a[href]"
         },
         "video_selectors": {
-          "mirror_select": "select.mirror option[value]",
-          "iframe": ".player-embed iframe, #embed_holder iframe, iframe[src]",
-          "direct_regex": "https?://[^\\s\\\"']+\\.(?:m3u8|mp4)(?:\\?[^\\s\\\"']*)?"
+          "mirror_select": "select.mirror option[value], [data-embed]",
+          "iframe": "#videoPlayer[src], iframe[src]",
+          "default_embed_js": true
         }
       },
       "telemetry": {
@@ -10624,13 +10604,13 @@
         "repair_note": "Primary OK"
       },
       "content_rating": "general",
-      "verified_card_selector": "a[href*='/watch/']"
+      "verified_card_selector": "article"
     },
     {
       "id": "naruldonghua",
       "name": "NarulDonghua",
       "banner_title": "NARULDONGHUA",
-      "subtitle": "AnimeStream \u2022 Latest CN 3D donghua",
+      "subtitle": "AnimeStream • Latest CN 3D donghua",
       "world": "donghua",
       "category": "donghuaAnime",
       "media_type": "donghua",
@@ -10737,12 +10717,12 @@
           "status": ".spe span"
         },
         "toc_selectors": {
-          "item": ".eplister ul li a, .episodelist li a, details li a"
+          "item": ".episode-list .ep-block a[href], .episode-list a[href]"
         },
         "video_selectors": {
-          "mirror_select": "select.mirror option[value]",
-          "iframe": ".player-embed iframe, #embed_holder iframe, iframe[src]",
-          "direct_regex": "https?://[^\\s\\\"']+\\.(?:m3u8|mp4)(?:\\?[^\\s\\\"']*)?"
+          "mirror_select": "select.mirror option[value], [data-embed]",
+          "iframe": "#videoPlayer[src], iframe[src]",
+          "default_embed_js": true
         }
       },
       "telemetry": {
@@ -10756,7 +10736,8 @@
         "checked_at": "2026-12-25T22:13:56Z",
         "repair_note": "Primary OK"
       },
-      "content_rating": "general"
+      "content_rating": "general",
+      "verified_card_selector": "article"
     },
     {
       "id": "animeloads",
@@ -10937,7 +10918,7 @@
       "id": "dramacool",
       "name": "DramaCool",
       "banner_title": "DRAMACOOL",
-      "subtitle": "Asian drama catalog \u2022 mirror failover",
+      "subtitle": "Asian drama catalog • mirror failover",
       "world": "drama",
       "category": "drama",
       "media_type": "drama",
@@ -11007,7 +10988,7 @@
       "id": "dramaday",
       "name": "DramaDay",
       "banner_title": "DRAMADAY",
-      "subtitle": "K-Drama releases \u2022 WebView verify",
+      "subtitle": "K-Drama releases • WebView verify",
       "world": "drama",
       "category": "drama",
       "media_type": "drama",
@@ -11731,7 +11712,7 @@
       "id": "allnovel",
       "name": "AllNovel",
       "banner_title": "ALLNOVEL",
-      "subtitle": "QuickNovel \u2022 AJAX full chapter TOC",
+      "subtitle": "QuickNovel • AJAX full chapter TOC",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -11911,7 +11892,7 @@
       "id": "freewebnovel",
       "name": "FreeWebNovel",
       "banner_title": "FREEWEBNOVEL",
-      "subtitle": "QuickNovel \u2022 POST chapterlist API",
+      "subtitle": "QuickNovel • POST chapterlist API",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12031,7 +12012,7 @@
       "id": "hiraeth",
       "name": "Hiraeth Translation",
       "banner_title": "HIRAETH",
-      "subtitle": "Madara novel translations \u2022 AJAX TOC",
+      "subtitle": "Madara novel translations • AJAX TOC",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12326,7 +12307,7 @@
       "id": "meionovels",
       "name": "MeioNovels",
       "banner_title": "MEIONOVELS",
-      "subtitle": "Madara light novels \u2022 WebView verify",
+      "subtitle": "Madara light novels • WebView verify",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12446,7 +12427,7 @@
       "id": "mtlnovelme",
       "name": "MTLNovel.me",
       "banner_title": "MTLNOVEL.ME",
-      "subtitle": "AJAX chapter archive \u2022 Full prose",
+      "subtitle": "AJAX chapter archive • Full prose",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12622,7 +12603,7 @@
       "id": "novelfull",
       "name": "NovelFull",
       "banner_title": "NOVELFULL",
-      "subtitle": "QuickNovel \u2022 6,000+ ch AJAX archive",
+      "subtitle": "QuickNovel • 6,000+ ch AJAX archive",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12803,9 +12784,9 @@
     },
     {
       "id": "qidian",
-      "name": "Qidian (\u8d77\u70b9\u4e2d\u6587\u7f51 \u2022 Auto-EN)",
+      "name": "Qidian (起点中文网 • Auto-EN)",
       "banner_title": "QIDIAN",
-      "subtitle": "Chinese web novels \u2022 SSR + Auto-EN",
+      "subtitle": "Chinese web novels • SSR + Auto-EN",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12862,7 +12843,7 @@
       "id": "readnovelfull",
       "name": "ReadNovelFull",
       "banner_title": "READNOVELFULL",
-      "subtitle": "QuickNovel \u2022 Full AJAX chapter archive",
+      "subtitle": "QuickNovel • Full AJAX chapter archive",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -12982,7 +12963,7 @@
       "id": "royalroad",
       "name": "Royal Road",
       "banner_title": "ROYAL ROAD",
-      "subtitle": "English web fiction \u2022 Popular & Latest",
+      "subtitle": "English web fiction • Popular & Latest",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -13040,7 +13021,7 @@
       "id": "sakuranovel",
       "name": "SakuraNovel",
       "banner_title": "SAKURANOVEL",
-      "subtitle": "Translated LN archive \u2022 WebView verify",
+      "subtitle": "Translated LN archive • WebView verify",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -13214,7 +13195,7 @@
       "id": "sonicmtl",
       "name": "SonicMTL",
       "banner_title": "SONICMTL",
-      "subtitle": "Madara MTL novels \u2022 1,800+ chapters",
+      "subtitle": "Madara MTL novels • 1,800+ chapters",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",
@@ -13393,7 +13374,7 @@
       "id": "wuxiaclick",
       "name": "Wuxia.click",
       "banner_title": "WUXIA.CLICK",
-      "subtitle": "Next.js novel catalog \u2022 CDN covers",
+      "subtitle": "Next.js novel catalog • CDN covers",
       "world": "novel",
       "category": "novels",
       "media_type": "novel",

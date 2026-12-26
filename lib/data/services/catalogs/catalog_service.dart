@@ -283,6 +283,7 @@ List<CatalogEntry> parseGenericHtmlCatalog(
   // Prefer structured series cards common across QuickNovel/Madara/MangaStream/Themesia/Next.js portals.
   const cardSelectors = [
     '.listupd .bsx',
+    '.anime-card',
     '.page-item-detail',
     '.ul-list1 .li-row',
     'div.list > div.row',
@@ -821,6 +822,78 @@ class CatalogService {
           sourceUrl: source.browseUrl,
         );
       }
+      if (source.engine == 'donghuaworld_api') {
+        final uri = cleanQ.isNotEmpty
+            ? Uri.https('donghuaworld.com', '/api/search', {'q': cleanQ})
+            : (sort == CatalogSort.popular
+                ? Uri.https('donghuaworld.com', '/api/series/popular', {
+                    'tab': 'weekly',
+                    'limit': '24',
+                  })
+                : Uri.https('donghuaworld.com', '/api/series/latest-updates', {
+                    'page': '$page',
+                    'limit': '30',
+                  }));
+        final resp = await _client
+            .get(uri, headers: _headersFor('https://donghuaworld.com/'))
+            .timeout(const Duration(seconds: 15));
+        if (resp.statusCode == 200) {
+          final decoded = jsonDecode(resp.body);
+          final rawList = decoded is List<Object?>
+              ? decoded
+              : (decoded is Map<String, Object?>
+                  ? ((decoded['data'] as List<Object?>?) ?? const <Object?>[])
+                  : const <Object?>[]);
+          final seenSlugs = <String>{};
+          final entries = <CatalogEntry>[];
+          for (final item in rawList) {
+            if (item is! Map<String, Object?>) continue;
+            final slug = (item['series_slug'] ?? item['slug'] ?? '').toString().trim();
+            final title = (item['series_title'] ?? item['title'] ?? '').toString().trim();
+            if (slug.isEmpty || title.isEmpty || !seenSlugs.add(slug)) continue;
+            final rawCover = (item['series_poster'] ??
+                    item['poster_url'] ??
+                    item['series_cover'] ??
+                    item['cover_url'] ??
+                    item['episode_thumbnail'])
+                ?.toString();
+            final cover = (rawCover != null && rawCover.isNotEmpty)
+                ? (rawCover.startsWith('http')
+                    ? rawCover
+                    : 'https://donghuaworld.com${rawCover.startsWith('/') ? '' : '/'}$rawCover')
+                : null;
+            final epNum = item['episode_number'];
+            final subType = item['subtitle_type']?.toString();
+            final subtitle = epNum != null
+                ? 'Ep. $epNum${subType != null && subType.isNotEmpty ? ' • $subType' : ''}'
+                : (item['release_status']?.toString() ?? 'DonghuaWorld');
+            entries.add(
+              CatalogEntry(
+                urlOrId: 'https://donghuaworld.com/api/series/$slug',
+                canonicalId: 'donghuaworld:$slug',
+                title: title,
+                subtitle: subtitle,
+                coverUrl: cover,
+                mediaType: MediaType.donghua,
+                providerType: ProviderType.custom,
+                siteName: source.bannerTitle,
+              ),
+            );
+          }
+          return CatalogResult(
+            entries: entries,
+            hasMore: cleanQ.isEmpty && sort == CatalogSort.latest && rawList.length >= 20,
+            page: page,
+            sourceUrl: uri.toString(),
+          );
+        }
+        return CatalogResult(
+          entries: const [],
+          page: page,
+          errorMessage: 'DonghuaWorld API returned HTTP ${resp.statusCode}.',
+          sourceUrl: uri.toString(),
+        );
+      }
       if (source.engine == 'dailymotion_api') {
         final q = cleanQ.isEmpty ? 'donghua audiobook' : cleanQ;
         final uri = Uri.https('api.dailymotion.com', '/videos', {
@@ -1116,6 +1189,89 @@ class CatalogService {
         }
       }
 
+      // DonghuaWorld public JSON API detail + episodes
+      if (source.engine == 'donghuaworld_api' ||
+          entry.urlOrId.contains('donghuaworld.com/api/series/') ||
+          entry.urlOrId.contains('donghuaworld.com/series/')) {
+        final slug = RegExp(r'donghuaworld\.com/(?:api/)?series/([^/?#]+)')
+            .firstMatch(entry.urlOrId)
+            ?.group(1);
+        if (slug != null && slug.isNotEmpty) {
+          final dResp = await _client
+              .get(
+                Uri.parse('https://donghuaworld.com/api/series/$slug'),
+                headers: _headersFor('https://donghuaworld.com/'),
+              )
+              .timeout(const Duration(seconds: 15));
+          final eResp = await _client
+              .get(
+                Uri.parse('https://donghuaworld.com/api/series/$slug/episodes'),
+                headers: _headersFor('https://donghuaworld.com/'),
+              )
+              .timeout(const Duration(seconds: 15));
+          String title = entry.title;
+          String? desc;
+          String? status;
+          String? cover = entry.coverUrl;
+          String? studio;
+          var genres = const <String>[];
+          if (dResp.statusCode == 200 && dResp.body.trim().startsWith('{')) {
+            final d = jsonDecode(dResp.body) as Map<String, Object?>;
+            title = (d['title']?.toString().trim().isNotEmpty == true)
+                ? d['title'].toString().trim()
+                : title;
+            desc = d['synopsis']?.toString().trim();
+            status = d['release_status']?.toString().trim();
+            studio = d['studio']?.toString().trim();
+            final rawCover = (d['poster_url'] ?? d['cover_url'] ?? d['thumbnail_url'])?.toString();
+            if (rawCover != null && rawCover.isNotEmpty) {
+              cover = rawCover.startsWith('http')
+                  ? rawCover
+                  : 'https://donghuaworld.com${rawCover.startsWith('/') ? '' : '/'}$rawCover';
+            }
+            final gs = d['genres'];
+            if (gs is List<Object?>) {
+              genres = gs
+                  .map((g) => g is Map<String, Object?> ? g['name']?.toString() : g?.toString())
+                  .whereType<String>()
+                  .where((t) => t.trim().isNotEmpty)
+                  .toList();
+            }
+          }
+          final chapters = <SeriesTocChapter>[];
+          if (eResp.statusCode == 200 && eResp.body.trim().startsWith('{')) {
+            final ej = jsonDecode(eResp.body) as Map<String, Object?>;
+            final eps = (ej['episodes'] as List<Object?>?) ?? const [];
+            for (final ep in eps) {
+              if (ep is! Map<String, Object?>) continue;
+              final epSlug = ep['slug']?.toString().trim() ?? '';
+              final epNum = ep['episode_number']?.toString().trim() ?? '';
+              if (epSlug.isEmpty) continue;
+              chapters.add(
+                SeriesTocChapter(
+                  title: epNum.isNotEmpty
+                      ? 'Episode $epNum'
+                      : (ep['title']?.toString() ?? epSlug),
+                  url: 'https://donghuaworld.com/api/series/$slug/episode/$epSlug',
+                  chapterId: ep['id']?.toString(),
+                ),
+              );
+            }
+          }
+          return SeriesDetailPayload(
+            title: title,
+            url: entry.urlOrId,
+            mediaType: MediaType.donghua,
+            author: studio,
+            status: status,
+            description: desc,
+            coverUrl: cover,
+            genres: genres,
+            chapters: chapters,
+          );
+        }
+      }
+
       // KissKH API detail + episodes with mirror failover
       if (source.engine == 'kisskh_api') {
         final id = RegExp(r'[?&]id=(\d+)').firstMatch(entry.urlOrId)?.group(1);
@@ -1370,11 +1526,17 @@ class CatalogService {
         final slugParts = (Uri.tryParse(entry.urlOrId)?.pathSegments ?? const [])
             .where((s) => s.isNotEmpty && s != 'anime' && s != 'drama' && s != 'series' && s != 'show' && s != 'novel')
             .toList();
-        final seriesSlug = slugParts.isNotEmpty ? slugParts.last.toLowerCase().replaceAll('.html', '') : '';
+        final rawSlug = slugParts.isNotEmpty ? slugParts.last.toLowerCase().replaceAll('.html', '') : '';
+        final seriesSlug = rawSlug.replaceFirst(
+          RegExp(r'[-_](?:episode|ep)[-_]?\d+.*$'),
+          '',
+        );
 
         const tieredSelectors = [
           '.eplister ul li a[href]',
           '.eplister li a[href]',
+          '.sidebar-ep-grid a[href*="/watch/"]',
+          '.episode-list .ep-block a[href]',
           '.episodelist ul li a[href]',
           '.episodelist a[href]',
           '.episode-list a[href]',
@@ -1418,6 +1580,44 @@ class CatalogService {
             }
             break;
           }
+        }
+      }
+
+      // If homepage card pointed straight to an episode page (e.g. WowTopix / AnimeStream),
+      // automatically follow its "All Episodes" / parent series link and extract the full list.
+      if (chapters.isEmpty) {
+        String? parentUrl;
+        for (final a in doc.querySelectorAll('.allc a[href], .nvs.nvsc a[href], a[href*="/anime/"], a[href*="/donghua/"]')) {
+          final txt = a.text.toLowerCase();
+          final href = _resolveUrl(entry.urlOrId, a.attributes['href']);
+          if (href.isEmpty || href == entry.urlOrId || href.endsWith('/anime/')) continue;
+          if (a.parent?.classes.contains('allc') == true ||
+              a.parent?.classes.contains('nvsc') == true ||
+              txt.contains('all episode')) {
+            parentUrl = href;
+            break;
+          }
+        }
+        if (parentUrl != null && parentUrl.startsWith('http')) {
+          try {
+            final pResp = await _client
+                .get(Uri.parse(parentUrl), headers: _headersFor(parentUrl))
+                .timeout(const Duration(seconds: 15));
+            if (pResp.statusCode == 200) {
+              final pDoc = html_parser.parse(pResp.body);
+              final seenP = <String>{};
+              for (final a in pDoc.querySelectorAll(
+                '.eplister ul li a[href], .episode-list .ep-block a[href], .sidebar-ep-grid a[href*="/watch/"], .episodelist a[href]',
+              )) {
+                final href = _resolveUrl(parentUrl, a.attributes['href']);
+                final label = a.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+                if (href.isEmpty || label.isEmpty || isSocialOrNonEpisodeLink(href, label) || !seenP.add(href)) {
+                  continue;
+                }
+                chapters.add(SeriesTocChapter(title: label, url: href));
+              }
+            }
+          } catch (_) {}
         }
       }
 
@@ -1658,6 +1858,38 @@ class CatalogService {
           isDirectStream: true,
         ),
       ];
+    }
+    // DonghuaWorld JSON API episode servers resolver
+    if (url.contains('donghuaworld.com/api/series/') && url.contains('/episode/')) {
+      try {
+        final resp = await _client
+            .get(Uri.parse(url), headers: _headersFor('https://donghuaworld.com/'))
+            .timeout(const Duration(seconds: 15));
+        if (resp.statusCode == 200 && resp.body.trim().startsWith('{')) {
+          final data = jsonDecode(resp.body) as Map<String, Object?>;
+          final servers = (data['servers'] as List<Object?>?) ?? const [];
+          final out = <VideoStreamSource>[];
+          for (final srv in servers) {
+            if (srv is! Map<String, Object?>) continue;
+            final name = (srv['server_name'] ?? srv['server_label'] ?? 'Server').toString().trim();
+            final embed = (srv['embed_url'] ?? srv['url'] ?? '').toString();
+            final srcMatch = RegExp(r'src\s*=\s*["\x27](https?://[^"\x27]+)["\x27]', caseSensitive: false)
+                .firstMatch(embed);
+            final target = srcMatch?.group(1) ?? (embed.startsWith('http') ? embed : '');
+            if (target.isEmpty) continue;
+            final isDirect = RegExp(r'\.(m3u8|mp4)(\?|$)', caseSensitive: false).hasMatch(target);
+            out.add(
+              VideoStreamSource(
+                label: name,
+                url: target,
+                isDirectStream: isDirect,
+                headers: const {'Referer': 'https://donghuaworld.com/'},
+              ),
+            );
+          }
+          if (out.isNotEmpty) return out;
+        }
+      } catch (_) {}
     }
     // KissKH API real `.m3u8`/`.mp4` stream resolver (fixes passing drama page URL as video source!)
     if (url.toLowerCase().contains('kisskh.')) {
