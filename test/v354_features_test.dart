@@ -204,7 +204,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Pending check'), findsNothing);
-      expect(find.text('2 available'), findsOneWidget);
+      expect(find.text('Chapter 0 of 2 (10 m)'), findsOneWidget);
       expect(find.byType(ChapterEpisodeListView), findsNothing);
       expect(find.byKey(const Key('floating_chapter_sheet_chip')), findsOneWidget);
       expect(find.text('Continue • Ch. 1'), findsOneWidget);

@@ -451,7 +451,8 @@ class _CachedComicPageTileState extends State<CachedComicPageTile> {
   }
 
   void _resolveRatio(File f) {
-    final provider = FileImage(f);
+    // Downsample via ResizeImage so probing aspect ratio never decodes a full 4K strip on the UI thread.
+    final provider = ResizeImage(FileImage(f), width: 256);
     final stream = provider.resolve(ImageConfiguration.empty);
     late final ImageStreamListener listener;
     listener = ImageStreamListener(
@@ -471,10 +472,15 @@ class _CachedComicPageTileState extends State<CachedComicPageTile> {
   @override
   Widget build(BuildContext context) {
     final aspect = (widget.knownAspectRatio ?? widget.fallbackAspectRatio).clamp(0.32, 1.4);
+    final memCacheWidth =
+        (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(720, 1440);
 
     if (_file != null) {
       return Image.file(
         _file!,
+        cacheWidth: memCacheWidth,
         fit: widget.fit,
         width: widget.shrinkToFitWidth ? double.infinity : null,
         filterQuality: widget.enhancer.filterQuality,

@@ -18,6 +18,13 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "3.5.5",
+          "date": "2026-12-26",
+          "localizedDescription": "YoMiTsu v3.5.5 — Google/GitHub OAuth PKCE & deep-link callback fix, infinite nested reply threads (A -> B -> C -> D), Kotatsu-Redo draggable chapter sheet & full metadata with read/watch time estimates, Reader/5,000-chapter/Player ANR elimination, immersive auto-hide reader HUD with current-chapter %, smooth scrubber, app-wide IllustratedPill & IllustratedSortBar, and rotated Telegram invite sync.",
+          "downloadURL": "https://github.com/YoMitsuApp/YoMiTsu/releases/download/v3.5.5/yomitsu-ios-unsigned.ipa",
+          "size": 0
+        },
+        {
           "version": "3.5.4",
           "date": "2026-12-26",
           "localizedDescription": "YoMiTsu v3.5.4 — Kotatsu-grade Comic Reader (persistent HUD, Loading.../% pills, Network error card, zero-gap stitching, 5-ch lookahead, auto-compressing temp cache, Quality Enhancer), per-panel default History + Detail-first navigation, floating-only chapter sheet, Pending Check fix, Oldest/Latest comic sort, deduplicated Updates feed with NEW badges, Fluxer-powered yomitsu-discussion, and one-tap Google/GitHub Sign-In + Discord-style profile.",

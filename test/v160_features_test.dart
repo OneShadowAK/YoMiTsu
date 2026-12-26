@@ -271,7 +271,7 @@ void main() {
       await tester.pump();
       expect(find.text('The Regressed Mercenary'), findsOneWidget);
       expect(find.text('Favourite this'), findsOneWidget);
-      expect(find.text('4.8'), findsOneWidget);
+      expect(find.text('4.8'), findsNWidgets(2));
       expect(find.text('AsuraScans'), findsOneWidget);
       expect(find.text('Continue · 1'), findsOneWidget);
     });

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/security/security_gatekeeper.dart';
+import '../../../../core/widgets/illustrated_pill.dart';
 import '../../../../data/services/catalogs/source_registry.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/novel.dart';
@@ -327,10 +328,10 @@ class _HistoryTabState extends State<HistoryTab> {
                 children: _chips.map((c) {
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(c.label),
+                    child: IllustratedPill(
+                      label: c.label,
                       selected: vm.historyMediaFilter == c.filter,
-                      onSelected: (_) => vm.setHistoryMediaFilter(c.filter),
+                      onTap: () => vm.setHistoryMediaFilter(c.filter),
                     ),
                   );
                 }).toList(),

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/widgets/illustrated_pill.dart';
+
 enum ChapterSheetFilter { all, unread, downloaded, bookmarked }
 
 class KotatsuChapterEntry {
@@ -47,11 +49,7 @@ class KotatsuChapterBottomBar extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: const Color(0xFF141824),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (_) => _KotatsuChapterDrawerSheet(
         entries: entries,
         currentIndex: currentIndex,
@@ -190,15 +188,44 @@ class _KotatsuChapterDrawerSheetState
     }).toList();
     final ordered = _descending ? filtered.reversed.toList() : filtered;
 
+    final scheme = Theme.of(context).colorScheme;
     return DraggableScrollableSheet(
-      initialChildSize: 0.72,
-      minChildSize: 0.42,
-      maxChildSize: 0.94,
+      initialChildSize: 0.55,
+      minChildSize: 0.11,
+      maxChildSize: 0.92,
+      snap: true,
+      snapSizes: const [0.11, 0.55, 0.92],
       expand: false,
-      builder: (_, scrollCtrl) => Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      builder: (_, scrollCtrl) => Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHigh,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          border: Border(
+            top: BorderSide(
+              color: scheme.outlineVariant.withValues(alpha: 0.35),
+              width: 1,
+            ),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              const SizedBox(height: 10),
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white30,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: Row(
               children: [
                 Expanded(
@@ -247,25 +274,23 @@ class _KotatsuChapterDrawerSheetState
                 for (final f in ChapterSheetFilter.values)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: ChoiceChip(
-                      label: Text(
-                        f.name[0].toUpperCase() + f.name.substring(1),
-                        style: const TextStyle(fontSize: 12),
-                      ),
+                    child: IllustratedPill(
+                      label: f.name[0].toUpperCase() + f.name.substring(1),
                       selected: _filter == f,
-                      onSelected: (_) => setState(() => _filter = f),
+                      compact: true,
+                      onTap: () => setState(() => _filter = f),
                     ),
                   ),
               ],
             ),
           ),
           const Divider(height: 16),
-          Expanded(
-            child: ListView.builder(
-              controller: scrollCtrl,
-              itemCount: ordered.length,
-              itemExtent: 56,
-              itemBuilder: (_, idx) {
+              Expanded(
+                child: ListView.builder(
+                  controller: scrollCtrl,
+                  itemCount: ordered.length,
+                  itemExtent: 64,
+                  itemBuilder: (_, idx) {
                 final item = ordered[idx];
                 final isCurrent =
                     widget.entries.indexWhere((e) => e.url == item.url) ==
@@ -331,11 +356,13 @@ class _KotatsuChapterDrawerSheetState
                   ),
                   onTap: () => widget.onSelect(item),
                 );
-              },
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    );
+    ),
+  );
   }
 }

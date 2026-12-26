@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/illustrated_pill.dart';
 import '../../../../domain/models/media_type.dart';
 import '../../../../domain/models/novel.dart';
 import '../../../core/app_theme.dart';
@@ -293,22 +294,22 @@ class _LibraryTabState extends State<LibraryTab> {
                     scrollDirection: Axis.horizontal,
                     child: Row(
                       children: [
-                        FilterChip(
-                          label: Text('All (${vm.allNovels.length})'),
+                        IllustratedPill(
+                          label: 'All (${vm.allNovels.length})',
                           selected: vm.libraryMediaFilter == null,
-                          onSelected: (_) => vm.setLibraryMediaFilter(null),
+                          onTap: () => vm.setLibraryMediaFilter(null),
                         ),
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 8),
                         ...MediaType.values.map((m) {
                           final count = vm.allNovels
                               .where((n) => n.mediaType == m)
                               .length;
                           return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: FilterChip(
-                              label: Text('${m.pluralLabel} ($count)'),
+                            padding: const EdgeInsets.only(right: 8),
+                            child: IllustratedPill(
+                              label: '${m.pluralLabel} ($count)',
                               selected: vm.libraryMediaFilter == m,
-                              onSelected: (_) => vm.setLibraryMediaFilter(
+                              onTap: () => vm.setLibraryMediaFilter(
                                 vm.libraryMediaFilter == m ? null : m,
                               ),
                             ),

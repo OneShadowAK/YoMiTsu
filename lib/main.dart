@@ -19,6 +19,8 @@ import 'domain/models/app_settings.dart';
 import 'core/animations/ambient_background_overlay.dart';
 import 'core/l10n/locale_controller.dart';
 import 'core/theme/yomitsu_themes.dart';
+import 'features/auth/social_auth_service.dart';
+import 'ui/core/yomitsu_toast.dart';
 import 'l10n/app_localizations.dart';
 import 'features/comic_reader/reader_temp_cache_manager.dart';
 import 'features/home_hub/check_for_updates_page.dart';
@@ -37,7 +39,42 @@ bool get _isDesktop =>
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Cap global Flutter image cache to avoid OOM / ANRs in long webtoon strips.
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 120 << 20; // 120 MB
+  PaintingBinding.instance.imageCache.maximumSize = 80;
   ensureSqflitePlatformInitialized();
+  // Forward Android deep-link OAuth callbacks (`yomitsu://auth/callback`).
+  if (Platform.isAndroid) {
+    const authChannel = MethodChannel('com.qidiantracker/system');
+    Future<void> handleAuthUri(String? rawUri) async {
+      if (rawUri == null || rawUri.isEmpty) return;
+      final uri = Uri.tryParse(rawUri);
+      if (uri == null) return;
+      final res = await SocialAuthService.instance.handleCallbackUri(uri);
+      final ctx = yomitsuNavigatorKey.currentContext;
+      if (res != null && ctx != null && ctx.mounted) {
+        YoMiTsuToast.show(
+          ctx,
+          res.ok
+              ? 'Signed in as ${res.profile?.displayName ?? 'User'}'
+              : (res.error ?? 'OAuth sign-in failed'),
+          kind: res.ok ? YoMiTsuToastKind.success : YoMiTsuToastKind.error,
+        );
+      }
+    }
+
+    authChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onAuthCallback') {
+        await handleAuthUri(call.arguments as String?);
+      }
+    });
+    unawaited(
+      authChannel
+          .invokeMethod<String>('getInitialAuthCallback')
+          .then(handleAuthUri)
+          .catchError((_) {}),
+    );
+  }
   // Purge any leftover comic reader temporary page cache from prior runs.
   unawaited(ReaderTempCacheManager.purgeAllStaleCaches());
 

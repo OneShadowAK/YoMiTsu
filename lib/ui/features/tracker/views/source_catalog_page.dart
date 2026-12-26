@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/widgets/illustrated_pill.dart';
 import '../../../../data/services/catalogs/catalog_service.dart';
 import '../../../../data/services/catalogs/source_registry.dart';
 import '../../../../features/feedback/github_feedback_reporter_page.dart';
@@ -240,28 +241,33 @@ class _SourceCatalogPageState extends State<SourceCatalogPage> {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        SegmentedButton<CatalogSort>(
-                          segments: const [
-                            ButtonSegment(
-                              value: CatalogSort.popular,
-                              label: Text('Popular'),
+                        Flexible(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: IllustratedSortBar<CatalogSort>(
+                              options: const [
+                                IllustratedSortOption(
+                                  value: CatalogSort.popular,
+                                  label: 'Popular',
+                                ),
+                                IllustratedSortOption(
+                                  value: CatalogSort.latest,
+                                  label: 'Latest',
+                                ),
+                                IllustratedSortOption(
+                                  value: CatalogSort.oldest,
+                                  label: 'Oldest',
+                                ),
+                              ],
+                              selected: _sort,
+                              onChanged: (next) {
+                                setState(() => _sort = next);
+                                _loadCatalog(reset: true);
+                              },
                             ),
-                            ButtonSegment(
-                              value: CatalogSort.latest,
-                              label: Text('Latest'),
-                            ),
-                            ButtonSegment(
-                              value: CatalogSort.oldest,
-                              label: Text('Oldest'),
-                            ),
-                          ],
-                          selected: {_sort},
-                          onSelectionChanged: (sel) {
-                            setState(() => _sort = sel.first);
-                            _loadCatalog(reset: true);
-                          },
+                          ),
                         ),
-                        const Spacer(),
+                        const SizedBox(width: 8),
                         if (_entries.isNotEmpty)
                           Text(
                             '${_entries.length} titles • P$_page',
@@ -274,74 +280,15 @@ class _SourceCatalogPageState extends State<SourceCatalogPage> {
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: _genres.map((g) {
-                          final selected = _selectedGenre == g;
-                          final paletteSeed = g.hashCode.abs();
-                          final tagColors = const [
-                            Color(0xFF00E5FF),
-                            Color(0xFFE8C068),
-                            Color(0xFF8B5CF6),
-                            Color(0xFF10B981),
-                            Color(0xFFF43F5E),
-                            Color(0xFF38BDF8),
-                          ];
-                          final accent = tagColors[paletteSeed % tagColors.length];
                           return Padding(
                             padding: const EdgeInsets.only(right: 8),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(999),
+                            child: IllustratedPill(
+                              label: g,
+                              selected: _selectedGenre == g,
                               onTap: () {
                                 setState(() => _selectedGenre = g);
                                 _loadCatalog(reset: true);
                               },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(999),
-                                  gradient: LinearGradient(
-                                    colors: selected
-                                        ? [
-                                            accent.withValues(alpha: 0.45),
-                                            const Color(0xFF1A2238),
-                                          ]
-                                        : [
-                                            accent.withValues(alpha: 0.16),
-                                            const Color(0xFF121622),
-                                          ],
-                                  ),
-                                  border: Border.all(
-                                    color: selected
-                                        ? accent
-                                        : accent.withValues(alpha: 0.35),
-                                    width: selected ? 1.5 : 1.0,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      selected ? Icons.auto_awesome : Icons.label_outline,
-                                      size: 13,
-                                      color: accent,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      g,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: selected
-                                            ? FontWeight.w900
-                                            : FontWeight.w700,
-                                        color: selected
-                                            ? Colors.white
-                                            : Colors.white.withValues(alpha: 0.85),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
                             ),
                           );
                         }).toList(),

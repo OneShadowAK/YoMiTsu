@@ -11,6 +11,10 @@ class SeriesComment {
     required this.author,
     required this.body,
     required this.createdAtLabel,
+    this.parentId,
+    this.replyToAuthor,
+    this.rootThreadId,
+    this.parentQuote,
     this.likes = 0,
     this.dislikes = 0,
     this.isSpoiler = false,
@@ -21,6 +25,10 @@ class SeriesComment {
   final String author;
   final String body;
   final String createdAtLabel;
+  final String? parentId;
+  final String? replyToAuthor;
+  final String? rootThreadId;
+  final String? parentQuote;
   final int likes;
   final int dislikes;
   final bool isSpoiler;
@@ -36,6 +44,10 @@ class SeriesComment {
         author: author,
         body: body,
         createdAtLabel: createdAtLabel,
+        parentId: parentId,
+        replyToAuthor: replyToAuthor,
+        rootThreadId: rootThreadId,
+        parentQuote: parentQuote,
         likes: likes ?? this.likes,
         dislikes: dislikes ?? this.dislikes,
         isSpoiler: isSpoiler,
@@ -47,6 +59,10 @@ class SeriesComment {
         'author': author,
         'body': body,
         'created_at': createdAtLabel,
+        'parent_id': parentId,
+        'reply_to_author': replyToAuthor,
+        'root_thread_id': rootThreadId,
+        'parent_quote': parentQuote,
         'likes': likes,
         'dislikes': dislikes,
         'is_spoiler': isSpoiler,
@@ -58,6 +74,10 @@ class SeriesComment {
         author: (m['author'] ?? 'Reader').toString(),
         body: (m['body'] ?? '').toString(),
         createdAtLabel: (m['created_at'] ?? 'Just now').toString(),
+        parentId: m['parent_id']?.toString(),
+        replyToAuthor: m['reply_to_author']?.toString(),
+        rootThreadId: m['root_thread_id']?.toString(),
+        parentQuote: m['parent_quote']?.toString(),
         likes: (m['likes'] as num?)?.toInt() ?? 0,
         dislikes: (m['dislikes'] as num?)?.toInt() ?? 0,
         isSpoiler: m['is_spoiler'] as bool? ?? false,
@@ -176,9 +196,23 @@ class _SeriesCommentsSheetState extends State<SeriesCommentsSheet> {
   final _ctrl = TextEditingController();
   List<SeriesComment> _comments = const [];
   final Set<String> _revealedSpoilers = {};
+  final Set<String> _collapsedThreads = {};
   bool _sortTop = true;
   bool _isSpoilerDraft = false;
-  String? _replyToId;
+  SeriesComment? _replyTarget;
+
+  int _countDescendants(SeriesComment c) {
+    var total = c.replies.length;
+    for (final r in c.replies) {
+      total += _countDescendants(r);
+    }
+    return total;
+  }
+
+  String _quoteSnippet(String raw) {
+    final clean = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return clean.length > 64 ? '${clean.substring(0, 63)}…' : clean;
+  }
 
   String get _prefKey => 'v32_comments_${widget.seriesKey}';
 
@@ -226,61 +260,82 @@ class _SeriesCommentsSheetState extends State<SeriesCommentsSheet> {
     final social = SocialAuthService.instance.profile;
     final prefs = await SharedPreferences.getInstance();
     final nick = social?.displayName ?? prefs.getString('v3_discussion_nickname') ?? 'Shadow';
+    final parent = _replyTarget;
     final fresh = SeriesComment(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
       author: social != null ? '$nick [${social.provider.label}]' : '$nick#yomi',
       body: body,
       createdAtLabel: 'Just now',
+      parentId: parent?.id,
+      replyToAuthor: parent?.author,
+      rootThreadId: parent?.rootThreadId ?? parent?.id,
+      parentQuote: parent != null ? _quoteSnippet(parent.body) : null,
       isSpoiler: _isSpoilerDraft || body.contains('||'),
     );
     SeriesComment appendReply(SeriesComment node) {
-      if (node.id == _replyToId) {
+      if (node.id == parent?.id) {
         return node.copyWith(replies: [...node.replies, fresh]);
       }
       if (node.replies.isEmpty) return node;
       return node.copyWith(replies: node.replies.map(appendReply).toList());
     }
 
-    final wasReply = _replyToId != null;
+    final wasReply = parent != null;
     setState(() {
       if (wasReply) {
+        _collapsedThreads.remove(parent.id);
         _comments = _comments.map(appendReply).toList();
       } else {
         _comments = [fresh, ..._comments];
       }
       _ctrl.clear();
       _isSpoilerDraft = false;
-      _replyToId = null;
+      _replyTarget = null;
     });
     await _persist();
     if (wasReply && mounted) {
-      YoMiTsuToast.show(context, 'Reply posted! In-app reply notification queued.');
+      YoMiTsuToast.show(context, 'Replied to ${parent.author}');
     }
   }
 
   void _vote(String id, {required bool up}) {
+    SeriesComment applyVote(SeriesComment c) {
+      if (c.id == id) {
+        return c.copyWith(
+          likes: up ? c.likes + 1 : c.likes,
+          dislikes: up ? c.dislikes : c.dislikes + 1,
+        );
+      }
+      if (c.replies.isEmpty) return c;
+      return c.copyWith(replies: c.replies.map(applyVote).toList());
+    }
+
     setState(() {
-      _comments = _comments.map((c) {
-        if (c.id == id) {
-          return c.copyWith(
-            likes: up ? c.likes + 1 : c.likes,
-            dislikes: up ? c.dislikes : c.dislikes + 1,
-          );
-        }
-        return c;
-      }).toList();
+      _comments = _comments.map(applyVote).toList();
     });
     _persist();
   }
 
-  Widget _commentTile(SeriesComment c, {bool isReply = false}) {
+  Widget _commentTile(SeriesComment c, {int depth = 0}) {
     final hidden = c.isSpoiler && !_revealedSpoilers.contains(c.id);
+    final isNested = depth > 0;
+    final visualIndent = depth == 0 ? 0.0 : (depth.clamp(1, 4) * 14.0);
+    final isCollapsed = _collapsedThreads.contains(c.id);
+    final replyCount = _countDescendants(c);
+
     return Container(
-      margin: EdgeInsets.only(left: isReply ? 28 : 0, bottom: 10),
-      padding: const EdgeInsets.all(10),
+      margin: EdgeInsets.only(left: visualIndent, bottom: 8),
+      padding: EdgeInsets.fromLTRB(isNested ? 10 : 8, 8, 8, 8),
       decoration: BoxDecoration(
-        color: isReply ? const Color(0xFF151923) : Colors.transparent,
+        color: isNested
+            ? const Color(0xFF151923).withValues(alpha: depth >= 4 ? 0.85 : 0.72)
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
+        border: isNested
+            ? const Border(
+                left: BorderSide(color: Color(0x6600E5FF), width: 2),
+              )
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,29 +343,63 @@ class _SeriesCommentsSheetState extends State<SeriesCommentsSheet> {
           Row(
             children: [
               CircleAvatar(
-                radius: 13,
+                radius: isNested ? 11 : 13,
                 backgroundColor: const Color(0xFF4A3142),
                 child: Text(
                   c.author.isNotEmpty ? c.author[0].toUpperCase() : 'R',
-                  style: const TextStyle(fontSize: 12, color: Colors.white),
+                  style: TextStyle(fontSize: isNested ? 10.5 : 12, color: Colors.white),
                 ),
               ),
-              const SizedBox(width: 8),
-              Text(
-                c.author,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  c.author,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: isNested ? 12 : 12.5,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               Text(
                 c.createdAtLabel,
-                style: const TextStyle(fontSize: 11, color: Colors.white54),
+                style: const TextStyle(fontSize: 10.5, color: Colors.white54),
               ),
             ],
           ),
+          if (c.replyToAuthor != null && c.replyToAuthor!.isNotEmpty) ...[
+            const SizedBox(height: 5),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.reply_rounded, size: 12, color: Color(0xFF00E5FF)),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      '@${c.replyToAuthor}${c.parentQuote != null && c.parentQuote!.isNotEmpty ? ' · "${c.parentQuote}"' : ''}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        color: Color(0xFF7CEBFF),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           InkWell(
             onTap: c.isSpoiler
@@ -324,32 +413,67 @@ class _SeriesCommentsSheetState extends State<SeriesCommentsSheet> {
               ),
             ),
           ),
-          if (!isReply) ...[
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                IconButton(
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.thumb_up_outlined, size: 15),
+                onPressed: () => _vote(c.id, up: true),
+              ),
+              Text('${c.likes}', style: const TextStyle(fontSize: 11.5)),
+              const SizedBox(width: 4),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.thumb_down_outlined, size: 15),
+                onPressed: () => _vote(c.id, up: false),
+              ),
+              Text('${c.dislikes}', style: const TextStyle(fontSize: 11.5)),
+              const SizedBox(width: 6),
+              TextButton(
+                style: TextButton.styleFrom(
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.thumb_up_outlined, size: 15),
-                  onPressed: () => _vote(c.id, up: true),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 ),
-                Text('${c.likes}', style: const TextStyle(fontSize: 11.5)),
-                const SizedBox(width: 6),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.thumb_down_outlined, size: 15),
-                  onPressed: () => _vote(c.id, up: false),
+                onPressed: () => setState(() => _replyTarget = c),
+                child: const Text('Reply', style: TextStyle(fontSize: 12)),
+              ),
+              if (c.replies.isNotEmpty)
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  ),
+                  onPressed: () => setState(() {
+                    if (isCollapsed) {
+                      _collapsedThreads.remove(c.id);
+                    } else {
+                      _collapsedThreads.add(c.id);
+                    }
+                  }),
+                  icon: Icon(
+                    isCollapsed ? Icons.expand_more_rounded : Icons.expand_less_rounded,
+                    size: 15,
+                  ),
+                  label: Text(
+                    isCollapsed ? 'View $replyCount replies' : 'Hide replies',
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
                 ),
-                Text('${c.dislikes}', style: const TextStyle(fontSize: 11.5)),
-                const SizedBox(width: 10),
-                TextButton(
-                  onPressed: () => setState(() => _replyToId = c.id),
-                  child: const Text('Reply', style: TextStyle(fontSize: 12)),
-                ),
-              ],
+            ],
+          ),
+          if (c.replies.isNotEmpty && !isCollapsed)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final r in c.replies) _commentTile(r, depth: depth + 1),
+                ],
+              ),
             ),
-            for (final r in c.replies) _commentTile(r, isReply: true),
-          ],
         ],
       ),
     );
@@ -419,16 +543,23 @@ class _SeriesCommentsSheetState extends State<SeriesCommentsSheet> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (_replyToId != null)
+                    if (_replyTarget != null)
                       Row(
                         children: [
-                          const Text('Replying to comment',
-                              style: TextStyle(fontSize: 11.5, color: Color(0xFF00E5FF))),
-                          const Spacer(),
+                          const Icon(Icons.reply_rounded, size: 14, color: Color(0xFF00E5FF)),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              'Replying to @${_replyTarget!.author} · "${_quoteSnippet(_replyTarget!.body)}"',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF00E5FF)),
+                            ),
+                          ),
                           IconButton(
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.close, size: 15),
-                            onPressed: () => setState(() => _replyToId = null),
+                            onPressed: () => setState(() => _replyTarget = null),
                           ),
                         ],
                       ),

@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/widgets/illustrated_pill.dart';
 import '../../domain/models/media_type.dart';
 import '../../domain/models/scrape_result.dart';
 import '../../features/bookmarks/global_bookmarks_store.dart';
@@ -10,6 +11,7 @@ import '../../features/detail/series_comments_and_ratings.dart';
 import '../../features/yomitsu_tracker/yomitsu_tracker_models.dart';
 import 'app_theme.dart';
 import 'chapter_episode_list_view.dart';
+import 'chapter_list_isolate.dart';
 import 'chapter_number_parser.dart';
 import 'referer_network_image.dart';
 import 'yomitsu_toast.dart';
@@ -84,11 +86,22 @@ class KotatsuDetailScaffold extends StatefulWidget {
 
 class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
   final ScrollController _scrollCtrl = ScrollController();
+  final DraggableScrollableController _sheetCtrl = DraggableScrollableController();
+  final TextEditingController _sheetSearchCtrl = TextEditingController();
   bool _descExpanded = false;
   double? _userRating;
   bool _sheetGridMode = true;
+  bool _sheetAscending = false;
+  bool _sheetExpanded = false;
   bool _isFavorited = false;
   bool _isInYoMiTsuTracker = false;
+  List<int> _sheetOrderedIndices = const [];
+  Set<String> _readUrlSet = const {};
+  int _sheetPrepareGen = 0;
+
+  static const double _sheetCollapsed = 0.11;
+  static const double _sheetMid = 0.55;
+  static const double _sheetFull = 0.92;
 
   String get _seriesKey => '${widget.sourceLabel}_${widget.title}'
       .toLowerCase()
@@ -106,6 +119,8 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
   @override
   void initState() {
     super.initState();
+    _sheetCtrl.addListener(_onSheetExtentChanged);
+    _recomputeSheetChapters();
     GlobalBookmarksStore.instance.ensureLoaded().then((_) {
       if (!mounted) return;
       final saved = GlobalBookmarksStore.instance.items
@@ -122,6 +137,72 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
       final r = p.getDouble('v32_rating_$_seriesKey');
       if (r != null && mounted) setState(() => _userRating = r);
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant KotatsuDetailScaffold oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.chapters != widget.chapters) {
+      _recomputeSheetChapters();
+    }
+  }
+
+  void _onSheetExtentChanged() {
+    if (!_sheetCtrl.isAttached || !mounted) return;
+    final exp = _sheetCtrl.size > 0.24;
+    if (exp != _sheetExpanded) {
+      setState(() => _sheetExpanded = exp);
+    }
+  }
+
+  Future<void> _recomputeSheetChapters() async {
+    final gen = ++_sheetPrepareGen;
+    final titles = widget.chapters.map((c) => c.title).toList(growable: false);
+    final urls = widget.chapters.map((c) => c.url).toList(growable: false);
+    final completedUrls = widget.chapters
+        .where((c) => c.isCompleted)
+        .map((c) => c.url)
+        .toList(growable: false);
+    final res = await prepareChapterListAsync(
+      ChapterIsolateRequest(
+        titles: titles,
+        urls: urls,
+        completedUrls: completedUrls,
+        query: _sheetSearchCtrl.text,
+        ascending: _sheetAscending,
+      ),
+    );
+    if (!mounted || gen != _sheetPrepareGen) return;
+    setState(() {
+      _sheetOrderedIndices = res.orderedIndices;
+      _readUrlSet = res.readUrlSet;
+    });
+  }
+
+  void _toggleSheetSize({double? target}) {
+    if (!_sheetCtrl.isAttached) return;
+    final dest = target ?? (_sheetCtrl.size < 0.30 ? _sheetMid : _sheetCollapsed);
+    _sheetCtrl.animateTo(
+      dest,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  String _formatEstimatedDuration(int totalUnits) {
+    if (totalUnits <= 0) return '0 m';
+    final minsPerUnit = switch (widget.mediaType) {
+      MediaType.comic || MediaType.hentaiReading => 5,
+      MediaType.novel || MediaType.custom => 8,
+      MediaType.anime || MediaType.donghua || MediaType.video || MediaType.hentaiStreaming => 22,
+      MediaType.drama => 45,
+    };
+    final totalMinutes = totalUnits * minsPerUnit;
+    final h = totalMinutes ~/ 60;
+    final m = totalMinutes % 60;
+    if (h <= 0) return '$m m';
+    if (m == 0) return '$h h';
+    return '$h h $m m';
   }
 
   Future<void> _toggleGlobalFavorite() async {
@@ -184,6 +265,9 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
 
   @override
   void dispose() {
+    _sheetCtrl.removeListener(_onSheetExtentChanged);
+    _sheetCtrl.dispose();
+    _sheetSearchCtrl.dispose();
     _scrollCtrl.dispose();
     super.dispose();
   }
@@ -192,22 +276,35 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final total = widget.chapters.length;
-    final completedCount = widget.chapters.where((c) => c.isCompleted).length;
+    final completedCount = _readUrlSet.isNotEmpty
+        ? _readUrlSet.length.clamp(0, total)
+        : widget.chapters.where((c) => c.isCompleted).length;
     final progressFrac = total > 0 ? (completedCount / total).clamp(0.0, 1.0) : 0.0;
     final isVideo = widget.mediaType == MediaType.donghua ||
         widget.mediaType == MediaType.anime ||
         widget.mediaType == MediaType.drama ||
         widget.mediaType == MediaType.video;
     final unitNoun = isVideo ? 'Episodes' : 'Chapters';
+    final unitSingular = isVideo ? 'Episode' : 'Chapter';
+    final effectiveAuthor = (widget.author != null && widget.author!.trim().isNotEmpty)
+        ? widget.author!.trim()
+        : 'Unknown';
+    final effectiveState = (widget.statusText != null && widget.statusText!.trim().isNotEmpty)
+        ? widget.statusText!.trim()
+        : 'Ongoing';
+    final effectiveRating = _userRating ?? widget.rating;
+    final estTimeLabel = _formatEstimatedDuration(total);
     final descText = (widget.description != null && widget.description!.trim().isNotEmpty)
         ? widget.description!.trim()
         : 'No description provided yet.';
 
     return Scaffold(
       backgroundColor: const Color(0xFF0E1017),
-      body: CustomScrollView(
-        controller: _scrollCtrl,
-        slivers: [
+      body: Stack(
+        children: [
+          CustomScrollView(
+            controller: _scrollCtrl,
+            slivers: [
           SliverAppBar(
             expandedHeight: 264,
             pinned: true,
@@ -515,7 +612,7 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 130),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -552,13 +649,11 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                             ],
                           ),
                         ),
-                        if (widget.author != null &&
-                            widget.author!.trim().isNotEmpty)
-                          _MetaRow(
-                            label: isVideo ? 'Studio' : 'Author',
-                            value: widget.author!,
-                            accentValue: true,
-                          ),
+                        _MetaRow(
+                          label: isVideo ? 'Studio' : 'Author',
+                          value: effectiveAuthor,
+                          accentValue: true,
+                        ),
                         _MetaRow(
                           label: isVideo ? 'Subtitle' : 'Translation',
                           value: widget.translationLabel,
@@ -566,25 +661,32 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                         _MetaRow(
                           label: 'Rating',
                           valueWidget: Row(
-                            children: List.generate(5, (i) {
-                              final filled = i < widget.rating.round();
-                              return Icon(
-                                filled ? Icons.star_rounded : Icons.star_outline_rounded,
-                                size: 16,
-                                color: filled ? Colors.white : Colors.white38,
-                              );
-                            }),
+                            children: [
+                              ...List.generate(5, (i) {
+                                final filled = i < effectiveRating.round();
+                                return Icon(
+                                  filled ? Icons.star_rounded : Icons.star_outline_rounded,
+                                  size: 16,
+                                  color: filled ? const Color(0xFFFFC107) : Colors.white38,
+                                );
+                              }),
+                              const SizedBox(width: 6),
+                              Text(
+                                effectiveRating.toStringAsFixed(1),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        if (widget.statusText != null &&
-                            widget.statusText!.trim().isNotEmpty)
-                          _MetaRow(label: 'State', value: widget.statusText!),
+                        _MetaRow(label: 'State', value: effectiveState),
                         _MetaRow(
                           label: unitNoun,
                           value: total > 0
-                              ? (completedCount > 0
-                                  ? '$completedCount of $total'
-                                  : '$total available')
+                              ? '$unitSingular $completedCount of $total ($estTimeLabel)'
                               : 'No $unitNoun loaded yet',
                         ),
                         const SizedBox(height: 4),
@@ -673,26 +775,7 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
                       runSpacing: 8,
                       children: widget.genres
                           .take(12)
-                          .map(
-                            (g) => Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: Colors.white24),
-                              ),
-                              child: Text(
-                                g,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          )
+                          .map((g) => IllustratedPill(label: g, compact: true))
                           .toList(),
                     ),
                   ],
@@ -783,228 +866,342 @@ class _KotatsuDetailScaffoldState extends State<KotatsuDetailScaffold> {
           ),
         ],
       ),
-      // Floating bottom-up Chapter/Episode banner & expandable sheet only (no duplicate body grid).
-      bottomNavigationBar: SafeArea(
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A1D26),
-            border: Border(
-              top: BorderSide(color: Colors.white.withValues(alpha: 0.08)),
-            ),
-          ),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'List view',
-                isSelected: !_sheetGridMode,
-                onPressed: () {
-                  setState(() => _sheetGridMode = false);
-                  _openKotatsuChapterSheet(unitNoun);
-                },
-                icon: const Icon(Icons.list_alt_outlined),
-              ),
-              IconButton(
-                tooltip: '5-col pill grid',
-                isSelected: _sheetGridMode,
-                onPressed: () {
-                  setState(() => _sheetGridMode = true);
-                  _openKotatsuChapterSheet(unitNoun);
-                },
-                icon: const Icon(Icons.grid_view_outlined),
-              ),
-              if (total > 0)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: () => _openKotatsuChapterSheet(unitNoun),
-                    child: Container(
-                      key: const Key('floating_chapter_sheet_chip'),
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '$total',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white70,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              IconButton(
-                tooltip: 'Comments',
-                onPressed: () => SeriesCommentsSheet.show(
-                  context,
-                  seriesKey: _seriesKey,
-                  title: widget.title,
-                ),
-                icon: const Icon(Icons.bookmark_border_rounded),
-              ),
-              const Spacer(),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-                  shape: const StadiumBorder(),
-                ),
-                onPressed: widget.chapters.isNotEmpty ? widget.onPrimaryCta : null,
-                child: Text(
-                  widget.primaryCtaLabel,
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-              const SizedBox(width: 4),
-              IconButton.filledTonal(
-                key: const Key('expand_floating_chapters_btn'),
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Expand $unitNoun sheet',
-                onPressed: () => _openKotatsuChapterSheet(unitNoun),
-                icon: const Icon(Icons.keyboard_arrow_up_rounded),
-              ),
-            ],
-          ),
-        ),
+          // Kotatsu-Redo Floating DraggableScrollableSheet Drawer (`0.11`, `0.55`, `0.92`)
+          _buildKotatsuFloatingDrawer(scheme, total, unitNoun),
+        ],
       ),
     );
   }
 
-  void _openKotatsuChapterSheet(String unitNoun) {
-    final sortedDesc = ChapterNumberParser.sortStrictly(
-      widget.chapters,
-      titleOf: (c) => c.title,
-      ascending: false,
-    );
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: const Color(0xFF0E1017),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (_, setSt) => DraggableScrollableSheet(
-          initialChildSize: 0.68,
-          minChildSize: 0.42,
-          maxChildSize: 0.94,
-          expand: false,
-          builder: (_, sc) => Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Row(
-                  children: [
-                    Text(
-                      '$unitNoun (${sortedDesc.length})',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const Spacer(),
-                    IconButton(
-                      isSelected: !_sheetGridMode,
-                      icon: const Icon(Icons.list_rounded),
-                      onPressed: () => setSt(() => _sheetGridMode = false),
-                    ),
-                    IconButton(
-                      isSelected: _sheetGridMode,
-                      icon: const Icon(Icons.grid_view_rounded),
-                      onPressed: () => setSt(() => _sheetGridMode = true),
-                    ),
-                  ],
-                ),
+  Widget _buildKotatsuFloatingDrawer(
+    ColorScheme scheme,
+    int total,
+    String unitNoun,
+  ) {
+    final orderedIdx = _sheetOrderedIndices.isNotEmpty || _sheetSearchCtrl.text.isNotEmpty
+        ? _sheetOrderedIndices
+        : List<int>.generate(widget.chapters.length, (i) => i);
+
+    return DraggableScrollableSheet(
+      controller: _sheetCtrl,
+      initialChildSize: _sheetCollapsed,
+      minChildSize: _sheetCollapsed,
+      maxChildSize: _sheetFull,
+      snap: true,
+      snapSizes: const [_sheetCollapsed, _sheetMid, _sheetFull],
+      builder: (context, sheetScrollCtrl) {
+        return Container(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+            border: Border(
+              top: BorderSide(
+                color: scheme.outlineVariant.withValues(alpha: 0.35),
+                width: 1,
               ),
-              Expanded(
-                child: _sheetGridMode
-                    ? GridView.builder(
-                        controller: sc,
-                        padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 5,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
-                          childAspectRatio: 1.05,
-                        ),
-                        itemCount: sortedDesc.length,
-                        itemBuilder: (_, i) {
-                          final item = sortedDesc[i];
-                          final numVal = ChapterNumberParser.parse(item.title);
-                          final label = numVal == null
-                              ? '${i + 1}'
-                              : (numVal == numVal.roundToDouble()
-                                  ? '${numVal.toInt()}'
-                                  : '$numVal');
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(12),
-                            onTap: () {
-                              Navigator.pop(ctx);
-                              widget.onChapterTap(item);
-                            },
-                            child: Container(
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(12),
-                                color: item.isCompleted
-                                    ? const Color(0xFF10B981).withValues(alpha: 0.2)
-                                    : const Color(0xFF181C27),
-                                border: Border.all(
-                                  color: item.isCompleted
-                                      ? const Color(0xFF10B981)
-                                      : Colors.white12,
-                                ),
-                              ),
-                              child: Text(
-                                label,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      )
-                    : ListView.builder(
-                        controller: sc,
-                        itemCount: sortedDesc.length,
-                        itemExtent: 52,
-                        itemBuilder: (_, i) {
-                          final item = sortedDesc[i];
-                          return ListTile(
-                            leading: Icon(
-                              item.isCompleted
-                                  ? Icons.check_circle_rounded
-                                  : Icons.radio_button_unchecked_rounded,
-                              size: 18,
-                              color: item.isCompleted
-                                  ? const Color(0xFF10B981)
-                                  : Colors.white38,
-                            ),
-                            title: Text(
-                              item.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13.5),
-                            ),
-                            onTap: () {
-                              Navigator.pop(ctx);
-                              widget.onChapterTap(item);
-                            },
-                          );
-                        },
-                      ),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.48),
+                blurRadius: 22,
+                offset: const Offset(0, -6),
               ),
             ],
           ),
-        ),
-      ),
+          clipBehavior: Clip.antiAlias,
+          child: SafeArea(
+            top: false,
+            child: CustomScrollView(
+              controller: sheetScrollCtrl,
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Centered Kotatsu drag pill (`36x4`, `borderRadius: 2`) + tap-to-expand header
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: _toggleSheetSize,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 4,
+                                decoration: BoxDecoration(
+                                  color: Colors.white30,
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: 'List view',
+                                    isSelected: !_sheetGridMode,
+                                    onPressed: () {
+                                      setState(() => _sheetGridMode = false);
+                                      _toggleSheetSize(target: _sheetMid);
+                                    },
+                                    icon: const Icon(Icons.list_alt_outlined, size: 20),
+                                  ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: '5-col pill grid',
+                                    isSelected: _sheetGridMode,
+                                    onPressed: () {
+                                      setState(() => _sheetGridMode = true);
+                                      _toggleSheetSize(target: _sheetMid);
+                                    },
+                                    icon: const Icon(Icons.grid_view_outlined, size: 20),
+                                  ),
+                                  if (total > 0)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                                      child: Container(
+                                        key: const Key('floating_chapter_sheet_chip'),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(alpha: 0.08),
+                                          borderRadius: BorderRadius.circular(999),
+                                        ),
+                                        child: Text(
+                                          '$total',
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white70,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  IconButton(
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: 'Comments',
+                                    onPressed: () => SeriesCommentsSheet.show(
+                                      context,
+                                      seriesKey: _seriesKey,
+                                      title: widget.title,
+                                    ),
+                                    icon: const Icon(Icons.bookmark_border_rounded, size: 20),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Align(
+                                      alignment: Alignment.centerRight,
+                                      child: FilledButton(
+                                        style: FilledButton.styleFrom(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 9,
+                                          ),
+                                          shape: const StadiumBorder(),
+                                        ),
+                                        onPressed: widget.chapters.isNotEmpty
+                                            ? widget.onPrimaryCta
+                                            : null,
+                                        child: Text(
+                                          widget.primaryCtaLabel,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 12.5,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  IconButton.filledTonal(
+                                    key: const Key('expand_floating_chapters_btn'),
+                                    visualDensity: VisualDensity.compact,
+                                    tooltip: _sheetExpanded
+                                        ? 'Collapse $unitNoun sheet'
+                                        : 'Expand $unitNoun sheet',
+                                    onPressed: _toggleSheetSize,
+                                    icon: Icon(
+                                      _sheetExpanded
+                                          ? Icons.keyboard_arrow_down_rounded
+                                          : Icons.keyboard_arrow_up_rounded,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (_sheetExpanded) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
+                          child: Row(
+                            children: [
+                              Text(
+                                '$unitNoun (${orderedIdx.length})',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const Spacer(),
+                              ActionChip(
+                                key: const Key('detail_sheet_sort_toggle'),
+                                visualDensity: VisualDensity.compact,
+                                avatar: Icon(
+                                  _sheetAscending
+                                      ? Icons.arrow_upward_rounded
+                                      : Icons.arrow_downward_rounded,
+                                  size: 15,
+                                ),
+                                label: Text(_sheetAscending ? 'Asc' : 'Desc'),
+                                onPressed: () {
+                                  setState(() => _sheetAscending = !_sheetAscending);
+                                  _recomputeSheetChapters();
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                          child: TextField(
+                            key: const Key('detail_sheet_search_field'),
+                            controller: _sheetSearchCtrl,
+                            onChanged: (_) => _recomputeSheetChapters(),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              hintText: 'Search or jump $unitNoun...',
+                              prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                              suffixIcon: _sheetSearchCtrl.text.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.close_rounded, size: 16),
+                                      onPressed: () {
+                                        _sheetSearchCtrl.clear();
+                                        _recomputeSheetChapters();
+                                      },
+                                    )
+                                  : null,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const Divider(height: 1),
+                      ],
+                    ],
+                  ),
+                ),
+                if (_sheetExpanded && _sheetGridMode)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 24),
+                    sliver: SliverGrid.builder(
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 5,
+                        crossAxisSpacing: 8,
+                        mainAxisSpacing: 8,
+                        childAspectRatio: 1.05,
+                      ),
+                      itemCount: orderedIdx.length,
+                      itemBuilder: (_, i) {
+                        final item = widget.chapters[orderedIdx[i]];
+                        final isDone = _readUrlSet.contains(item.url) || item.isCompleted;
+                        final numVal = ChapterNumberParser.parse(item.title);
+                        final label = numVal == null
+                            ? '${i + 1}'
+                            : (numVal == numVal.roundToDouble()
+                                ? '${numVal.toInt()}'
+                                : '$numVal');
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => widget.onChapterTap(item),
+                          child: Container(
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(12),
+                              color: isDone
+                                  ? const Color(0xFF10B981).withValues(alpha: 0.2)
+                                  : const Color(0xFF181C27),
+                              border: Border.all(
+                                color: isDone
+                                    ? const Color(0xFF10B981)
+                                    : Colors.white12,
+                              ),
+                            ),
+                            child: Text(
+                              label,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  )
+                else if (_sheetExpanded)
+                  SliverFixedExtentList(
+                    itemExtent: 64,
+                    delegate: SliverChildBuilderDelegate(
+                      (_, i) {
+                        final item = widget.chapters[orderedIdx[i]];
+                        final isDone = _readUrlSet.contains(item.url) || item.isCompleted;
+                        return ListTile(
+                          leading: Icon(
+                            isDone
+                                ? Icons.check_circle_rounded
+                                : Icons.radio_button_unchecked_rounded,
+                            size: 18,
+                            color: isDone
+                                ? const Color(0xFF10B981)
+                                : Colors.white38,
+                          ),
+                          title: Text(
+                            item.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13.5),
+                          ),
+                          subtitle: item.dateLabel != null && item.dateLabel!.isNotEmpty
+                              ? Text(
+                                  item.dateLabel!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 11, color: Colors.white54),
+                                )
+                              : null,
+                          trailing: widget.onToggleComplete != null
+                              ? IconButton(
+                                  tooltip: isDone ? 'Mark unread' : 'Mark read',
+                                  icon: Icon(
+                                    isDone ? Icons.done_all_rounded : Icons.done_rounded,
+                                    size: 18,
+                                    color: isDone
+                                        ? const Color(0xFF10B981)
+                                        : Colors.white54,
+                                  ),
+                                  onPressed: () => widget.onToggleComplete!(item),
+                                )
+                              : null,
+                          onTap: () => widget.onChapterTap(item),
+                        );
+                      },
+                      childCount: orderedIdx.length,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

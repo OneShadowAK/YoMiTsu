@@ -440,7 +440,7 @@ class YoMiTsuCommunityBot:
 
     def build_directory_html(self) -> str:
         topics = self.cfg.get("topics", {})
-        invite = html.escape(str(self.cfg.get("invite_link", "https://t.me/+ayCxpz7ovjQ0NWRl")))
+        invite = html.escape(str(self.cfg.get("invite_link", "https://t.me/+QL-ESawMITQ0M2I1")))
         rel_name = html.escape(topics.get("releases", {}).get("name", "Releases & Changelogs"))
         hlth_name = html.escape(topics.get("source_health", {}).get("name", "Source Health & Requests"))
         sup_name = html.escape(topics.get("support", {}).get("name", "Support & Bug Reports"))
