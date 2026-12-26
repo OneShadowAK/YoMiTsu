@@ -14,23 +14,30 @@
 		android:paddingBottom="2dp"
 		android:visibility="gone" />
 
-	<androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-		android:id="@+id/swipeRefreshLayout"
+	<FrameLayout
+		android:id="@+id/container_list"
 		android:layout_width="match_parent"
 		android:layout_height="0dp"
 		android:layout_weight="1">
 
-		<io.github.yomitsuapp.yomitsu.core.ui.list.fastscroll.FastScrollRecyclerView
-			android:id="@+id/recyclerView"
+		<androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+			android:id="@+id/swipeRefreshLayout"
 			android:layout_width="match_parent"
-			android:layout_height="match_parent"
-			android:clipChildren="false"
-			android:clipToPadding="false"
-			android:orientation="vertical"
-			android:padding="@dimen/list_spacing_normal"
-			tools:layoutManager="io.github.yomitsuapp.yomitsu.core.ui.list.FitHeightLinearLayoutManager"
-			tools:listitem="@layout/item_manga_list" />
+			android:layout_height="match_parent">
 
-	</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+			<io.github.yomitsuapp.yomitsu.core.ui.list.fastscroll.FastScrollRecyclerView
+				android:id="@+id/recyclerView"
+				android:layout_width="match_parent"
+				android:layout_height="match_parent"
+				android:clipChildren="false"
+				android:clipToPadding="false"
+				android:orientation="vertical"
+				android:padding="@dimen/list_spacing_normal"
+				tools:layoutManager="io.github.yomitsuapp.yomitsu.core.ui.list.FitHeightLinearLayoutManager"
+				tools:listitem="@layout/item_manga_list" />
+
+		</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+	</FrameLayout>
 
 </LinearLayout>

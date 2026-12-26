@@ -30,6 +30,7 @@ import androidx.core.view.ancestors
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
+import androidx.fragment.app.FragmentContainerView
 import androidx.recyclerview.widget.RecyclerView
 import io.github.yomitsuapp.yomitsu.R
 import io.github.yomitsuapp.yomitsu.core.util.ext.getThemeColor
@@ -323,11 +324,11 @@ class FastScroller @JvmOverloads constructor(
 		}
 		this.recyclerView = recyclerView
 
-		if (parent is ViewGroup) {
+		if (parent is ViewGroup && parent !is FragmentContainerView) {
 			setLayoutParams(parent as ViewGroup)
 		} else {
 			val viewGroup = findValidParent(recyclerView)
-			if (viewGroup != null) {
+			if (viewGroup != null && parent == null) {
 				viewGroup.addView(this)
 				setLayoutParams(viewGroup)
 			}
@@ -345,6 +346,7 @@ class FastScroller @JvmOverloads constructor(
 	 * @see attachRecyclerView
 	 */
 	fun detachRecyclerView() {
+		handler?.removeCallbacks(scrollbarHider)
 		recyclerView?.removeOnScrollListener(scrollListener)
 		recyclerView = null
 	}
@@ -544,12 +546,18 @@ class FastScroller @JvmOverloads constructor(
 		return BubbleSize.entries.getOrNull(ordinal) ?: defaultValue
 	}
 
-	private fun findValidParent(view: View): ViewGroup? = view.ancestors.firstNotNullOfOrNull { p ->
-		if (p is FrameLayout || p is ConstraintLayout || p is CoordinatorLayout || p is RelativeLayout) {
-			p
-		} else {
-			null
+	private fun findValidParent(view: View): ViewGroup? {
+		for (p in view.ancestors) {
+			// Never attach the fast scroller to a FragmentContainerView (throws IllegalStateException)
+			// and never escape past android.R.id.content into the window decor hierarchy.
+			if (p is FragmentContainerView || (p is View && p.id == android.R.id.content)) {
+				return null
+			}
+			if (p is FrameLayout || p is ConstraintLayout || p is CoordinatorLayout || p is RelativeLayout) {
+				return p as ViewGroup
+			}
 		}
+		return null
 	}
 
 	private fun bindBubble(text: CharSequence?) {
