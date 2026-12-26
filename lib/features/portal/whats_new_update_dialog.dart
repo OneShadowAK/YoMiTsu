@@ -198,7 +198,7 @@ class _WhatsNewUpdateDialogState extends State<WhatsNewUpdateDialog>
             colors: [_goldBright, _gold, Color(0xFFC58A2B)],
           ).createShader(bounds),
           child: const Text(
-            'YoMiTsu v3.4.0',
+            'YoMiTsu v3.5.0',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Colors.white,

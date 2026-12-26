@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.5.0] - 2026-12-26
+
+### Added & Fixed
+- **Org Logo & Clean READMEs:** Hosted the YoMiTsu mascot logo at `YoMitsuApp/.github/assets/yomitsu_logo.png` (raw GitHub URL) fixing the broken org profile image, and removed outdated `v3.0.0` hero/onboarding cards from both the organization and main repository READMEs.
+- **Dedicated `DramaScraperPlugin` & Universal URL Inspector:** Added `yomitsu-parsers/drama_scraper_plugin.py` and native Dart `lib/features/drama/drama_scraper_plugin.dart` with full Drama metadata/episode inspection, auto-detection of pasted URLs in Drama search, and updated live Drama source configs (`asianc`, `asianload`, `dramacool`, `dramanice`, `kissasia`, `kissbae`, `onlykdrama`, `kshow123`, `myasiantv.here`, `dramadex`).
+- **Direct `Download` Pills:** Added styled `DramaDownloadPill` badges (quality `4K`/`1080P`/`720P`/`480P`, format `MKV`/`MP4`, and host labels) across inspected Drama series pages, episode rows, and `EpisodePlayerPage` action bar + download sheet.
+- **Kotatsu-Redo Two-Tier Captcha / `Verify & Unlock Source` Auto-Return Flow:** Upgraded `VerificationWebViewDialog` with 500ms `cf_clearance` / DDoS-Guard cookie + DOM clearance polling, dark status guidance pill, `CaptchaSessionCoordinator` cooldown guard, automatic close + `YoMiTsuToast` (`"Source verified! Loading content..."`), and instant reload resume inside the app.
+
 ## [3.4.0] - 2026-12-26
 
 ### Added & Changed

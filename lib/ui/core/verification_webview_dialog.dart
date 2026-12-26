@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -6,11 +7,66 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/services/anti_bot_http_client.dart';
 import 'app_theme.dart';
+import 'yomitsu_toast.dart';
 
-/// Modal in-app WebView dialog allowing the user to interactively complete a
-/// site verification / Turnstile check once. On completion, extracts session
-/// cookies (`cf_clearance`) and `navigator.userAgent` into [AntiBotHttpClient]
-/// so subsequent HTTP catalog, chapter, and episode requests proceed seamlessly.
+/// Kotatsu-Redo-inspired single-session coordinator preventing duplicate captcha
+/// dialogs or infinite verification loops when a host repeatedly rejects clearance.
+class CaptchaSessionCoordinator {
+  CaptchaSessionCoordinator._();
+  static final CaptchaSessionCoordinator instance = CaptchaSessionCoordinator._();
+
+  static const Duration failureCooldown = Duration(seconds: 45);
+  static const Duration successCooldown = Duration(seconds: 12);
+
+  final Map<String, DateTime> _recentFailureAt = {};
+  final Map<String, DateTime> _recentSuccessAt = {};
+  bool _active = false;
+
+  bool get isActive => _active;
+
+  bool canPromptForDomain(String urlOrDomain, {DateTime? now}) {
+    final domain = AntiBotHttpClient.normalizeDomain(urlOrDomain);
+    final ts = now ?? DateTime.now();
+    final failed = _recentFailureAt[domain];
+    if (failed != null && ts.difference(failed) < failureCooldown) {
+      return false;
+    }
+    final succeeded = _recentSuccessAt[domain];
+    if (succeeded != null && ts.difference(succeeded) < successCooldown) {
+      return false;
+    }
+    return !_active;
+  }
+
+  void markStarted() => _active = true;
+
+  void markResult(String urlOrDomain, {required bool success, DateTime? now}) {
+    _active = false;
+    final domain = AntiBotHttpClient.normalizeDomain(urlOrDomain);
+    final ts = now ?? DateTime.now();
+    if (success) {
+      _recentSuccessAt[domain] = ts;
+      _recentFailureAt.remove(domain);
+    } else {
+      _recentFailureAt[domain] = ts;
+    }
+  }
+
+  void resetForTesting() {
+    _active = false;
+    _recentFailureAt.clear();
+    _recentSuccessAt.clear();
+  }
+}
+
+/// Tier 2 interactive in-app **`Verify & Unlock Source`** WebView sheet modeled on
+/// Kotatsu-Redo's captcha handler:
+/// - Displays a dark status pill explaining that YoMiTsu auto-returns once solved.
+/// - Polls `CookieManager` (`cf_clearance` / DDoS-Guard cookies) and DOM clearance
+///   every **500ms** while the user completes verification.
+/// - Automatically persists cookies + `navigator.userAgent` into [AntiBotHttpClient],
+///   closes the WebView, fires a dark [YoMiTsuToast] (`"Source verified! Loading content..."`),
+///   and returns `true` so the caller immediately resumes loading the series/episode.
 class VerificationWebViewDialog extends StatefulWidget {
   const VerificationWebViewDialog({
     super.key,
@@ -21,26 +77,46 @@ class VerificationWebViewDialog extends StatefulWidget {
   final String url;
   final String sourceName;
 
-  /// Opens the verification modal and returns `true` when verified cookies were captured.
+  static const String guidanceText =
+      'Complete verification below — YoMiTsu will automatically return you to the series once solved';
+
+  /// Returns `true` when verified cookies were captured and saved.
   static Future<bool> show(
     BuildContext context, {
     required String url,
     required String sourceName,
   }) async {
-    final res = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: const Color(0xFF0F111A),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => FractionallySizedBox(
-        heightFactor: 0.88,
-        child: VerificationWebViewDialog(url: url, sourceName: sourceName),
-      ),
-    );
-    return res == true;
+    final coord = CaptchaSessionCoordinator.instance;
+    if (coord.isActive) return false;
+    coord.markStarted();
+    bool verified = false;
+    try {
+      final res = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: const Color(0xFF0F111A),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        builder: (_) => FractionallySizedBox(
+          heightFactor: 0.90,
+          child: VerificationWebViewDialog(url: url, sourceName: sourceName),
+        ),
+      );
+      verified = res == true;
+    } finally {
+      coord.markResult(url, success: verified);
+    }
+    if (verified && context.mounted) {
+      YoMiTsuToast.show(
+        context,
+        'Source verified! Loading content...',
+        subtitle: sourceName,
+        kind: YoMiTsuToastKind.success,
+      );
+    }
+    return verified;
   }
 
   @override
@@ -50,13 +126,31 @@ class VerificationWebViewDialog extends StatefulWidget {
 
 class _VerificationWebViewDialogState extends State<VerificationWebViewDialog> {
   InAppWebViewController? _webCtrl;
+  Timer? _pollTimer;
   double _progress = 0;
   bool _capturing = false;
   bool _autoCaptured = false;
-  String _statusText = 'Complete the site verification below, then tap Done.';
+  String _statusText = VerificationWebViewDialog.guidanceText;
 
   bool get _supportsEmbeddedWebView =>
       Platform.isAndroid || Platform.isIOS || Platform.isMacOS || Platform.isWindows;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_supportsEmbeddedWebView) {
+      _pollTimer = Timer.periodic(
+        const Duration(milliseconds: 500),
+        (_) => _checkIfCleared(),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
 
   Future<void> _captureAndClose({bool manual = true}) async {
     if (_capturing) return;
@@ -65,6 +159,7 @@ class _VerificationWebViewDialogState extends State<VerificationWebViewDialog> {
       Navigator.of(context).pop(false);
       return;
     }
+    _pollTimer?.cancel();
     setState(() => _capturing = true);
     try {
       final cookieList = await CookieManager.instance().getCookies(
@@ -108,7 +203,7 @@ class _VerificationWebViewDialogState extends State<VerificationWebViewDialog> {
   }
 
   Future<void> _checkIfCleared() async {
-    if (_autoCaptured || _webCtrl == null) return;
+    if (_autoCaptured || _capturing || _webCtrl == null || !mounted) return;
     try {
       final titleRaw = await _webCtrl!.getTitle() ?? '';
       final htmlRaw = await _webCtrl!.evaluateJavascript(
@@ -118,15 +213,22 @@ class _VerificationWebViewDialogState extends State<VerificationWebViewDialog> {
       final stillBlocked = combined.contains('just a moment') ||
           combined.contains('checking your browser') ||
           combined.contains('attention required') ||
-          combined.contains('verify you are human');
+          combined.contains('verify you are human') ||
+          combined.contains('ddos-guard');
 
       final cookies = await CookieManager.instance().getCookies(
         url: WebUri(widget.url),
       );
-      final hasClearance = cookies.any((c) => c.name == 'cf_clearance');
+      final hasClearance = cookies.any(
+        (c) =>
+            c.name == 'cf_clearance' ||
+            c.name.startsWith('__ddg1') ||
+            c.name.startsWith('__ddg2') ||
+            c.name.startsWith('__ddg8'),
+      );
       if (hasClearance && !stillBlocked && mounted) {
         _autoCaptured = true;
-        setState(() => _statusText = 'Verification complete! Saving session…');
+        setState(() => _statusText = 'Verification complete! Saving session & returning…');
         await _captureAndClose(manual: false);
       }
     } catch (_) {}
@@ -134,36 +236,24 @@ class _VerificationWebViewDialogState extends State<VerificationWebViewDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
           child: Row(
             children: [
-              const Icon(Icons.verified_user_outlined, color: AppTheme.amberGlow),
+              const Icon(Icons.lock_open_rounded, color: AppTheme.amberGlow, size: 22),
               const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Verify ${widget.sourceName}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15.5,
-                      ),
-                    ),
-                    Text(
-                      _statusText,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  'Verify & Unlock Source • ${widget.sourceName}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                  ),
                 ),
               ),
               TextButton(
@@ -177,9 +267,45 @@ class _VerificationWebViewDialogState extends State<VerificationWebViewDialog> {
             ],
           ),
         ),
+        // Dark status pill matching Kotatsu-Redo guidance spec
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFF161923),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF2D3348)),
+            ),
+            child: Row(
+              children: [
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Color(0xFF00E5FF),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _statusText,
+                    style: const TextStyle(
+                      color: Color(0xFFCBD5E1),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
         if (_progress < 1.0 && _supportsEmbeddedWebView)
           LinearProgressIndicator(value: _progress > 0 ? _progress : null),
-        const Divider(height: 1),
+        const Divider(height: 1, color: Colors.white12),
         Expanded(
           child: _supportsEmbeddedWebView
               ? InAppWebView(
