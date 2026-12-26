@@ -114,7 +114,7 @@
     <string name="enter_password">Upišite lozinku</string>
     <string name="wrong_password">Pogrešna lozinka</string>
     <string name="protect_application">Zaštitite aplikaciju</string>
-    <string name="protect_application_summary">Traži lozinku prilikom pokretanja Kotatsua</string>
+    <string name="protect_application_summary">Traži lozinku prilikom pokretanja YoMiTsua</string>
     <string name="repeat_password">Ponovite lozinku</string>
     <string name="passwords_mismatch">Nepodudarne lozinke</string>
     <string name="about">O aplikaciji</string>

@@ -16,7 +16,7 @@ import io.github.yomitsuapp.parsers.model.Manga
  * Uses [Log.i] rather than [Log.d] on purpose: `proguard-android-optimize` strips debug and verbose
  * calls, and this has to work in a release or nightly build where the problem actually shows up.
  *
- * Read with: `adb logcat -s KotatsuHistory`
+ * Read with: `adb logcat -s YoMiTsuHistory`
  */
 object HistoryWriteLog {
 

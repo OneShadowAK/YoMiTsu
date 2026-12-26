@@ -272,6 +272,7 @@ dependencies {
 
 	implementation libs.androidx.appcompat
 	implementation libs.androidx.core
+	implementation libs.androidx.core.splashscreen
 	implementation libs.androidx.activity
 	implementation libs.androidx.fragment
 	implementation libs.androidx.transition
@@ -343,6 +344,7 @@ dependencies {
 	testImplementation libs.junit
 	testImplementation libs.json
 	testImplementation libs.kotlinx.coroutines.test
+	testImplementation libs.robolectric
 
 	androidTestImplementation libs.androidx.runner
 	androidTestImplementation libs.androidx.rules

@@ -65,12 +65,12 @@ jobs:
 
       - name: Run unit tests & build Debug APK
         working-directory: YoMiTsu
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+        run: ./gradlew --no-daemon --no-parallel testDebugUnitTest assembleDebug
 
       - name: Build Release APK on tags
         if: startsWith(github.ref, 'refs/tags/v')
         working-directory: YoMiTsu
-        run: ./gradlew --no-daemon assembleRelease
+        run: ./gradlew --no-daemon --no-parallel assembleRelease
 
       - name: Cleanup signing secrets
         if: always()

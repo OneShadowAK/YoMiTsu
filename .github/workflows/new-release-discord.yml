@@ -9,8 +9,20 @@ jobs:
     if: ${{ github.event.release.prerelease == false }}
     name: Notify Discord - New Release
     runs-on: ubuntu-latest
+    env:
+      DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
     steps:
+      - name: Check webhook configuration
+        id: check
+        run: |
+          if [ -n "${DISCORD_RELEASE_WEBHOOK}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "DISCORD_RELEASE_WEBHOOK secret not configured; skipping notification."
+          fi
       - name: Build description with assets
+        if: steps.check.outputs.enabled == 'true'
         id: build
         env:
           RELEASE_BODY: ${{ github.event.release.body }}
@@ -19,21 +31,18 @@ jobs:
           BODY="${RELEASE_BODY:-No release notes provided.}"
           BODY=$(printf '%s' "$BODY" | awk '{lines[NR]=$0} END{while(NR>0 && lines[NR]~/^[[:space:]]*$/) NR--; for(i=1;i<=NR;i++) print lines[i]}')
           ASSETS=$(echo "$ASSETS_JSON" | jq -r '.[] | "- [\(.name)](\(.browser_download_url))"')
-          DESC="${BODY}"$'\n\n'"> ℹ️ This app supports in-app updates - Open Settings and tap **Check for updates** instead of downloading manually."
-          if [ -n "$ASSETS" ]; then
-            DESC="${DESC}"$'\n\n'"**Downloads**"$'\n'"${ASSETS}"
-          fi
+          DESC="${BODY}"$'\n\n'"**Downloads**"$'\n'"${ASSETS}"
           {
             echo "description<<EOF"
             echo "$DESC"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
       - name: Send release embed to Discord
+        if: steps.check.outputs.enabled == 'true'
         uses: tsickert/discord-webhook@v7.0.0
         with:
           webhook-url: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
-          content: "<@&1435675462759088168>"
-          embed-title: "🚀 New Release: ${{ github.event.repository.name }} v${{ github.event.release.tag_name }}"
+          embed-title: "🚀 New Release: ${{ github.event.repository.name }} ${{ github.event.release.tag_name }}"
           embed-url: "${{ github.event.release.html_url }}"
           embed-description: ${{ steps.build.outputs.description }}
           embed-color: 3447003
@@ -46,8 +55,20 @@ jobs:
     if: ${{ github.event.release.prerelease == true }}
     name: Notify Discord - Pre-Release
     runs-on: ubuntu-latest
+    env:
+      DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
     steps:
+      - name: Check webhook configuration
+        id: check
+        run: |
+          if [ -n "${DISCORD_RELEASE_WEBHOOK}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "DISCORD_RELEASE_WEBHOOK secret not configured; skipping notification."
+          fi
       - name: Build description with assets
+        if: steps.check.outputs.enabled == 'true'
         id: build
         env:
           RELEASE_BODY: ${{ github.event.release.body }}
@@ -56,20 +77,18 @@ jobs:
           BODY="${RELEASE_BODY:-No release notes provided.}"
           BODY=$(printf '%s' "$BODY" | awk '{lines[NR]=$0} END{while(NR>0 && lines[NR]~/^[[:space:]]*$/) NR--; for(i=1;i<=NR;i++) print lines[i]}')
           ASSETS=$(echo "$ASSETS_JSON" | jq -r '.[] | "- [\(.name)](\(.browser_download_url))"')
-          DESC="${BODY}"$'\n\n'"> ℹ️ This app supports in-app updates for pre-releases - Open Settings and tap **Check for updates** instead of downloading manually."
-          if [ -n "$ASSETS" ]; then
-            DESC="${DESC}"$'\n\n'"**Downloads**"$'\n'"${ASSETS}"
-          fi
+          DESC="${BODY}"$'\n\n'"**Downloads**"$'\n'"${ASSETS}"
           {
             echo "description<<EOF"
             echo "$DESC"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
       - name: Send prerelease embed to Discord
+        if: steps.check.outputs.enabled == 'true'
         uses: tsickert/discord-webhook@v7.0.0
         with:
           webhook-url: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
-          embed-title: "🧪 Pre-Release: ${{ github.event.repository.name }} v${{ github.event.release.tag_name }}"
+          embed-title: "🧪 Pre-Release: ${{ github.event.repository.name }} ${{ github.event.release.tag_name }}"
           embed-url: "${{ github.event.release.html_url }}"
           embed-description: ${{ steps.build.outputs.description }}
           embed-color: 15105570

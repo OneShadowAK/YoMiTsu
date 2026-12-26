@@ -97,6 +97,10 @@ import io.github.yomitsuapp.yomitsu.sourcescore.ui.avatar.CommunityAvatarSheet
 import io.github.yomitsuapp.yomitsu.sourcescore.domain.CommunityCommentHistoryRepository
 import io.github.yomitsuapp.yomitsu.sourcescore.domain.CommunityReplyNotifier
 import io.github.yomitsuapp.yomitsu.sourcescore.domain.DonationReminder
+import android.animation.ObjectAnimator
+import android.view.animation.OvershootInterpolator
+import androidx.core.animation.doOnEnd
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.github.yomitsuapp.yomitsu.sourcescore.ui.DonationReminderDialog
 import io.github.yomitsuapp.yomitsu.sourcescore.ui.SourceScoreSyncWorker
 import io.github.yomitsuapp.yomitsu.scrobbling.common.domain.Scrobbler
@@ -173,6 +177,25 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		get() = viewBinding.bottomNav
 
 	override fun onCreate(savedInstanceState: Bundle?) {
+		val splashScreen = installSplashScreen()
+		splashScreen.setOnExitAnimationListener { splashViewProvider ->
+			val icon = splashViewProvider.iconView
+			val scaleX = ObjectAnimator.ofFloat(icon, View.SCALE_X, 1f, 0.85f, 1.15f).apply {
+				duration = 260L
+				interpolator = OvershootInterpolator(1.2f)
+			}
+			val scaleY = ObjectAnimator.ofFloat(icon, View.SCALE_Y, 1f, 0.85f, 1.15f).apply {
+				duration = 260L
+				interpolator = OvershootInterpolator(1.2f)
+			}
+			val fade = ObjectAnimator.ofFloat(splashViewProvider.view, View.ALPHA, 1f, 0f).apply {
+				duration = 260L
+				doOnEnd { splashViewProvider.remove() }
+			}
+			scaleX.start()
+			scaleY.start()
+			fade.start()
+		}
 		super.onCreate(savedInstanceState)
 		setContentView(ActivityMainBinding.inflate(layoutInflater))
 		setSupportActionBar(viewBinding.searchBar)

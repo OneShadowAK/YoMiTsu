@@ -2,9 +2,9 @@
 <resources>
 
 	<style name="Base.V31.YoMiTsu" parent="Base.V27.YoMiTsu">
-		<item name="android:windowSplashScreenAnimatedIcon">@drawable/avd_splash</item>
+		<item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
 		<item name="android:windowSplashScreenAnimationDuration">@integer/splash_screen_duration</item>
-		<item name="android:windowSplashScreenBackground">@color/m3_sys_color_dynamic_light_surface</item>
+		<item name="android:windowSplashScreenBackground">#FBF8FD</item>
 	</style>
 
 	<style name="Theme.YoMiTsu" parent="Base.V31.YoMiTsu" />

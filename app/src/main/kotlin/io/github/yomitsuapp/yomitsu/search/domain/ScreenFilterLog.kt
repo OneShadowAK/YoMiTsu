@@ -13,7 +13,7 @@ import io.github.yomitsuapp.yomitsu.search.ui.suggestion.SearchSuggestionScope
  * Uses [Log.i] rather than [Log.d]: `proguard-android-optimize` strips debug and verbose calls, and
  * this has to work in a release or nightly build.
  *
- * Read with: `adb logcat -s KotatsuFilter`
+ * Read with: `adb logcat -s YoMiTsuFilter`
  */
 object ScreenFilterLog {
 

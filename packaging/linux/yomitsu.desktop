@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=YoMiTsu
+Comment=Read, watch, and track Comics, Novels, Anime, Donghua, and Dramas (via Waydroid)
+Exec=bash -c 'waydroid app launch io.github.yomitsuapp.yomitsu'
+Icon=yomitsu
+Terminal=false
+Type=Application
+Categories=Utility;Graphics;AudioVideo;
+StartupNotify=true

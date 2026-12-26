@@ -668,8 +668,8 @@
     <string name="chapters_read">Bab Baca</string>
     <string name="chapters_left">Bab kiri</string>
     <string name="external_source">External/plugin</string>
-    <string name="plugin_incompatible">Plugin yang tidak serasi atau ralat dalaman. Pastikan anda menggunakan versi terkini plugin dan kotatsu</string>
-    <string name="plugin_incompatible_with_cause">Ralat Plugin: %s\n Pastikan anda menggunakan versi terkini plugin dan kotatsu</string>
+    <string name="plugin_incompatible">Plugin yang tidak serasi atau ralat dalaman. Pastikan anda menggunakan versi terkini plugin dan YoMiTsu</string>
+    <string name="plugin_incompatible_with_cause">Ralat Plugin: %s\n Pastikan anda menggunakan versi terkini plugin dan YoMiTsu</string>
     <string name="connection_ok">Sambungan ok</string>
     <string name="invalid_proxy_configuration">Konfigurasi proksi tidak sah</string>
     <string name="show_quick_filters">Tunjukkan penapis cepat</string>

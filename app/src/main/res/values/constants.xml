@@ -4,6 +4,7 @@
 	<string name="url_download" translatable="false">https://github.com/YoMitsuApp/YoMiTsu/releases/latest</string>
 	<string name="url_discord" translatable="false">https://t.me/+QL-ESawMITQ0M2I1</string>
 	<string name="url_telegram" translatable="false">https://t.me/+QL-ESawMITQ0M2I1</string>
+	<string name="url_creator" translatable="false">https://oneshadowak.github.io</string>
 	<string name="url_weblate" translatable="false">https://github.com/YoMitsuApp/YoMiTsu</string>
 	<string name="url_user_manual" translatable="false">https://github.com/YoMitsuApp/YoMiTsu/wiki</string>
 	<string name="account_type_sync" translatable="false">io.github.yomitsuapp.sync</string>

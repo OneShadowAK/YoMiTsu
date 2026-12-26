@@ -887,7 +887,7 @@ class AppRouter private constructor(
         }
 
         fun shortMangaUrl(mangaId: Long): Uri = Uri.Builder()
-            .scheme("kotatsu")
+            .scheme("yomitsu")
             .path("manga")
             .appendQueryParameter("id", mangaId.toString())
             .build()

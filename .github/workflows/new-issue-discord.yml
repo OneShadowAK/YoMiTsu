@@ -7,8 +7,20 @@ on:
 jobs:
   discordNotification:
     runs-on: ubuntu-latest
+    env:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
     steps:
+      - name: Check webhook configuration
+        id: check
+        run: |
+          if [ -n "${DISCORD_WEBHOOK_URL}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "DISCORD_WEBHOOK_URL secret not configured; skipping notification."
+          fi
       - name: Build issue description
+        if: steps.check.outputs.enabled == 'true'
         id: build
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
@@ -23,6 +35,7 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
       - name: Send issue embed to Discord
+        if: steps.check.outputs.enabled == 'true'
         uses: tsickert/discord-webhook@v7.0.0
         with:
           webhook-url: ${{ secrets.DISCORD_WEBHOOK_URL }}
@@ -30,7 +43,7 @@ jobs:
           embed-url: "${{ github.event.issue.html_url }}"
           embed-description: ${{ steps.build.outputs.description }}
           embed-color: 5814783
-          embed-author-name: "${{ github.event.issue.user.login }}"
-          embed-author-icon-url: "${{ github.event.issue.user.avatar_url }}"
+          embed-author-name: "${{ github.actor }}"
+          embed-author-icon-url: "https://github.com/${{ github.actor }}.png"
           embed-footer-text: "Issue #${{ github.event.issue.number }}"
           embed-timestamp: "${{ github.event.issue.created_at }}"

@@ -812,7 +812,7 @@
     <string name="disable_captcha_notifications">Desabilitar notificações de captcha</string>
     <string name="disable_captcha_notifications_summary">Vais parar de receber notificações sobre resolver CAPTCHAs desta fonte, mas isto pode levar a estragar operações do fundo (verificar a existência de novos capítulos, obter recomendações, etc)</string>
     <string name="exclude_nsfw_from_suggestions_summary">Mangá adulto não aparecerá nas recomendações. Esta opção pode não funcionar corretamente com algumas fontes</string>
-    <string name="error_disclaimer_app_outdated">Parece que a tua versão do kotatsu está desatualizada. Por favor instala a versão mais recente para obter os arranjos mais recentes.</string>
+    <string name="error_disclaimer_app_outdated">Parece que a tua versão do YoMiTsu está desatualizada. Por favor instala a versão mais recente para obter os arranjos mais recentes.</string>
     <string name="pages_slider">Controlo deslizante para mudança de página</string>
     <string name="global_search">Pesquisa Global</string>
     <string name="search_everywhere">Pesquisar em todos</string>
@@ -827,8 +827,8 @@
     <string name="reader_multitask_summary">Permite que você mantenha vários leitores com diferentes mangás abertos ao mesmo tempo</string>
     <string name="theme_name_itsuka">Itsuka</string>
     <string name="theme_name_totoro">Totoro</string>
-    <string name="reader_navigation_inverted">https://hosted.weblate.org/translate/kotatsu/strings/pt/?checksum=b84ea9f18b9b4dde</string>
-    <string name="reader_navigation_inverted_summary">https://hosted.weblate.org/translate/kotatsu/strings/pt/?checksum=b84ea9f18b9b4dde</string>
+    <string name="reader_navigation_inverted">https://github.com/YoMitsuApp/YoMiTsu</string>
+    <string name="reader_navigation_inverted_summary">https://github.com/YoMitsuApp/YoMiTsu</string>
     <string name="book_effect">Fundo amarelaso (filtro de luz azul)</string>
     <string name="local_storage_cleanup">Limpeza do armazenamento local</string>
     <string name="packup_creation_failed">Falha ao criar backup</string>

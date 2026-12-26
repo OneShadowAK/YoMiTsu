@@ -17,15 +17,22 @@ Native Kotlin Android platform for **Comics, Novels, Anime, Donghua, and Dramas*
 - **OAuth & Infinite Nested Discussion:** Chrome Custom Tabs PKCE OAuth (`Google` & `GitHub`, `yomitsu://auth/callback`) with `EncryptedSharedPreferences`, plus unlimited nested reply threads (`A → B → C → D`) with thread guide lines, `@ParentAuthor` pills, and collapsible sub-threads.
 - **Legacy Flutter Archive:** Previous Flutter `v3.5.5+20` codebase is preserved on branch [`legacy-flutter-v3`](https://github.com/YoMitsuApp/YoMiTsu/tree/legacy-flutter-v3).
 
-## Community
+## Community & Creator
+- Creator: [OneShadowAK](https://oneshadowak.github.io)
 - Telegram: [YoMiTsu Community](https://t.me/+QL-ESawMITQ0M2I1)
-- Parsers: [YoMitsuApp/yomitsu-parsers](https://github.com/YoMitsuApp/yomitsu-parsers)
+- Parsers (Android & Standalone JVM `.jar`): [YoMitsuApp/yomitsu-parsers](https://github.com/YoMitsuApp/yomitsu-parsers)
 - Discussion Schema: [YoMitsuApp/yomitsu-discussion](https://github.com/YoMitsuApp/yomitsu-discussion)
+
+## Linux Desktop (Waydroid)
+```bash
+./scripts/launch_yomitsu_desktop.sh path/to/yomitsu-android-v4.0.0.apk
+```
+A `.desktop` entry is included at [packaging/linux/yomitsu.desktop](packaging/linux/yomitsu.desktop).
 
 ## Build
 ```bash
 # Requires JDK 21 and sibling ../yomitsu-parsers (or mavenLocal publication)
-./gradlew testDebugUnitTest assembleDebug
+./gradlew testDebugUnitTest assembleDebug assembleRelease
 ```
 
 ## License

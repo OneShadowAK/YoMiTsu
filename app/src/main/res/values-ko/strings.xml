@@ -87,7 +87,7 @@
     <string name="text_local_holder_primary">먼저 아무거나 저장해보세요</string>
     <string name="text_feed_holder">여기서 읽고 있는 만화의 새로운 챕터들을 확인할 수 있습니다</string>
     <string name="protect_application">앱 잠금 활성화</string>
-    <string name="protect_application_summary">Kotatsu를 실행할 때마다 비밀번호 묻기</string>
+    <string name="protect_application_summary">YoMiTsu를 실행할 때마다 비밀번호 묻기</string>
     <string name="check_for_updates">업데이트 확인하기</string>
     <string name="right_to_left">오른쪽에서 왼쪽</string>
     <string name="zoom_mode_fit_center">가운데 맞춤</string>

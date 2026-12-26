@@ -617,7 +617,7 @@
     <string name="long_ago_read">قرأت منذ وقت طويل</string>
     <string name="unread">غير مقروءة</string>
     <string name="show_pages_thumbs">إظهار الصور المصغرة للصفحات</string>
-    <string name="unsupported_backup_message">الرجاء تحديد ملف النسخ الاحتياطي السليم لKotatsu</string>
+    <string name="unsupported_backup_message">الرجاء تحديد ملف النسخ الاحتياطي السليم لYoMiTsu</string>
     <string name="minutes_short">%d ش</string>
     <string name="hours_minutes_short">%1$d س %2$d ش</string>
     <string name="webtoon_gaps">الفجوات في وضع الويبتون</string>
@@ -656,7 +656,7 @@
     <string name="text_empty_holder_secondary_filtered">لا توجد مانجا تطابق التصفيات التي حددتها</string>
     <string name="connection_ok">الاتصال جيد</string>
     <string name="external_source">خارجي/إضافي</string>
-    <string name="plugin_incompatible">مكون إضافي غير متوافق أو خطأ داخلي. تأكد من استخدام أحدث إصدار من المكون الإضافي وKotatsu</string>
+    <string name="plugin_incompatible">مكون إضافي غير متوافق أو خطأ داخلي. تأكد من استخدام أحدث إصدار من المكون الإضافي وYoMiTsu</string>
     <string name="invalid_server_address_message">عنوان الخادم غير صالح</string>
     <string name="retry">‮حاول مجددا</string>
     <string name="pages_saved">الصفحات المحفوظة</string>
