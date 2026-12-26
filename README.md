@@ -1,6 +1,6 @@
 <div align="center">
 <img src="assets/images/yomitsu_logo.png" width="112" height="112" alt="YoMiTsu (ヨミツ) Mascot" />
-  <h1>YoMiTsu (ヨミツ) v3.5.0</h1>
+  <h1>YoMiTsu (ヨミツ) v3.5.1</h1>
   <h3><em>READ • WATCH • TRANSLATE • TRACK • CREATE</em></h3>
   <p>
     <strong>A hybrid Flutter + Rust cross-platform universe for Novels, Comics, Anime, Donghua, and Asian Live-Action Drama — featuring 7 Portal Worlds (including <em>YoMiTsu Tracker</em>), 25 Themes, 18 Ambient Background Animations, Brave <code>adblock-rust</code> Shields, 100+ language live translation, Wiki &amp; Guild chat, and a hidden 7-tap Creator CMS.</strong>
@@ -8,6 +8,7 @@
   <p>
     <a href="https://github.com/YoMitsuApp"><img src="https://img.shields.io/badge/Org-YoMiTsuApp-E8C068?style=for-the-badge&logo=github" alt="YoMiTsuApp Org" /></a>
     <a href="https://github.com/YoMitsuApp/YoMiTsu/releases/latest"><img src="https://img.shields.io/github/v/release/YoMitsuApp/YoMiTsu?style=for-the-badge&color=22D3EE" alt="Latest Release" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue.svg?style=for-the-badge" alt="License: GPL v3" /></a>
     <img src="https://img.shields.io/badge/Core-Rust%20%2B%20Flutter-F97316?style=for-the-badge&logo=rust" alt="Rust + Flutter Core" />
     <img src="https://img.shields.io/badge/Shields-adblock--rust-4ADE80?style=for-the-badge" alt="Brave Shields Active" />
   </p>
@@ -79,7 +80,7 @@ Reach any world anytime via the **Animated Circular Portal** at the center of th
 
 ---
 
-## 📦 Download `v3.5.0` & Installation
+## 📦 Download `v3.5.1` & Installation
 
 | Platform | Artifact | Install Notes |
 | :--- | :--- | :--- |

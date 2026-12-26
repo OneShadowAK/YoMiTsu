@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'community_wiki_creator.dart';
+import '../portal/panel_status_notice_card.dart';
 import '../../ui/core/yomitsu_toast.dart';
 
 class SavedWikiSite {
@@ -286,6 +287,10 @@ class _WikiBrowserTabState extends State<WikiBrowserTab> {
       _searchCtrl.text = widget.initialQuery!;
       _runSearch();
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      PanelStatusNoticeCard.maybeShowOnce(context, YoMiTsuPanelId.wiki);
+    });
   }
 
   @override

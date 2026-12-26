@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/bridge/yomitsu_bridge.dart';
 import '../../core/storage/secure_vault.dart';
 import '../../features/auth/social_auth_service.dart';
+import '../portal/panel_status_notice_card.dart';
 import '../../ui/core/yomitsu_toast.dart';
 
 class DiscussionMessage {
@@ -289,6 +290,10 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
     super.initState();
     SocialAuthService.instance.ensureLoaded();
     _loadState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      PanelStatusNoticeCard.maybeShowOnce(context, YoMiTsuPanelId.discussion);
+    });
   }
 
   @override

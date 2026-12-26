@@ -39,6 +39,8 @@
 	<array>
 		<string>fetch</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>YoMiTsu needs photo library access so you can attach a screenshot when submitting a bug or broken-source report.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

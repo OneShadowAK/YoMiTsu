@@ -32,6 +32,7 @@ import '../home_hub/ota_sources_service.dart';
 import '../novel_reader/novel_translator_sheet.dart';
 import '../portal/animated_portal_carousel.dart';
 import '../portal/media_world_kind.dart';
+import '../portal/panel_status_notice_card.dart';
 import '../portal/rpg_command_drawer.dart';
 import '../trackers/trackers_sync_page.dart';
 import '../video_player/shields_panel.dart';
@@ -144,7 +145,21 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
       _loadOriginalsCatalog();
     }
     _refreshHomeFeed();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      PanelStatusNoticeCard.maybeShowOnce(context, _panelIdForWorld(widget.world));
+    });
   }
+
+  YoMiTsuPanelId _panelIdForWorld(MediaWorldKind w) => switch (w) {
+        MediaWorldKind.yomitsuOneNovel => YoMiTsuPanelId.yomitsuOneNovel,
+        MediaWorldKind.novel => YoMiTsuPanelId.novel,
+        MediaWorldKind.comic => YoMiTsuPanelId.comic,
+        MediaWorldKind.anime => YoMiTsuPanelId.anime,
+        MediaWorldKind.donghua => YoMiTsuPanelId.donghua,
+        MediaWorldKind.drama => YoMiTsuPanelId.drama,
+        MediaWorldKind.yomitsuTracker => YoMiTsuPanelId.tracker,
+      };
 
   Future<void> _loadPanelPrefs() async {
     final prefs = await SharedPreferences.getInstance();
@@ -391,6 +406,7 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
               ],
             ),
             actions: [
+              PanelStatusInfoPill(panel: _panelIdForWorld(w)),
               Builder(
                 builder: (ctx) => IconButton(
                   icon: const Icon(Icons.menu_rounded),
@@ -1686,7 +1702,7 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
           icon: Icons.system_update_rounded,
           accent: const Color(0xFF10B981),
           title: 'Check for Updates',
-          subtitle: 'YoMiTsu v3.5.0 • GitHub Releases & changelog',
+          subtitle: 'YoMiTsu v3.5.1 • In-app OTA updater & changelog',
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute<void>(builder: (_) => const CheckForUpdatesPage()),
