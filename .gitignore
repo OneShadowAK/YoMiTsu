@@ -51,6 +51,7 @@ app.*.map.json
 # Local secrets & databases
 .env
 *.env
+.cache/
 *.jks
 *.keystore
 key.properties

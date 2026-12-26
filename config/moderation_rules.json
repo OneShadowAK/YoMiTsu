@@ -1,0 +1,102 @@
+{
+  "max_strikes": 5,
+  "warning_auto_delete_seconds": 45,
+  "welcome_auto_delete_seconds": 60,
+  "default_mute_minutes": 60,
+  "allowed_telegram_refs": [
+    "yomitsuapp",
+    "yomitsuappbot",
+    "aycxpz7ovjq0nwrl",
+    "ql-esawmitq0m2i1",
+    "https://t.me/+ayCxpz7ovjQ0NWRl",
+    "https://t.me/+QL-ESawMITQ0M2I1"
+  ],
+  "categories": {
+    "nsfw_adult": {
+      "label": "Explicit / NSFW / Adult content",
+      "keywords": [
+        "pornhub",
+        "xvideos",
+        "xnxx",
+        "onlyfans",
+        "hentaihaven",
+        "nhentai",
+        "redtube",
+        "youporn",
+        "brazzers",
+        "camgirl",
+        "sex video",
+        "nude leak",
+        "xxx video",
+        "nsfw pack"
+      ],
+      "regex_patterns": [
+        "\\b(?:pornhub|xvideos|xnxx|xhamster|redtube|youporn|onlyfans|fansly|chaturbate|stripchat)\\.[a-z]{2,}\\b",
+        "\\b(?:nudes?|leaked\\s+sex|free\\s+xxx|hardcore\\s+porn|18\\+\\s*leaks?)\\b"
+      ]
+    },
+    "hate_harassment": {
+      "label": "Hate speech, slurs, or harassment",
+      "keywords": [
+        "kill yourself",
+        "kys",
+        "go die",
+        "retard",
+        "faggot",
+        "nigger",
+        "chink",
+        "spic",
+        "tranny"
+      ],
+      "regex_patterns": [
+        "\\b(?:k+i+l+l+\\s+y+o+u+r+s+e+l+f+|k+y+s+|f+a+g+g*o*t+|n+i+g+g+e+r+|n+i+g+g+a+z*)\\b",
+        "\\b(?:die\\s+in\\s+a\\s+fire|i\\s+will\\s+dox+\\s+you|rap[ei]\\s+you)\\b"
+      ]
+    },
+    "violence_self_harm": {
+      "label": "Violence, self-harm, or illegal content",
+      "keywords": [
+        "buy drugs",
+        "child porn",
+        "cp link",
+        "how to make a bomb",
+        "cut yourself",
+        "commit suicide",
+        "murder for hire",
+        "carding dump",
+        "stolen cc"
+      ],
+      "regex_patterns": [
+        "\\b(?:csam|child\\s*porn|mega\\s+cp|sell\\s+cocaine|buy\\s+fentanyl|hire\\s+a?\\s*hitman)\\b",
+        "\\b(?:how\\s+to\\s+(?:commit\\s+suicide|make\\s+a\\s+bomb|od\\s+on))\\b"
+      ]
+    },
+    "phishing_scam_malware": {
+      "label": "Phishing, scam spam, or malware link",
+      "keywords": [
+        "free nitro",
+        "claim your airdrop",
+        "double your btc",
+        "crypto giveaway",
+        "guaranteed profit",
+        "dm for signals",
+        "yomitsu mod apk",
+        "cracked yomitsu",
+        "yomitsu-hack",
+        "telegram premium free"
+      ],
+      "regex_patterns": [
+        "\\b(?:free\\s+(?:discord\\s+)?nitro|crypto\\s+(?:airdrop|giveaway|doubler)|send\\s+\\d*\\.?\\d+\\s*(?:btc|eth|usdt|sol)\\b)",
+        "\\b(?:yomitsu[\\s._-]*(?:mod|crack|hack|vip|premium)[\\s._-]*apk|earn\\s+\\$\\d{3,}\\s*(?:daily|per\\s+day|fast))\\b",
+        "https?://(?:bit\\.ly|tinyurl\\.com|cutt\\.ly|rb\\.gy|shorturl\\.at|grabify\\.link|iplogger\\.org)/\\S+"
+      ]
+    },
+    "unauthorized_telegram_invite": {
+      "label": "Unauthorized external Telegram invite spam",
+      "keywords": [],
+      "regex_patterns": [
+        "(?:https?://)?(?:t\\.me|telegram\\.me)/(?:\\+|joinchat/)[A-Za-z0-9_-]{6,}"
+      ]
+    }
+  }
+}
