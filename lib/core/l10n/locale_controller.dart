@@ -113,6 +113,13 @@ class LocaleController extends ChangeNotifier {
   static const List<YoMiTsuLanguageOption> bundledLanguages = [
     YoMiTsuLanguageOption(code: 'en', nativeName: 'English', englishName: 'English'),
     YoMiTsuLanguageOption(code: 'hi', nativeName: 'हिन्दी', englishName: 'Hindi'),
+    YoMiTsuLanguageOption(code: 'ne', nativeName: 'नेपाली', englishName: 'Nepali'),
+    YoMiTsuLanguageOption(code: 'bn', nativeName: 'বাংলা', englishName: 'Bengali'),
+    YoMiTsuLanguageOption(code: 'pa', nativeName: 'ਪੰਜਾਬੀ', englishName: 'Punjabi'),
+    YoMiTsuLanguageOption(code: 'gu', nativeName: 'ગુજરાતી', englishName: 'Gujarati'),
+    YoMiTsuLanguageOption(code: 'or', nativeName: 'ଓଡ଼ିଆ', englishName: 'Odia'),
+    YoMiTsuLanguageOption(code: 'ta', nativeName: 'தமிழ்', englishName: 'Tamil'),
+    YoMiTsuLanguageOption(code: 'ml', nativeName: 'മലയാളം', englishName: 'Malayalam'),
     YoMiTsuLanguageOption(code: 'id', nativeName: 'Bahasa Indonesia', englishName: 'Indonesian'),
     YoMiTsuLanguageOption(code: 'es', nativeName: 'Español', englishName: 'Spanish'),
     YoMiTsuLanguageOption(code: 'pt', nativeName: 'Português', englishName: 'Portuguese'),
@@ -126,7 +133,12 @@ class LocaleController extends ChangeNotifier {
     YoMiTsuLanguageOption(code: 'tr', nativeName: 'Türkçe', englishName: 'Turkish'),
     YoMiTsuLanguageOption(code: 'vi', nativeName: 'Tiếng Việt', englishName: 'Vietnamese'),
     YoMiTsuLanguageOption(code: 'th', nativeName: 'ไทย', englishName: 'Thai'),
-    YoMiTsuLanguageOption(code: 'bn', nativeName: 'বাংলা', englishName: 'Bengali'),
+    YoMiTsuLanguageOption(code: 'it', nativeName: 'Italiano', englishName: 'Italian'),
+    YoMiTsuLanguageOption(code: 'ca', nativeName: 'Català', englishName: 'Catalan'),
+    YoMiTsuLanguageOption(code: 'cs', nativeName: 'Čeština', englishName: 'Czech'),
+    YoMiTsuLanguageOption(code: 'et', nativeName: 'Eesti', englishName: 'Estonian'),
+    YoMiTsuLanguageOption(code: 'hr', nativeName: 'Hrvatski', englishName: 'Croatian'),
+    YoMiTsuLanguageOption(code: 'fil', nativeName: 'Filipino', englishName: 'Filipino'),
   ];
 
   static final Set<String> bundledCodes =

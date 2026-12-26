@@ -26,6 +26,19 @@ abstract final class SystemBridge {
     }
   }
 
+  /// Opens Android 13+'s native per-app language picker (`Settings.ACTION_APP_LOCALE_SETTINGS`)
+  /// matching Kotatsu-Redo. Returns `false` on older Android or Desktop/iOS so the caller
+  /// falls straight back to the searchable in-app `AppLanguageSheet`.
+  static Future<bool> openSystemAppLanguageSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>('openSystemAppLanguageSettings');
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Uses Android native share sheet on Android, or copies link to clipboard on desktop.
   /// Returns `true` if shared via OS sheet, `false` if copied to clipboard.
   static Future<bool> shareOrCopyLink({

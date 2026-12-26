@@ -205,7 +205,7 @@ void main() {
         overrideFactory: databaseFactoryFfi,
       );
       await db.init();
-      expect(await db.getDbVersion(), equals(5));
+      expect(await db.getDbVersion(), equals(6));
 
       final now = DateTime.now();
       final dayKey =
