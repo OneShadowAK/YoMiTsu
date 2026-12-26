@@ -13,6 +13,7 @@ import '../downloads/download_queue_service.dart';
 import '../downloads/offline_downloads_page.dart';
 import '../trackers/trackers_sync_page.dart';
 import '../video_player/shields_panel.dart';
+import '../feedback/github_feedback_reporter_page.dart';
 import 'check_for_updates_page.dart';
 import 'ota_sources_service.dart';
 import '../../ui/core/yomitsu_toast.dart';
@@ -554,13 +555,29 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
             ),
           ),
           (
+            search: 'report bug broken source feature request feedback issue screenshot github',
+            widget: _hudCard(
+              tileKey: const Key('settings_report_issue_tile'),
+              icon: Icons.bug_report_rounded,
+              accent: const Color(0xFFF43F5E),
+              title: 'Report Bug / Broken Source / Feature',
+              subtitle: 'Attach screenshot & file directly to GitHub Issues',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const GitHubFeedbackReporterPage(),
+                ),
+              ),
+            ),
+          ),
+          (
             search: 'check for updates release github changelog download upgrade',
             widget: _hudCard(
               tileKey: const Key('settings_check_updates_tile'),
               icon: Icons.system_update_rounded,
               accent: const Color(0xFF10B981),
               title: 'Check for Updates',
-              subtitle: 'YoMiTsu v3.5.0 • GitHub Releases & changelog',
+              subtitle: 'YoMiTsu v3.5.1 • In-app OTA updater & changelog',
               onTap: () => Navigator.push(
                 context,
                 MaterialPageRoute<void>(
@@ -575,7 +592,7 @@ class _GlobalSettingsV3PageState extends State<GlobalSettingsV3Page> {
               tileKey: const Key('settings_about_version_tile'),
               icon: Icons.info_rounded,
               accent: const Color(0xFFFFB300),
-              title: 'YoMiTsu (ヨミツ) v3.5.0',
+              title: 'YoMiTsu (ヨミツ) v3.5.1',
               subtitle: 'OTA v${ota.bundleVersion} • ${ota.sourceCount} sources (${ota.liveCount} live)',
               trailing: IconButton(
                 icon: const Icon(Icons.sync_rounded),

@@ -53,7 +53,9 @@ class OtaSourcesService {
   static final OtaSourcesService instance = OtaSourcesService._();
 
   final Map<String, SourceTelemetrySnapshot> _telemetryById = {};
-  String bundleVersion = '3.0.0';
+  List<Map<String, dynamic>> _sources = const [];
+  List<Map<String, dynamic>> get sources => _sources;
+  String bundleVersion = '3.5.1';
   String generatedAt = 'bundled';
   int sourceCount = 0;
   int liveCount = 0;
@@ -100,6 +102,7 @@ class OtaSourcesService {
     challengeCount = (summary['challenge'] as num?)?.toInt() ?? 0;
     offlineCount = (summary['offline'] as num?)?.toInt() ?? 0;
     final sources = (map['sources'] as List<dynamic>?) ?? const [];
+    _sources = sources.whereType<Map<String, dynamic>>().toList();
     _telemetryById.clear();
     for (final item in sources) {
       if (item is Map<String, dynamic>) {

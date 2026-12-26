@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 3.5.0+15
+version: 3.5.1+16
 
 environment:
   sdk: ^3.14.0
@@ -69,6 +69,7 @@ dependencies:
     git:
       url: https://github.com/YoMitsuApp/YoMiTsu-TTS.git
       ref: v1.0.0
+  image_picker: ^1.2.4
 
 # Avoid pulling WPE WebKit on Linux desktop builds; WebView widgets are guarded
 # to Android, iOS, macOS, and Windows at runtime.

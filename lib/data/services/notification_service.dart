@@ -17,6 +17,10 @@ class NotificationService {
   static const String _androidChannelDescription =
       'YoMiTsu (ヨミツ) alerts when tracked novels, comics, donghua, anime, drama, or creator feeds update.';
 
+  /// Callback invoked when the user taps an in-app update notification so YoMiTsu
+  /// navigates straight to the in-app OTA updater instead of launching an external browser.
+  static void Function(String tagName)? onAppUpdateNotificationTap;
+
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
 
@@ -49,7 +53,13 @@ class NotificationService {
       settings: settings,
       onDidReceiveNotificationResponse: (response) {
         final payload = response.payload;
-        if (payload != null && payload.startsWith('http')) {
+        if (payload == null || payload.isEmpty) return;
+        if (payload.startsWith('app_update:')) {
+          final tag = payload.substring('app_update:'.length);
+          onAppUpdateNotificationTap?.call(tag);
+          return;
+        }
+        if (payload.startsWith('http')) {
           final uri = Uri.tryParse(payload);
           if (uri != null) {
             launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -121,9 +131,9 @@ class NotificationService {
     await _plugin.show(
       id: 900002,
       title: 'YoMiTsu Update Available: ${info.tagName}',
-      body: 'A newer version of YoMiTsu (ヨミツ) is ready to download and install.',
+      body: 'Tap to open the in-app updater, download & auto-restart.',
       notificationDetails: _details(),
-      payload: info.downloadUrl,
+      payload: 'app_update:${info.tagName}',
     );
   }
 

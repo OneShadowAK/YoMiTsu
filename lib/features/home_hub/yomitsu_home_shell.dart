@@ -8,6 +8,7 @@ import '../creator_cms/creator_cms_dashboard.dart';
 import '../media_world/media_world_shell.dart';
 import '../portal/animated_portal_carousel.dart';
 import '../portal/media_world_kind.dart';
+import '../portal/panel_status_notice_card.dart';
 import '../portal/rpg_command_drawer.dart';
 import '../portal/whats_new_update_dialog.dart';
 import '../yomitsu_tracker/yomitsu_tracker_page.dart';
@@ -180,6 +181,10 @@ class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
               ],
             ),
             actions: [
+              if (_tabIndex == 1)
+                const PanelStatusInfoPill(panel: YoMiTsuPanelId.wiki)
+              else if (_tabIndex == 2)
+                const PanelStatusInfoPill(panel: YoMiTsuPanelId.discussion),
               Builder(
                 builder: (ctx) => IconButton(
                   key: const Key('home_drawer_button'),

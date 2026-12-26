@@ -18,6 +18,13 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "3.5.1",
+          "date": "2026-12-26",
+          "localizedDescription": "YoMiTsu v3.5.1 — GPL-3.0 licensing, per-panel one-time illustrated status cards, in-app GitHub issue & screenshot reporter, true in-app OTA download/install/auto-restart with illustrated update card (Android PackageInstaller + MY_PACKAGE_REPLACED relaunch), and verified Drama/Captcha flows.",
+          "downloadURL": "https://github.com/YoMitsuApp/YoMiTsu/releases/download/v3.5.1/yomitsu-ios-unsigned.ipa",
+          "size": 0
+        },
+        {
           "version": "3.5.0",
           "date": "2026-12-26",
           "localizedDescription": "YoMiTsu v3.5.0 — Fixed YoMiTsuApp org logo & clean READMEs, dedicated DramaScraperPlugin universal URL inspector with direct Download pills (quality/format/host), repaired Drama source configs, and Kotatsu-Redo two-tier Verify & Unlock Source auto-return flow with 500ms cookie polling.",

@@ -31,6 +31,7 @@ class UpdateDownloadProgress {
     this.fraction = 0.0,
     this.downloadedBytes = 0,
     this.totalBytes = 0,
+    this.speedBytesPerSec = 0.0,
     this.filePath,
     this.errorMessage,
   });
@@ -39,11 +40,20 @@ class UpdateDownloadProgress {
   final double fraction;
   final int downloadedBytes;
   final int totalBytes;
+  final double speedBytesPerSec;
   final String? filePath;
   final String? errorMessage;
 
   int get percent => (fraction.clamp(0.0, 1.0) * 100).round();
   String get percentLabel => '$percent%';
+
+  String get speedLabel {
+    if (speedBytesPerSec <= 0) return '';
+    final mbps = speedBytesPerSec / (1024 * 1024);
+    if (mbps >= 1.0) return '${mbps.toStringAsFixed(1)} MB/s';
+    final kbps = speedBytesPerSec / 1024;
+    return '${kbps.toStringAsFixed(0)} KB/s';
+  }
 
   String get sizeLabel {
     final dlMb = (downloadedBytes / (1024 * 1024)).toStringAsFixed(1);
@@ -65,6 +75,9 @@ class AppUpdateInfo {
     required this.downloadUrl,
     required this.releasePageUrl,
     required this.updateAvailable,
+    this.publishedAt,
+    this.assetName,
+    this.assetSizeBytes = 0,
   });
 
   final String currentVersion;
@@ -74,6 +87,14 @@ class AppUpdateInfo {
   final String downloadUrl;
   final String releasePageUrl;
   final bool updateAvailable;
+  final String? publishedAt;
+  final String? assetName;
+  final int assetSizeBytes;
+
+  String get assetSizeLabel {
+    if (assetSizeBytes <= 0) return '';
+    return '${(assetSizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
 }
 
 @immutable
@@ -272,6 +293,17 @@ AppUpdateInfo parseGitHubReleaseJson({
     isAndroid: isAndroid,
     isLinux: isLinux,
   );
+  Map<String, Object?>? matchedAsset;
+  for (final a in assets) {
+    if ((a['browser_download_url'] as String?) == downloadUrl) {
+      matchedAsset = a;
+      break;
+    }
+  }
+  final rawDate = (root['published_at'] as String?)?.trim();
+  final publishedAt = (rawDate != null && rawDate.length >= 10)
+      ? rawDate.substring(0, 10)
+      : rawDate;
 
   final currentSem = tryParseSemver(currentVersion);
   final latestSem = tryParseSemver(tagName);
@@ -288,6 +320,9 @@ AppUpdateInfo parseGitHubReleaseJson({
     downloadUrl: downloadUrl,
     releasePageUrl: htmlUrl,
     updateAvailable: hasUpdate,
+    publishedAt: publishedAt,
+    assetName: matchedAsset?['name'] as String?,
+    assetSizeBytes: (matchedAsset?['size'] as num?)?.toInt() ?? 0,
   );
 }
 
@@ -479,6 +514,7 @@ class AppUpdateService {
 
       final total = response.contentLength ?? 0;
       var received = 0;
+      final startedAtMs = DateTime.now().millisecondsSinceEpoch;
       var lastEmitMs = 0;
       final out = destFile.openWrite();
       sink = out;
@@ -489,6 +525,7 @@ class AppUpdateService {
           fraction: 0.0,
           downloadedBytes: 0,
           totalBytes: total,
+          speedBytesPerSec: 0.0,
         ),
       );
 
@@ -511,6 +548,7 @@ class AppUpdateService {
         final nowMs = DateTime.now().millisecondsSinceEpoch;
         if (nowMs - lastEmitMs >= 80 || (total > 0 && received >= total)) {
           lastEmitMs = nowMs;
+          final elapsedSec = ((nowMs - startedAtMs) / 1000.0).clamp(0.05, 3600.0);
           final frac = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
           onProgress?.call(
             UpdateDownloadProgress(
@@ -518,6 +556,7 @@ class AppUpdateService {
               fraction: frac,
               downloadedBytes: received,
               totalBytes: total,
+              speedBytesPerSec: received / elapsedSec,
             ),
           );
         }

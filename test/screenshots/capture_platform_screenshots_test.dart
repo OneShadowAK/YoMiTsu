@@ -127,7 +127,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'panel_status_seen_3.5.1_tracker': true,
+    });
     await _loadFontsForGoldens();
     YoMiTsuTrackerStore.instance.seedForScreenshots();
   });

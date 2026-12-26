@@ -1,10 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../data/services/app_update_service.dart';
+import '../../../../features/updates/in_app_update_card.dart';
 import '../../../core/formatted_markdown_view.dart';
 import '../view_models/tracker_view_model.dart';
 import 'history_tab.dart';
@@ -111,165 +110,21 @@ class _TrackerHomePageState extends State<TrackerHomePage>
   void _showUpdateDialog(AppUpdateInfo info) {
     showDialog<void>(
       context: context,
-      barrierDismissible: false,
-      builder: (context) => ListenableBuilder(
-        listenable: widget.viewModel,
-        builder: (context, _) {
-          final dl = widget.viewModel.updateDownload;
-          final isDownloading = dl.state == UpdateDownloadState.downloading;
-          final isReady = dl.state == UpdateDownloadState.readyToInstall;
-          final isInstalling = dl.state == UpdateDownloadState.installing;
-
-          return AlertDialog(
-            clipBehavior: Clip.antiAlias,
-            titlePadding: EdgeInsets.zero,
-            title: Container(
-              height: 84,
-              decoration: const BoxDecoration(
-                color: Color(0xFF0E1324),
-                image: DecorationImage(
-                  image: AssetImage('assets/ui_backgrounds/update_banner_bg.png'),
-                  fit: BoxFit.cover,
-                ),
-              ),
-              padding: const EdgeInsets.fromLTRB(20, 14, 16, 14),
-              alignment: Alignment.centerLeft,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: const Color(0xFF00E5FF).withValues(alpha: 0.6),
-                      ),
-                    ),
-                    child: const Text(
-                      'NEW RELEASE',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.0,
-                        color: Color(0xFF00E5FF),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'YoMiTsu ${info.tagName}',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 19,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            content: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Installed: v${info.currentVersion} → Latest: ${info.tagName}',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 12),
-                  FormattedMarkdownView(markdown: info.releaseNotes),
-                  if (isDownloading || isReady || isInstalling || dl.state == UpdateDownloadState.error || dl.state == UpdateDownloadState.cancelled) ...[
-                    const SizedBox(height: 16),
-                    LinearProgressIndicator(
-                      value: isDownloading && dl.totalBytes > 0
-                          ? dl.fraction
-                          : (isReady || isInstalling ? 1.0 : null),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      switch (dl.state) {
-                        UpdateDownloadState.downloading =>
-                          'Downloading update… ${dl.percentLabel} (${dl.sizeLabel})',
-                        UpdateDownloadState.cancelled =>
-                          'Download cancelled.',
-                        UpdateDownloadState.readyToInstall =>
-                          'Download complete (100% • ${dl.sizeLabel}). Ready to install & restart.',
-                        UpdateDownloadState.installing =>
-                          'Installing update & restarting app…',
-                        UpdateDownloadState.error =>
-                          dl.errorMessage ?? 'Update download failed.',
-                        UpdateDownloadState.idle => '',
-                      },
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            actions: [
-              if (isDownloading)
-                TextButton.icon(
-                  onPressed: widget.viewModel.cancelUpdateDownload,
-                  icon: const Icon(Icons.close, size: 16),
-                  label: const Text('Cancel'),
-                )
-              else if (!isInstalling)
-                TextButton(
-                  onPressed: () {
-                    if (!isReady) {
-                      widget.viewModel.dismissAvailableUpdate();
-                    }
-                    Navigator.pop(context);
-                  },
-                  child: Text(isReady ? 'Later' : 'Dismiss'),
-                ),
-              if (Platform.isIOS) ...[
-                TextButton(
-                  onPressed: () {
-                    widget.viewModel.dismissAvailableUpdate();
-                    Navigator.pop(context);
-                  },
-                  child: const Text('Later'),
-                ),
-                FilledButton.icon(
-                  onPressed: () async {
-                    final uri = Uri.tryParse(info.releasePageUrl);
-                    if (uri != null) {
-                      await launchUrl(uri, mode: LaunchMode.externalApplication);
-                    }
-                  },
-                  icon: const Icon(Icons.open_in_new),
-                  label: const Text('Get .IPA / SideStore'),
-                ),
-              ] else if (isReady)
-                FilledButton.icon(
-                  onPressed: () async {
-                    final res = await widget.viewModel.installDownloadedUpdate();
-                    if (!context.mounted) return;
-                    if (!res.ok) {
-                      YoMiTsuToast.show(context, res.error ?? 'Upgrade failed.');
-                    }
-                  },
-                  icon: const Icon(Icons.restart_alt),
-                  label: const Text('Install & Restart Now'),
-                )
-              else
-                FilledButton.icon(
-                  onPressed: isDownloading || isInstalling
-                      ? null
-                      : () => widget.viewModel.startUpdateDownload(),
-                  icon: const Icon(Icons.download),
-                  label: Text(
-                    isDownloading
-                        ? 'Downloading ${dl.percentLabel}'
-                        : 'Update Now',
-                  ),
-                ),
-            ],
-          );
-        },
+      barrierDismissible: true,
+      builder: (dialogCtx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: InAppUpdateCard(
+            info: info,
+            compact: true,
+            onLater: () {
+              widget.viewModel.dismissAvailableUpdate();
+              Navigator.of(dialogCtx).pop();
+            },
+          ),
+        ),
       ),
     );
   }

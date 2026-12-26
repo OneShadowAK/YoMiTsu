@@ -18,6 +18,7 @@ import 'data/services/translation_service.dart';
 import 'domain/models/app_settings.dart';
 import 'core/animations/ambient_background_overlay.dart';
 import 'core/theme/yomitsu_themes.dart';
+import 'features/home_hub/check_for_updates_page.dart';
 import 'features/home_hub/yomitsu_home_shell.dart';
 import 'features/portal/first_install_onboarding.dart';
 import 'features/portal/media_world_kind.dart';
@@ -25,6 +26,8 @@ import 'features/portal/startup_preferences.dart';
 import 'ui/core/app_theme.dart';
 import 'ui/features/splash/yomitsu_launch_screen.dart';
 import 'ui/features/tracker/view_models/tracker_view_model.dart';
+
+final GlobalKey<NavigatorState> yomitsuNavigatorKey = GlobalKey<NavigatorState>();
 
 bool get _isDesktop =>
     Platform.isLinux || Platform.isWindows || Platform.isMacOS;
@@ -38,6 +41,14 @@ Future<void> main() async {
   final notificationService = NotificationService();
   final updateService = AppUpdateService();
   final translationService = TranslationService();
+  NotificationService.onAppUpdateNotificationTap = (_) {
+    final nav = yomitsuNavigatorKey.currentState;
+    if (nav != null) {
+      nav.push(
+        MaterialPageRoute<void>(builder: (_) => const CheckForUpdatesPage()),
+      );
+    }
+  };
   await notificationService.initialize(requestPermissions: true);
 
   if (Platform.isAndroid) {
@@ -265,6 +276,7 @@ class _UniversalTrackerAppState extends State<UniversalTrackerApp> {
             _v3Palette != YoMiTsuPalette.crimsonFox ||
             _v3Palette.defaultBrightness == Brightness.light;
         return MaterialApp(
+          navigatorKey: yomitsuNavigatorKey,
           title: 'YoMiTsu (ヨミツ)',
           debugShowCheckedModeBanner: false,
           theme: useCustomTheme

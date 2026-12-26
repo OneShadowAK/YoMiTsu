@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.5.1] - 2026-12-26
+
+### Added & Improved
+- **GPL-3.0 Open-Source Licensing & Repo Polish:** Added standard GNU GPL v3.0 `LICENSE` to both `YoMitsuApp/YoMiTsu` and `YoMitsuApp/yomitsu-parsers`, added the GPLv3 badge to `README.md`, bumped org badges to `v3.5.1`, and enabled GitHub vulnerability alerts and private vulnerability reporting.
+- **Per-Panel One-Time Illustrated Status Cards (`PanelStatusNoticeCard`):** Added custom illustrated dark celestial status cards for every individual panel (`YoMiTsu One Novel`, `Novel`, `Comic`, `Anime`, `Donghua`, `Drama`, `Tracker`, `Wiki`, `Discussion`) backed by real audited source telemetry, strictly shown once per panel per version (`panel_status_seen_${appVersion}_${panelId}`) with a manual `(i)` header pill to reopen anytime.
+- **In-App GitHub Issue & Screenshot Reporter (`GitHubFeedbackReporterPage`):** Added a full feedback form in Main Panel → Settings (and quick report entry points) supporting report types, affected panel/source selection, device screenshot attachment via `image_picker`, optional auto-diagnostics, direct GitHub REST API submission + `.github/issue-attachments/` embedding when authenticated, and automatic pre-filled GitHub `issues/new` URL fallback.
+- **True In-App OTA Download, Install & Auto-Restart (`InAppUpdateCard`):** Eliminated external browser redirects on update notifications and update prompts, added an illustrated fox-and-portal update card with streaming `MB/s` download progress and scrollable release notes, upgraded Android `MainActivity.kt` to `PackageInstaller` sessions with a `MY_PACKAGE_REPLACED` `BroadcastReceiver` auto-relaunch, and retained detached desktop update-and-restart scripts.
+- **Drama & Captcha Flow Verification:** Re-verified `sources_bundle.json` matrix (`verify_all_sources.py`), `DramaScraperPlugin` URL inspector + separated `Download` pills, and Kotatsu-Redo two-tier `Verify & Unlock Source` 500ms auto-return polling.
+
 ## [3.5.0] - 2026-12-26
 
 ### Added & Fixed
