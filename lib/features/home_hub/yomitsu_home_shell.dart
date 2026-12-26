@@ -13,6 +13,8 @@ import '../portal/media_world_kind.dart';
 import '../portal/panel_status_notice_card.dart';
 import '../portal/rpg_command_drawer.dart';
 import '../portal/whats_new_update_dialog.dart';
+import '../updates/app_update_controller.dart';
+import '../updates/updates_page.dart';
 import '../yomitsu_tracker/yomitsu_tracker_page.dart';
 import 'discussion_hub_tab.dart';
 import 'global_settings_v3_page.dart';
@@ -46,13 +48,15 @@ class YoMiTsuHomeShell extends StatefulWidget {
   State<YoMiTsuHomeShell> createState() => _YoMiTsuHomeShellState();
 }
 
-class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
+class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell>
+    with WidgetsBindingObserver {
   final _searchCtrl = TextEditingController();
-  int _tabIndex = 0; // 0=History, 1=Wiki, 2=Discussion, 3=Settings
+  int _tabIndex = 0; // 0=History, 1=Wiki, 2=Updates, 3=Settings
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     SecurityGatekeeper.instance.ensureLoaded();
     CreatorCmsState.instance.refreshUnlockState();
     OtaSourcesService.instance.ensureLoaded();
@@ -63,11 +67,20 @@ class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
       } else if (widget.initialWorld != null) {
         _enterWorld(widget.initialWorld!);
       }
+      AppUpdateController.instance.checkAndAutoPrompt(context);
     });
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      AppUpdateController.instance.checkAndAutoPrompt(context);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -132,7 +145,7 @@ class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
         final body = switch (_tabIndex) {
           0 => HistoryTab(viewModel: widget.viewModel),
           1 => const WikiBrowserTab(),
-          2 => const DiscussionHubTab(),
+          2 => UpdatesPage(viewModel: widget.viewModel),
           _ => GlobalSettingsV3Page(
               activePalette: widget.activePalette,
               onPaletteChanged: widget.onPaletteChanged,
@@ -185,10 +198,19 @@ class _YoMiTsuHomeShellState extends State<YoMiTsuHomeShell> {
               ],
             ),
             actions: [
+              const HeaderUpdateButton(),
+              IconButton(
+                key: const Key('home_open_discussion_panel_btn'),
+                tooltip: 'YoMiTsu Discussion',
+                icon: const Icon(Icons.forum_outlined, size: 21),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const YoMiTsuDiscussionPanelPage(),
+                  ),
+                ),
+              ),
               if (_tabIndex == 1)
-                const PanelStatusInfoPill(panel: YoMiTsuPanelId.wiki)
-              else if (_tabIndex == 2)
-                const PanelStatusInfoPill(panel: YoMiTsuPanelId.discussion),
+                const PanelStatusInfoPill(panel: YoMiTsuPanelId.wiki),
               Builder(
                 builder: (ctx) => IconButton(
                   key: const Key('home_drawer_button'),
@@ -288,7 +310,7 @@ class _HomeBottomBar extends StatelessWidget {
                 onTap: onOpenPortal,
               ),
             ),
-            item(2, Icons.forum_rounded, loc.resolve('navDiscussion', l10n?.navDiscussion ?? 'Discussion'), 'discussion'),
+            item(2, Icons.new_releases_rounded, loc.resolve('navFeed', l10n?.navFeed ?? 'Updates'), 'updates'),
             item(3, Icons.settings_rounded, loc.resolve('navSettings', l10n?.navSettings ?? 'Settings'), 'settings'),
           ],
         ),

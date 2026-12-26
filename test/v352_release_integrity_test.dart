@@ -12,9 +12,9 @@ void main() {
       expect(yml, contains('secrets.TELEGRAM_BOT_TOKEN'));
     });
 
-    test('pubspec.yaml declares v3.5.2+17, flutter_localizations & generate: true', () {
+    test('pubspec.yaml declares v3.5.3+18, flutter_localizations & generate: true', () {
       final pub = File('pubspec.yaml').readAsStringSync();
-      expect(pub, contains('version: 3.5.2+17'));
+      expect(pub, contains('version: 3.5.3+18'));
       expect(pub, contains('flutter_localizations:'));
       expect(pub, contains('generate: true'));
       expect(GitHubConfig.telegramCommunityUrl, startsWith('https://t.me/'));

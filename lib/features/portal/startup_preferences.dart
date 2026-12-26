@@ -11,7 +11,7 @@ import '../../data/services/ad_block_service.dart';
 class StartupPreferences {
   StartupPreferences._();
 
-  static const String currentAppVersion = '3.5.2';
+  static const String currentAppVersion = '3.5.3';
   static const String _kIsFirstRun = 'v3_is_first_run';
   static const String _kLastOpenedVersion = 'v3_last_opened_version';
   static const String _kDontShowWhatsNewFor = 'v3_dont_show_whats_new_for';

@@ -146,6 +146,28 @@ class _ChannelDef {
 /// - Clean flat cardless Discord message stream (no bulky outer borders)
 /// - Multi-line composer with `+` expandable tray (`Photos`, `Poll`, `Thread`, `@Series`, `Files`)
 /// - Real platform-aware Google, Discord OAuth2 & Telegram Login via `SocialAuthService`
+/// Dedicated standalone route wrapper for the Fluxer-inspired **YoMiTsu Discussion** panel.
+class YoMiTsuDiscussionPanelPage extends StatelessWidget {
+  const YoMiTsuDiscussionPanelPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(
+          'YoMiTsu Discussion',
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        actions: const [
+          PanelStatusInfoPill(panel: YoMiTsuPanelId.discussion),
+        ],
+      ),
+      body: const DiscussionHubTab(),
+    );
+  }
+}
+
+/// Fluxer-inspired YoMiTsu Discussion hub with isolated custom servers.
 class DiscussionHubTab extends StatefulWidget {
   const DiscussionHubTab({super.key});
 
@@ -1365,9 +1387,28 @@ class _DiscussionHubTabState extends State<DiscussionHubTab> {
             child: ListView(
               padding: EdgeInsets.zero,
               children: [
-                buildCategory('app', 'YoMiTsu (ヨミツ) APP', _appChannels),
-                buildCategory('info', '📜 INFORMATION', _infoChannels),
-                buildCategory('series', '📚 SERIES CHANNELS', _seriesChannels),
+                if (_activeServerId == 'yomitsu') ...[
+                  buildCategory('app', 'YoMiTsu (ヨミツ) APP', _appChannels),
+                  buildCategory('info', '📜 INFORMATION', _infoChannels),
+                  buildCategory('series', '📚 SERIES CHANNELS', _seriesChannels),
+                ] else ...[
+                  buildCategory('custom_info', 'SERVER', const [
+                    _ChannelDef('announcements', 'announcements', isAnnouncement: true),
+                  ]),
+                  buildCategory('custom_text', 'TEXT CHANNELS', const [
+                    _ChannelDef('general', 'general'),
+                  ]),
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 12, 8),
+                    child: Text(
+                      'Isolated custom server — zero official YoMiTsu APP channels leaked here.',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        color: Colors.white.withValues(alpha: 0.45),
+                      ),
+                    ),
+                  ),
+                ],
                 Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(10, 8, 10, 12),
                   child: InkWell(

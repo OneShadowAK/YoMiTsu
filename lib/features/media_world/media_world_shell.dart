@@ -35,6 +35,7 @@ import '../portal/media_world_kind.dart';
 import '../portal/panel_status_notice_card.dart';
 import '../portal/rpg_command_drawer.dart';
 import '../trackers/trackers_sync_page.dart';
+import '../updates/app_update_controller.dart';
 import '../video_player/shields_panel.dart';
 import 'world_home_feed_service.dart';
 import '../../ui/core/yomitsu_toast.dart';
@@ -406,6 +407,7 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
               ],
             ),
             actions: [
+              const HeaderUpdateButton(),
               PanelStatusInfoPill(panel: _panelIdForWorld(w)),
               Builder(
                 builder: (ctx) => IconButton(
@@ -1702,7 +1704,7 @@ class _MediaWorldShellState extends State<MediaWorldShell> {
           icon: Icons.system_update_rounded,
           accent: const Color(0xFF10B981),
           title: 'Check for Updates',
-          subtitle: 'YoMiTsu v3.5.2 • In-app OTA updater & changelog',
+          subtitle: 'YoMiTsu v3.5.3 • In-app OTA updater & changelog',
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute<void>(builder: (_) => const CheckForUpdatesPage()),
