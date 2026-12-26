@@ -1,5 +1,26 @@
 # Changelog
 
+## [3.5.4] - 2026-12-26
+
+### Added & Fixed
+- **Kotatsu-Grade Comic Reader (`comic_reader_page.dart`, `kotatsu_reader_widgets.dart`, `reader_temp_cache_manager.dart`):**
+  - Persistent uninterrupted top status HUD (`ReaderInfoBar`) always visible during reading: `Ch. X/Total Pg. Y/Z  %` on the left + live battery icon/`%` (`battery_plus`) and clock (`h:mm a`) on the right.
+  - Replaced circular purple spinners with Kotatsu's compact dark rounded-rectangle **`Loading...` / `6%` / `43%`** pill and dedicated **`Network error`** card (pink exclamation circle icon, **`Try again`** pill button, expandable **`Details`** trace).
+  - Removed interstitial chapter divider pill for **zero-gap edge-to-edge chapter stitching** in Webtoon mode, fixed backward-scrolling / Chapter-1 snap-back lock, and synced bottom slider & `Previous` / `Next` buttons accurately to the active chapter's viewport page.
+  - Added **`ReaderTempCacheManager`**: 6-panel / 5-chapter continuous lookahead, background compression of already-read pages behind the user inside `<tempDir>/yomitsu_reader_cache/<sessionId>/`, automatic session purge on `dispose()`, and stale-cache purge on cold startup.
+  - Added real-time **`Comic Quality Enhancer`** (`Off` / `Crisp HD` / `Ultra Sharpen`) in Reader Settings using `FilterQuality.high` + contrast/ink clarity filtering.
+- **Per-Panel Default History, Detail-First Navigation & Floating-Only Chapter Sheet:**
+  - Removed redundant `Home` / `Feed` tabs inside individual media panels (`MediaWorldShell`); every panel now lands directly on scoped **Panel History** (`History | Sources | [Portal] | Stats | Settings`).
+  - Updated **both** Main Panel `HistoryTab` and Per-Panel History cards to display synced progress bars and always open the **Series Detail Page** (`Continue • Ch. X` / `Watch • Ep. X`) instead of jumping straight into the viewer.
+  - Removed the duplicate inline `Chapters (N)` grid from `KotatsuDetailScaffold`, keeping **only** the clean floating bottom-up chapter/episode banner & expandable sheet.
+- **Pending Check Fix, Real-Time Comic Sort & Deduplicated `Updates` Feed:**
+  - Persisted exact parsed chapter/episode counts in SQLite (`local_database_service.dart`) and eliminated `Pending check` in `KotatsuDetailScaffold`.
+  - Added **`CatalogSort.oldest`** across `SourceCatalogPage`, `CatalogService`, and `MangaDexProvider` with real website sort params + deterministic fallback.
+  - Deduplicated Main Panel `UpdatesPage` to **one series card per title** (`Latest: ...`) with glowing **`NEW`** badges that clear on open and route straight to `SeriesDetailPage`.
+- **Fluxer Monorepo in `YoMitsuApp/yomitsu-discussion` & One-Tap Google/OAuth + Discord-Style Profile:**
+  - Cloned full `fluxerapp/fluxer` architecture (AGPL-3.0) into `YoMitsuApp/yomitsu-discussion` with YoMiTsu branding and optional self-hosted Fluxer Server URL bridge.
+  - Replaced manual token/username forms in Discussion with native **`google_sign_in`**, **GitHub OAuth**, and a full **Discord-Style Profile & Account Card** (`image_picker` custom gallery avatar, display name, `@handle`, presence status `Online`/`Idle`/`Do Not Disturb`/`Invisible`, and About Me / Bio).
+
 ## [3.5.3] - 2026-12-26
 
 ### Fixed & Added

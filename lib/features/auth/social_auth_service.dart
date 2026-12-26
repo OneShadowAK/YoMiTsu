@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -12,10 +13,22 @@ import '../../core/storage/secure_vault.dart';
 
 enum SocialAuthProvider {
   google('Google', 0xFF4285F4),
+  github('GitHub', 0xFF334155),
   discord('Discord', 0xFF5865F2),
   telegram('Telegram', 0xFF2AABEE);
 
   const SocialAuthProvider(this.label, this.argb);
+  final String label;
+  final int argb;
+}
+
+enum UserPresenceStatus {
+  online('Online', 0xFF22C55E),
+  idle('Idle', 0xFFF59E0B),
+  dnd('Do Not Disturb', 0xFFEF4444),
+  invisible('Invisible', 0xFF64748B);
+
+  const UserPresenceStatus(this.label, this.argb);
   final String label;
   final int argb;
 }
@@ -26,7 +39,11 @@ class SocialUserProfile {
     required this.userId,
     required this.displayName,
     this.handle,
+    this.email,
     this.avatarUrl,
+    this.localAvatarPath,
+    this.bio = '',
+    this.presence = UserPresenceStatus.online,
     required this.signedInAtIso,
   });
 
@@ -34,15 +51,46 @@ class SocialUserProfile {
   final String userId;
   final String displayName;
   final String? handle;
+  final String? email;
   final String? avatarUrl;
+  final String? localAvatarPath;
+  final String bio;
+  final UserPresenceStatus presence;
   final String signedInAtIso;
+
+  SocialUserProfile copyWith({
+    String? displayName,
+    String? handle,
+    String? email,
+    String? avatarUrl,
+    String? localAvatarPath,
+    bool clearLocalAvatar = false,
+    String? bio,
+    UserPresenceStatus? presence,
+  }) =>
+      SocialUserProfile(
+        provider: provider,
+        userId: userId,
+        displayName: displayName ?? this.displayName,
+        handle: handle ?? this.handle,
+        email: email ?? this.email,
+        avatarUrl: avatarUrl ?? this.avatarUrl,
+        localAvatarPath: clearLocalAvatar ? null : (localAvatarPath ?? this.localAvatarPath),
+        bio: bio ?? this.bio,
+        presence: presence ?? this.presence,
+        signedInAtIso: signedInAtIso,
+      );
 
   Map<String, dynamic> toJson() => {
         'provider': provider.name,
         'userId': userId,
         'displayName': displayName,
         'handle': handle,
+        'email': email,
         'avatarUrl': avatarUrl,
+        'localAvatarPath': localAvatarPath,
+        'bio': bio,
+        'presence': presence.name,
         'signedInAtIso': signedInAtIso,
       };
 
@@ -55,7 +103,14 @@ class SocialUserProfile {
         userId: (m['userId'] ?? '').toString(),
         displayName: (m['displayName'] ?? 'Explorer').toString(),
         handle: m['handle']?.toString(),
+        email: m['email']?.toString(),
         avatarUrl: m['avatarUrl']?.toString(),
+        localAvatarPath: m['localAvatarPath']?.toString(),
+        bio: (m['bio'] ?? '').toString(),
+        presence: UserPresenceStatus.values.firstWhere(
+          (s) => s.name == m['presence'],
+          orElse: () => UserPresenceStatus.online,
+        ),
         signedInAtIso: (m['signedInAtIso'] ?? '').toString(),
       );
 }
@@ -89,6 +144,8 @@ class SocialAuthService extends ChangeNotifier {
   static const String _kProfileJson = 'v34_social_auth_profile';
   static const String _kDiscordClientId = 'v34_discord_client_id';
   static const String _kGoogleClientId = 'v34_google_client_id';
+  static const String _kGithubClientId = 'v354_github_client_id';
+  static const String _kFluxerServerUrl = 'v354_fluxer_server_url';
   static const String _kGlobalNickname = 'v3_discussion_nickname';
 
   // Optional build-time OAuth client IDs supplied via `--dart-define`.
@@ -96,6 +153,12 @@ class SocialAuthService extends ChangeNotifier {
       String.fromEnvironment('DISCORD_OAUTH_CLIENT_ID', defaultValue: '');
   static const String envGoogleClientId =
       String.fromEnvironment('GOOGLE_OAUTH_CLIENT_ID', defaultValue: '');
+  static const String envGithubClientId =
+      String.fromEnvironment('GITHUB_OAUTH_CLIENT_ID', defaultValue: '');
+
+  bool _googleInitialized = false;
+  String _fluxerServerUrl = '';
+  String get fluxerServerUrl => _fluxerServerUrl;
 
   SocialUserProfile? _profile;
   bool _loaded = false;
@@ -111,6 +174,7 @@ class SocialAuthService extends ChangeNotifier {
     _loaded = true;
     try {
       final prefs = await SharedPreferences.getInstance();
+      _fluxerServerUrl = prefs.getString(_kFluxerServerUrl) ?? '';
       final raw = prefs.getString(_kProfileJson);
       if (raw != null && raw.isNotEmpty) {
         _profile = SocialUserProfile.fromJson(
@@ -119,6 +183,221 @@ class SocialAuthService extends ChangeNotifier {
         notifyListeners();
       }
     } catch (_) {}
+  }
+
+  Future<String> getGithubClientId() async {
+    if (envGithubClientId.isNotEmpty) return envGithubClientId;
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_kGithubClientId) ?? '';
+  }
+
+  Future<void> setFluxerServerUrl(String url) async {
+    _fluxerServerUrl = url.trim();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kFluxerServerUrl, _fluxerServerUrl);
+    notifyListeners();
+  }
+
+  /// Updates the local Discord-style profile card fields (`displayName`,
+  /// `@handle`, `presence`, `bio`, `localAvatarPath`) and persists immediately.
+  Future<SocialUserProfile> updateLocalProfile({
+    String? displayName,
+    String? handle,
+    String? bio,
+    UserPresenceStatus? presence,
+    String? localAvatarPath,
+    bool clearLocalAvatar = false,
+  }) async {
+    final existing = _profile ??
+        SocialUserProfile(
+          provider: SocialAuthProvider.google,
+          userId: 'local_${DateTime.now().millisecondsSinceEpoch}',
+          displayName: (displayName?.trim().isNotEmpty == true)
+              ? displayName!.trim()
+              : 'Explorer',
+          handle: '@explorer',
+          signedInAtIso: DateTime.now().toUtc().toIso8601String(),
+        );
+    final updated = existing.copyWith(
+      displayName: (displayName != null && displayName.trim().isNotEmpty)
+          ? displayName.trim()
+          : existing.displayName,
+      handle: handle?.trim(),
+      bio: bio,
+      presence: presence,
+      localAvatarPath: localAvatarPath,
+      clearLocalAvatar: clearLocalAvatar,
+    );
+    await _persistProfile(updated);
+    return updated;
+  }
+
+  /// One-tap **native** device Google Sign-In (`google_sign_in` 7.x) importing
+  /// the user's display name, email, and avatar automatically on Android/iOS/macOS.
+  /// On desktop Linux/Windows, falls back smoothly to browser OAuth loopback
+  /// when a Google OAuth Client ID is configured.
+  Future<SocialAuthResult> signInWithGoogleNative({
+    String? customClientId,
+  }) async {
+    if (_busy) {
+      return const SocialAuthResult(ok: false, error: 'Sign-in already in progress.');
+    }
+    final isNativeSupported =
+        !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+    if (!isNativeSupported) {
+      final clientId = (customClientId?.trim().isNotEmpty == true)
+          ? customClientId!.trim()
+          : await getGoogleClientId();
+      if (clientId.isEmpty) {
+        return const SocialAuthResult(
+          ok: false,
+          error:
+              'Native Google Sign-In runs directly on Android/iOS/macOS. On Linux/Windows, build with --dart-define=GOOGLE_OAUTH_CLIENT_ID=<id> for browser OAuth.',
+        );
+      }
+      return signInWithGoogle(customClientId: clientId);
+    }
+
+    _busy = true;
+    notifyListeners();
+    try {
+      final clientId = (customClientId?.trim().isNotEmpty == true)
+          ? customClientId!.trim()
+          : await getGoogleClientId();
+      if (!_googleInitialized) {
+        await GoogleSignIn.instance.initialize(
+          clientId: clientId.isNotEmpty ? clientId : null,
+        );
+        _googleInitialized = true;
+      }
+      final account = await GoogleSignIn.instance.authenticate(
+        scopeHint: const ['email', 'profile'],
+      );
+      final display = (account.displayName?.trim().isNotEmpty == true)
+          ? account.displayName!.trim()
+          : account.email.split('@').first;
+      final profile = SocialUserProfile(
+        provider: SocialAuthProvider.google,
+        userId: 'google_${account.id}',
+        displayName: display,
+        handle: '@${account.email.split('@').first}',
+        email: account.email,
+        avatarUrl: account.photoUrl,
+        presence: _profile?.presence ?? UserPresenceStatus.online,
+        bio: _profile?.bio ?? '',
+        localAvatarPath: _profile?.localAvatarPath,
+        signedInAtIso: DateTime.now().toUtc().toIso8601String(),
+      );
+      await _persistProfile(profile);
+      return SocialAuthResult(ok: true, profile: profile);
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) {
+        return const SocialAuthResult(ok: false, error: 'Google sign-in cancelled.');
+      }
+      return SocialAuthResult(
+        ok: false,
+        error: 'Google Sign-In unavailable on this build (${e.code.name}).',
+      );
+    } catch (e) {
+      return SocialAuthResult(
+        ok: false,
+        error: 'Google Sign-In requires Google OAuth configuration on this device ($e).',
+      );
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
+  }
+
+  /// One-tap GitHub OAuth via loopback browser callback (`http://127.0.0.1:<port>/callback`).
+  Future<SocialAuthResult> signInWithGitHub({
+    String? customClientId,
+    http.Client? httpClient,
+  }) async {
+    if (_busy) {
+      return const SocialAuthResult(ok: false, error: 'Sign-in already in progress.');
+    }
+    _busy = true;
+    notifyListeners();
+    try {
+      final clientId = (customClientId?.trim().isNotEmpty == true)
+          ? customClientId!.trim()
+          : await getGithubClientId();
+      if (clientId.isEmpty) {
+        return const SocialAuthResult(
+          ok: false,
+          error:
+              'GitHub OAuth Client ID is not configured in this build (--dart-define=GITHUB_OAUTH_CLIENT_ID=<id>).',
+        );
+      }
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_kGithubClientId, clientId);
+      final token = await _runLoopbackOAuth(
+        providerLabel: 'GitHub',
+        buildAuthUrl: (redirectUri, state) => Uri.https(
+          'github.com',
+          '/login/oauth/authorize',
+          {
+            'client_id': clientId,
+            'redirect_uri': redirectUri,
+            'scope': 'read:user user:email',
+            'state': state,
+          },
+        ),
+        extractTokenFromFragmentOrQuery: (params) =>
+            params['access_token'] ?? params['code'],
+      );
+      if (token == null || token.isEmpty) {
+        return const SocialAuthResult(
+          ok: false,
+          error: 'GitHub authorization was cancelled or timed out.',
+        );
+      }
+      final client = httpClient ?? http.Client();
+      try {
+        final resp = await client
+            .get(
+              Uri.parse('https://api.github.com/user'),
+              headers: {
+                'Authorization': 'Bearer $token',
+                'Accept': 'application/vnd.github+json',
+                'User-Agent': 'YoMiTsu/3.5.4',
+              },
+            )
+            .timeout(const Duration(seconds: 15));
+        if (resp.statusCode != 200) {
+          return SocialAuthResult(
+            ok: false,
+            error:
+                'GitHub returned HTTP ${resp.statusCode} (an OAuth token exchange proxy is required for authorization codes).',
+          );
+        }
+        final me = jsonDecode(resp.body) as Map<String, dynamic>;
+        final login = (me['login'] ?? 'github_user').toString();
+        final profile = SocialUserProfile(
+          provider: SocialAuthProvider.github,
+          userId: 'gh_${me['id'] ?? login}',
+          displayName: (me['name'] ?? login).toString(),
+          handle: '@$login',
+          email: me['email']?.toString(),
+          avatarUrl: me['avatar_url']?.toString(),
+          bio: (me['bio'] ?? '').toString(),
+          signedInAtIso: DateTime.now().toUtc().toIso8601String(),
+        );
+        try {
+          await SecureVault.instance.write('yomitsu_oauth_github_token', token);
+        } catch (_) {}
+        await _persistProfile(profile);
+        return SocialAuthResult(ok: true, profile: profile);
+      } finally {
+        if (httpClient == null) client.close();
+      }
+    } catch (e) {
+      return SocialAuthResult(ok: false, error: 'GitHub sign-in failed: $e');
+    } finally {
+      _busy = false;
+      notifyListeners();
+    }
   }
 
   Future<String> getDiscordClientId() async {
